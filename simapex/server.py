@@ -20,6 +20,9 @@ from .versione import VERSIONE
 
 PORTA = 8765
 _ultima_richiesta = [time.time()]
+from . import lmu as _lmu_mod
+_lmu = _lmu_mod.LettoreLMU(log=lambda m: scrivi_log(m))
+_lmu_reg = {"stato": "fermo", "n": 0, "msg": ""}
 _lettore = f1.LettoreMulti(Lettore(), f1.LettoreF1(log=lambda m: scrivi_log(m)))
 _fermati = threading.Event()
 
@@ -33,6 +36,38 @@ def cartella_dati():
 
 def _file_impostazioni():
     return os.path.join(cartella_dati(), "impostazioni.json")
+
+
+def lmu_registra():
+    """Sviluppo: 30 istantanee della memoria di Le Mans Ultimate (una ogni 4 s) inviate a Claude per ricavare gli indirizzi dei dati. Solo lettura."""
+    if _lmu_reg["stato"] == "in corso":
+        return
+    def lavoro():
+        import base64, zlib
+        try:
+            _lmu_reg.update(stato="in corso", n=0, msg="Guida normalmente: registro per 2 minuti.")
+            if not _lmu.apri():
+                _lmu_reg.update(stato="errore", msg=_lmu.problema() or "Apri Le Mans Ultimate ed entra in macchina.")
+                return
+            foto = []
+            for i in range(30):
+                _lmu._mm.seek(0)
+                dati = _lmu._mm.read(_lmu_mod.GRANDEZZA_LETTURA)
+                foto.append({"t": time.time(), "b": base64.b64encode(zlib.compress(dati, 6)).decode()})
+                _lmu_reg["n"] = i + 1
+                time.sleep(4)
+            imp = carica_impostazioni()
+            if not imp.get("gh_token"):
+                _lmu_reg.update(stato="errore", msg="Manca il collegamento per inviare i dati.")
+                return
+            invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"],
+                              "pc/lmu/%s.json" % time.strftime("%Y%m%d_%H%M%S"), json.dumps({"versione": VERSIONE, "foto": foto}),
+                              "registrazione Le Mans Ultimate")
+            _lmu_reg.update(stato="fatto", msg="Registrazione inviata. Grazie!")
+        except Exception:
+            scrivi_log(traceback.format_exc())
+            _lmu_reg.update(stato="errore", msg="Non sono riuscito a registrare. Riprova.")
+    threading.Thread(target=lavoro, daemon=True).start()
 
 
 def carica_impostazioni():
@@ -619,6 +654,8 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia_file("icona-512.png", "image/png")
             elif self.path == "/favicon.ico":
                 self._invia_file("icona.ico", "image/x-icon")
+            elif self.path.startswith("/api/lmu-stato"):
+                self._invia(200, json.dumps(_lmu_reg), "application/json")
             elif self.path.startswith("/api/stato"):
                 d = _lettore.stato()
                 d["versione"] = VERSIONE
@@ -941,6 +978,9 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False, "errore": "Non riesco a ripristinare."}), "application/json")
+        elif self.path == "/api/lmu-registra":
+            lmu_registra()
+            self._invia(200, json.dumps({"ok": True}), "application/json")
         elif self.path == "/api/f1-libera":
             try:
                 ok = bool(_lettore.f1.libera_porta())

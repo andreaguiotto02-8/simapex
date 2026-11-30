@@ -852,3 +852,5 @@ async function disegnaCal(v){const B=$("calLista");try{if(!v)v=(await api("/api/
 $("evAgg").onclick=()=>disegnaEventi(true);$("calProp").onclick=()=>calPost({azione:"proponi"});
 $("calAdd").onclick=()=>{const q=$("calQ").value.replace("T"," "),t=$("calT").value.trim();if(q&&t){calPost({azione:"aggiungi",quando:q,titolo:t});$("calT").value=""}};
 document.querySelector("#nav [data-s=community]").addEventListener("click",()=>setTimeout(()=>{disegnaEventi();disegnaCal()},0));
+
+$("lmuReg").onclick=async()=>{try{await fetch("/api/lmu-registra",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"})}catch(e){}$("lmuMsg").textContent="Avvio...";const t=setInterval(async()=>{try{const r=await fetch("/api/lmu-stato");const j=await r.json();$("lmuMsg").textContent=(j.stato==="in corso"?j.n+"/30 - ":"")+j.msg;if(j.stato!=="in corso")clearInterval(t)}catch(e){}},2000)};
