@@ -1241,6 +1241,8 @@ def main(apri_browser=True):
         threading.Thread(target=_aggiorna_gioco, daemon=True).start()
     except Exception as e:
         scrivi_log("tasto radio: avvio non riuscito (%s)" % e)
+    _ultima_chiusura_tt = [0.0]
+
     def _ciclo_lento():
         time.sleep(5)
         while True:
@@ -1248,6 +1250,11 @@ def main(apri_browser=True):
                 auto_pressioni()
                 if gioco_aperto() != "ACC":      # con ACC aperto non serve cercare F1 (niente controlli inutili durante la guida)
                     _lettore.f1.riprova()
+                    # F1 25 aperto ma la porta e' tenuta da TrackTitan (resta attivo anche a finestra chiusa): lo chiude da solo, al massimo una volta al minuto
+                    if gioco_aperto() == "F1 25" and _lettore.f1._sock is None and time.time() - _ultima_chiusura_tt[0] > 60:
+                        _ultima_chiusura_tt[0] = time.time()
+                        if _lettore.f1.libera_porta():
+                            scrivi_log("F1: TrackTitan era ancora attivo, l'ho chiuso da solo: ora F1 25 e' in ascolto")
                 aggiorna_richieste()
                 if time.time() - _ultima_copia_comandi[0] > 60 and gioco_aperto() != "ACC":
                     libera_conflitti_tasti()
