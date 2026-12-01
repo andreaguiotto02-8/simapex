@@ -173,6 +173,52 @@ class TestInvio(unittest.TestCase):
             os.environ.pop("SIMAPEX_GH_API", None)
 
 
+class TestInvioConflitto(unittest.TestCase):
+    def test_409_riprova_e_non_perde_i_dati(self):
+        """27/11: GitHub ha risposto 409 (invii contemporanei) e il file telefono era andato perso."""
+        import base64
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from simapex import invio
+        archivio, put = {}, [0]
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _r(self, c, d):
+                b = json.dumps(d).encode()
+                self.send_response(c)
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+
+            def do_GET(self):
+                self._r(200, {"sha": "x%d" % put[0]})
+
+            def do_PUT(self):
+                n = int(self.headers["Content-Length"])
+                c = json.loads(self.rfile.read(n))
+                put[0] += 1
+                if put[0] == 1:
+                    return self._r(409, {})
+                archivio[self.path] = base64.b64decode(c["content"]).decode()
+                self._r(200, {})
+
+        srv = HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        os.environ["SIMAPEX_GH_API"] = "http://127.0.0.1:%d" % srv.server_address[1]
+        vecchio = invio.time.sleep
+        invio.time.sleep = lambda s: None
+        try:
+            invio.carica_file("a/b", "t", "pc/telefono.json", "ciao", "m")
+            self.assertEqual(put[0], 2)
+            self.assertEqual(list(archivio.values()), ["ciao"])
+        finally:
+            invio.time.sleep = vecchio
+            srv.shutdown()
+            os.environ.pop("SIMAPEX_GH_API", None)
+
+
 class TestAggiorna(unittest.TestCase):
     def test_non_aggiorna_fuori_dal_programma(self):
         from simapex import aggiorna
@@ -738,6 +784,33 @@ class TestF1(unittest.TestCase):
         struct.pack_into("<6B", corpo2, o + 32, 4, 3, 0, 0, 0, 0)
         r.elabora(self._int(2) + bytes(corpo2))
         self.assertEqual(r.stato()["miglior_giro_ms"], 98765)
+
+    def test_eventi_in_pausa_non_tengono_collegato(self):
+        """25/11: nei menu/pausa arrivano solo eventi (tasti) e storico giri: non devono sembrare dati in diretta."""
+        from simapex import f1
+        r = f1.LettoreF1()
+        r.elabora(self._int(3) + bytes(45 - 29))
+        r.elabora(self._int(11) + bytes(1460 - 29))
+        self.assertFalse(r.stato()["collegato"])
+        r.elabora(self._tele())
+        self.assertTrue(r.stato()["collegato"])
+        r.ultimo -= 10                                  # il gioco va in pausa: niente telemetria per 10 s
+        r.elabora(self._int(3) + bytes(45 - 29))        # ...ma i tasti premuti nel menu continuano ad arrivare
+        self.assertFalse(r.stato()["collegato"])
+
+    def test_ultimi_dati_f1_nella_diagnostica(self):
+        """A gioco chiuso la diagnostica inviata deve avere ancora gli ultimi dati F1 (setup, giri, pista)."""
+        from simapex import f1
+        r = f1.LettoreF1()
+        self.assertIsNone(r.diag()["ultimi_dati"])
+        r.elabora(self._tele())
+        r.ultimo -= 60
+        self.assertFalse(r.stato()["collegato"])
+        u = r.diag()["ultimi_dati"]
+        self.assertEqual(u["marcia"], "4")
+        self.assertGreaterEqual(u["secondi_fa"], 59)
+        self.assertTrue(u["auto"].startswith("f1_"))
+        json.dumps(r.diag())
 
     def test_lunghezza_inattesa_scartata(self):
         from simapex import f1

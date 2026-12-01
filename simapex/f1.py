@@ -19,6 +19,10 @@ MOTO, SESSIONE, GIRI, EVENTO, PARTECIPANTI, SETUP, TELEMETRIA, STATO_AUTO, FINAL
 
 # lunghezze attese (F1 25, 22 auto): {id: (dimensione auto, byte finali)}
 DIM_AUTO = {MOTO: (60, 0), GIRI: (57, 2), TELEMETRIA: (60, 3), STATO_AUTO: (55, 0), DANNI: (46, 0), SETUP: (50, 4)}
+# pacchetti che il gioco manda solo mentre la macchina è in pista: solo questi dicono "collegato".
+# Eventi (pressioni dei tasti) e storico giri arrivano anche nei menu e in pausa (visto nei dati veri del 25/11:
+# 31 eventi e 31 storici contro 1 solo pacchetto di telemetria) e lasciavano dati vecchi come se fossero in diretta.
+VIVI = (MOTO, GIRI, TELEMETRIA, STATO_AUTO, MOTO_EX)
 LUNG_SESSIONE_MIN = 40
 LUNG_MOTO_EX = 273
 
@@ -197,7 +201,8 @@ class LettoreF1:
         formato, anno, _maj, _min, _ver, pid = struct.unpack_from("<HBBBBB", b, 0)
         self.player = b[27]
         self.formato = (formato, anno)
-        self.ultimo = time.time()
+        if pid in VIVI:
+            self.ultimo = time.time()
         c = self.diag_pacchetti.setdefault(pid, [0, 0])
         c[0] += 1
         c[1] = len(b)
@@ -354,9 +359,20 @@ class LettoreF1:
         d["miglior_giro"] = formatta_tempo(d.get("miglior_giro_ms"))
         return d
 
+    def ultimi_dati(self):
+        """Ultimi valori ricevuti (anche a gioco chiuso): setup, giri, pista... per la diagnostica inviata.
+        Si calcola solo quando si invia, mai durante la guida."""
+        if not self.d:
+            return None
+        d = {k: v for k, v in dict(self.d).items() if not k.startswith("_")}
+        d.update({"auto": "f1_" + (self.squadra or "auto"), "pista": self.pista_nome or "circuito",
+                  "secondi_fa": round(time.time() - self.ultimo) if self.ultimo else None})
+        return d
+
     def diag(self):
         return {"formato": self.formato, "pacchetti": self.diag_pacchetti, "scartati": self.scartati, "errore": self.errore,
-                "porta": self.porta, "giocatore": self.player, "occupata_da": self.occupata_da}
+                "porta": self.porta, "giocatore": self.player, "occupata_da": self.occupata_da,
+                "ultimi_dati": self.ultimi_dati()}
 
 
 class LettoreMulti:
@@ -382,10 +398,4 @@ class LettoreMulti:
         if f.get("collegato"):
             return f
         s["collegato"] = False
-        return s
-        f = self.f1.stato()
-        if f.get("collegato"):
-            return f
-        if s.get("collegato"):
-            s["gioco"] = "ACC"
         return s

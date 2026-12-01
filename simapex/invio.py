@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -10,6 +11,10 @@ import urllib.request
 DEPOSITO_PREDEFINITO = "andreaguiotto02-8/simapex-data"
 DEPOSITO_PROGRAMMA = "andreaguiotto02-8/simapex"
 TEMPO_MAX = 20
+# un solo invio alla volta verso GitHub: invii contemporanei (telefono + prove + diagnostica) si pestavano i piedi
+# e GitHub rispondeva 409 (visto nel registro del 27/11), perdendo i dati
+_LOCK = threading.Lock()
+TENTATIVI = 3
 
 
 def base_api():
@@ -37,6 +42,15 @@ def _richiesta(metodo, url, token=None, corpo=None):
 
 
 def carica_file(repo, token, percorso, testo, messaggio):
+    """Scrive un file nel deposito. Se GitHub risponde 409/422 (il file è cambiato nel frattempo) rilegge e riprova."""
+    with _LOCK:
+        for tentativo in range(TENTATIVI):
+            if _carica_una_volta(repo, token, percorso, testo, messaggio, ultimo=tentativo == TENTATIVI - 1):
+                return
+            time.sleep(1.0 + tentativo)
+
+
+def _carica_una_volta(repo, token, percorso, testo, messaggio, ultimo=True):
     url = "%s/repos/%s/contents/%s" % (base_api(), repo, percorso)
     codice, info = _richiesta("GET", url, token)
     sha = None
@@ -52,12 +66,15 @@ def carica_file(repo, token, percorso, testo, messaggio):
     if sha:
         corpo["sha"] = sha
     codice, _ = _richiesta("PUT", url, token, corpo)
-    if codice not in (200, 201):
-        if codice == 401:
-            raise RuntimeError("la chiave non è valida o è scaduta.")
-        if codice in (403, 404):
-            raise RuntimeError("la chiave non ha il permesso di scrivere nel deposito dei dati.")
-        raise RuntimeError("GitHub ha risposto con l'errore %s." % codice)
+    if codice in (200, 201):
+        return True
+    if codice in (409, 422) and not ultimo:
+        return False
+    if codice == 401:
+        raise RuntimeError("la chiave non è valida o è scaduta.")
+    if codice in (403, 404):
+        raise RuntimeError("la chiave non ha il permesso di scrivere nel deposito dei dati.")
+    raise RuntimeError("GitHub ha risposto con l'errore %s." % codice)
 
 
 def leggi_file(repo, token, percorso):

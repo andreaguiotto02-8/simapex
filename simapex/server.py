@@ -604,7 +604,10 @@ class Gestore(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(b)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(b)
+        try:
+            self.wfile.write(b)
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            pass    # la finestra si è chiusa (es. aggiornamento) prima della risposta: niente di grave, niente errore nel registro
 
     def _invia_web(self, nome):
         with open(percorso_web(nome), "rb") as f:
