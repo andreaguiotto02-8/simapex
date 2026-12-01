@@ -270,9 +270,23 @@ def _gia_corretto(chiave):
 def _segna_corretto(chiave):
     try:
         with open(_file_pressioni_fatte(), "w", encoding="utf-8") as f:
-            json.dump({"ultima": list(chiave)}, f)
+            json.dump({"ultima": list(chiave), "ts": time.time()}, f)
     except Exception:
         pass
+
+
+def giri_dopo_correzione(sess, auto, pista):
+    """Solo i giri finiti DOPO l'ultima correzione automatica su questa auto e pista: i giri prima misurano
+    ancora le pressioni vecchie e, se ricontati, farebbero correggere di nuovo gli stessi click (27/11: 4 correzioni in 6 minuti)."""
+    try:
+        with open(_file_pressioni_fatte(), "r", encoding="utf-8") as f:
+            d = json.load(f)
+    except Exception:
+        return sess
+    u = d.get("ultima") or []
+    if len(u) < 2 or u[0] != auto or u[1] != pista or not d.get("ts"):
+        return sess
+    return [x for x in sess if (x.get("ts") or 0) > d["ts"]]
 
 
 def auto_pressioni(forza=False):
@@ -293,6 +307,8 @@ def _auto_pressioni(forza=False):
     if not forza and time.time() - (ult.get("ts") or 0) < 60:
         return
     sess = ultima_sessione(giri, ult["auto"], ult["pista"])
+    if not forza:
+        sess = giri_dopo_correzione(sess, ult["auto"], ult["pista"])
     chiave = (ult["auto"], ult["pista"], ult.get("ts"))
     if not forza and (chiave in _AUTO_FATTO or _gia_corretto(chiave)):
         return None

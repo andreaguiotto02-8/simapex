@@ -74,6 +74,10 @@ class TestCopiaUnica(unittest.TestCase):
             server._segna_corretto(k)
             self.assertTrue(server._gia_corretto(k))
             self.assertFalse(server._gia_corretto(("ferrari_296_gt3", "Imola", 1795802999)))
+            import time
+            sess = [{"ts": time.time() - 300}, {"ts": time.time() - 200}, {"ts": time.time() + 100}]
+            self.assertEqual(len(server.giri_dopo_correzione(sess, "ferrari_296_gt3", "Imola")), 1)
+            self.assertEqual(len(server.giri_dopo_correzione(sess, "ferrari_296_gt3", "Spa")), 3)
         finally:
             server.cartella_dati = orig
 
