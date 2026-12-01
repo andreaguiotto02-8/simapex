@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/app.css">
 </head><body>
 <header id="top">
+ <button id="menuBtn" class="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="nav" title="Apri il menu con tutte le sezioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span id="menuNome">Guida</span></button>
  <b class="logo">SIMAPEX</b><span class="v" id="ver">v__VERSIONE__</span><span class="v" id="costoApi" title="Costo stimato dell'API di Claude da inizio mese">API: $0.00</span>
  <span class="pill" id="acc">Gioco non collegato</span><span class="pill on" id="teleP" hidden>Telecomando acceso</span>
  <button id="giocoBtn" class="giocoBtn" title="Cambia gioco">Scegli il gioco</button>
@@ -29,6 +30,7 @@
  <button id="intero" title="Schermo intero">⛶</button>
  <button id="chiudi">Chiudi</button>
 </header>
+<div id="menuVelo" hidden></div>
 <div id="agg" class="banner" hidden><b>Versione nuova: <span id="aggv"></span></b> <button class="pri" id="aggb">Scarica</button></div>
 
 <div id="f1av" class="banner avviso" hidden></div>
