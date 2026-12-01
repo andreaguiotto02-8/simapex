@@ -80,6 +80,57 @@ class TestLMU(unittest.TestCase):
         l.errore = "versione_diversa"
         self.assertIn("aggiornato", l.problema())
 
+    def test_formato_comune(self):
+        # i dati LMU arrivano a Guida/Sessioni nello stesso formato di ACC, con auto e pista separate da ACC
+        m = lmu.Memoria.from_buffer_copy(memoria_finta())
+        m.scoring.scoringInfo.mLapDist = 13626.0
+        m.scoring.scoringInfo.mInRealtime = True
+        m.scoring.vehScoringInfo[1].mLapDist = 6813.0
+        p = m.telemetry.telemInfo[1]
+        p.mElapsedTime, p.mLapStartET = 100.0, 40.0
+        p.mPos.x, p.mPos.z = 120.0, -45.0
+        buf = bytes(m)
+        d = lmu.decodifica(lambda pos, n: buf[pos:pos + n])
+        c = lmu.comune(d)
+        self.assertTrue(c["collegato"])
+        self.assertEqual(c["gioco"], "Le Mans Ultimate")
+        self.assertEqual(c["auto"], "lmu_ferrari_499p")
+        self.assertEqual(c["pista"], "lmu_circuit_de_la_sarthe")
+        self.assertEqual(c["sessione"], 2)               # gara
+        self.assertEqual(c["stato_codice"], 2)
+        self.assertEqual(c["marcia"], "5")
+        self.assertAlmostEqual(c["pressioni"][0], 23.9, places=1)   # 165 kPa
+        self.assertEqual(c["ultimo_giro_ms"], 210500)
+        self.assertEqual(c["ultimo_giro"], "3:30.500")
+        self.assertEqual(c["giri_completati"], 3)
+        self.assertAlmostEqual(c["pos_norm"], 0.5)
+        self.assertEqual(c["giro_corrente_ms"], 60000)
+        self.assertEqual(c["coordinate"][0], 120.0)
+        self.assertEqual(c["carburante"], 42.5)
+        # la seconda lettura usa la riga gia' trovata
+        d2 = lmu.decodifica(lambda pos, n: buf[pos:pos + n], d["_riga"])
+        self.assertEqual(d2["posizione"], 2)
+
+    def test_tipi_sessione(self):
+        self.assertEqual([lmu.tipo_comune(n) for n in (0, 1, 5, 9, 10, 13)], [0, 0, 1, 0, 2, 2])
+
+    def test_fuori_macchina_non_collegato(self):
+        self.assertFalse(lmu.comune({"in_pista": False})["collegato"])
+
+    def test_lettore_multi_usa_lmu_solo_se_gli_altri_sono_spenti(self):
+        from simapex import f1
+
+        class Spento:
+            def stato(self):
+                return {"collegato": False}
+        dati = {"collegato": True, "gioco": "Le Mans Ultimate"}
+        self.assertEqual(f1.LettoreMulti(Spento(), Spento(), lmu=lambda: dati).stato()["gioco"], "Le Mans Ultimate")
+        self.assertFalse(f1.LettoreMulti(Spento(), Spento(), lmu=lambda: {"collegato": False}).stato()["collegato"])
+
+        def rotto():
+            raise RuntimeError("x")
+        self.assertFalse(f1.LettoreMulti(Spento(), Spento(), lmu=rotto).stato()["collegato"])
+
     @unittest.skipUnless(sys.platform.startswith("win"), "solo Windows")
     def test_gioco_chiuso_non_crea_la_memoria(self):
         # senza gioco la memoria non deve esistere e Simapex non deve crearla

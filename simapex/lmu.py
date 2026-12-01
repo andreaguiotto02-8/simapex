@@ -9,18 +9,20 @@ pyLMUSharedMemory di TinyPedal (licenza MIT, https://github.com/TinyPedal/pyLMUS
 
 Regole per non disturbare il gioco:
 - la memoria si APRE soltanto (OpenFileMapping), non si crea mai: se il gioco e' chiuso non esiste e basta;
-- si legge solo (FILE_MAP_READ) e solo i pochi byte che servono (dati del giocatore), al massimo 2 volte al secondo;
+- si legge solo (FILE_MAP_READ) e solo i pochi byte che servono (dati del giocatore, circa 3 KB),
+  al massimo 10 volte al secondo (come per ACC): una copia di pochi KB, nessun peso per il gioco;
 - nessun blocco/lucchetto del gioco viene toccato.
 """
 import ctypes
 import sys
+import threading
 import time
 
 NOME_MEMORIA = "LMU_Data"
 PROCESSI = ("le mans ultimate.exe", "lemansultimate.exe")
 MAX_AUTO = 104
 MAX_PERCORSO = 260
-INTERVALLO = 0.5          # secondi minimi tra due letture vere (il resto e' copia in cache)
+INTERVALLO = 0.1          # secondi minimi tra due letture vere (il resto e' copia in cache)
 
 c_d, c_f, c_i, c_u8, c_b, c_ch = ctypes.c_double, ctypes.c_float, ctypes.c_int, ctypes.c_ubyte, ctypes.c_bool, ctypes.c_char
 
@@ -154,9 +156,10 @@ def _tempo(x):
     return v if v is not None and 0 < v < 3600 else None
 
 
-def decodifica(leggi):
+def decodifica(leggi, riga_nota=None):
     """Trasforma i byte in dati semplici. `leggi(posizione, quanti)` restituisce bytes.
-    Separata dalla lettura vera per poterla provare senza il gioco."""
+    Separata dalla lettura vera per poterla provare senza il gioco.
+    `riga_nota`: riga della classifica del giocatore trovata la volta prima (si legge solo quella)."""
     gen = Generale.from_buffer_copy(leggi(OFF_GEN, ctypes.sizeof(Generale)))
     ses = InfoSessione.from_buffer_copy(leggi(OFF_SESS, ctypes.sizeof(InfoSessione)))
     tel_testa = leggi(OFF_TEL, 3)
@@ -185,24 +188,103 @@ def decodifica(leggi):
         "gomme": [{"pressione": _num(w.mPressure, 1), "temp": _num(sum(w.mTemperature) / 3 - 273.15, 1),
                    "usura": _num((1 - w.mWear) * 100 if w.mWear <= 1 else None, 1), "freno": _num(w.mBrakeTemp, 0)}
                   for w in t.mWheels],
-        "mescola": _txt(t.mFrontTireCompoundName)})
+        "mescola": _txt(t.mFrontTireCompoundName),
+        # dati in piu' per il cruscotto comune (vedi comune())
+        "sterzo": _num(t.mFilteredSteering, 3), "rot_ruote": [_num(abs(w.mRotation), 2) for w in t.mWheels],
+        "pos": [_num(t.mPos.x, 1), _num(t.mPos.y, 1), _num(t.mPos.z, 1)],
+        "tempo_giro_s": _num(t.mElapsedTime - t.mLapStartET, 3), "lunghezza_pista": _num(ses.mLapDist, 1),
+        "in_tempo_reale": bool(ses.mInRealtime), "sessione_n": ses.mSession,
+        "giri_sessione": ses.mMaxLaps if 0 < ses.mMaxLaps < 500 else None})
     # classifica: cerca la riga del giocatore (stesso mID; in riserva quella con mIsPlayer)
     dim = ctypes.sizeof(AutoClassifica)
     n = d["auto_in_pista"]
     if n:
-        righe = leggi(OFF_AUTO, dim * n)
-        mia = None
-        for i in range(n):
-            a = AutoClassifica.from_buffer_copy(righe, i * dim)
-            if a.mID == t.mID or (mia is None and a.mIsPlayer):
-                mia = a
-                if a.mID == t.mID:
-                    break
+        mia, riga = None, None
+        if riga_nota is not None and 0 <= riga_nota < n:       # di solito basta rileggere la stessa riga
+            a = AutoClassifica.from_buffer_copy(leggi(OFF_AUTO + riga_nota * dim, dim))
+            if a.mID == t.mID:
+                mia, riga = a, riga_nota
+        if mia is None:
+            righe = leggi(OFF_AUTO, dim * n)
+            for i in range(n):
+                a = AutoClassifica.from_buffer_copy(righe, i * dim)
+                if a.mID == t.mID or (mia is None and a.mIsPlayer):
+                    mia, riga = a, i
+                    if a.mID == t.mID:
+                        break
         if mia is not None:
             d.update({"posizione": mia.mPlace, "giri_fatti": mia.mTotalLaps, "ultimo_giro": _tempo(mia.mLastLapTime),
                       "miglior_giro": _tempo(mia.mBestLapTime), "ai_box": bool(mia.mInPits), "soste": mia.mNumPitstops,
-                      "pilota": _txt(mia.mDriverName), "classe": _txt(mia.mVehicleClass)})
+                      "pilota": _txt(mia.mDriverName), "classe": _txt(mia.mVehicleClass),
+                      "dist_giro": _num(mia.mLapDist, 1), "_riga": riga})
     return d
+
+
+KPA_PSI = 0.1450377
+
+
+def nome_chiave(testo):
+    """'Ferrari 499P' -> 'ferrari_499p' (per nomi di file e confronti)."""
+    s = "".join(ch.lower() if ch.isalnum() else "_" for ch in (testo or ""))
+    return "_".join(p for p in s.split("_") if p)[:60]
+
+
+def tipo_comune(n):
+    """Sessione LMU (0-13) -> codice comune di Simapex: 0 prove, 1 qualifica, 2 gara (come ACC)."""
+    if n is None:
+        return None
+    return 2 if 10 <= n <= 13 else 1 if 5 <= n <= 8 else 0
+
+
+def _ms(sec):
+    return int(round(sec * 1000)) if sec else 0
+
+
+def comune(d):
+    """Dati LMU nello stesso formato di ACC/F1, cosi' Guida, Sessioni, mappa, delta e ingegnere funzionano da soli.
+    Auto e pista hanno il prefisso 'lmu_': non si mescolano mai con i dati di ACC (stessi nomi di piste)."""
+    if not d.get("in_pista"):
+        return {"collegato": False}
+    from .telemetria import formatta_tempo
+    g = d.get("gomme") or []
+    m = d.get("marcia")
+    lung, dist = d.get("lunghezza_pista") or 0, d.get("dist_giro")
+    tr = d.get("tempo_rimasto")
+    out = {
+        "collegato": True, "gioco": "Le Mans Ultimate",
+        "stato_codice": 2 if d.get("in_tempo_reale") else 3, "stato_gioco": "in pista" if d.get("in_tempo_reale") else "pausa",
+        "auto": "lmu_" + (nome_chiave(d.get("auto")) or "auto"), "nome_auto": d.get("nome_auto") or d.get("auto"),
+        "pista": "lmu_" + (nome_chiave(d.get("pista")) or "pista"), "nome_pista": d.get("pista"),
+        "sessione": tipo_comune(d.get("sessione_n")), "tipo_sessione": d.get("sessione"),
+        "velocita": d.get("velocita") or 0.0, "marcia": "R" if m == -1 else "N" if not m else str(m),
+        "giri_motore": int(d.get("giri_motore") or 0), "giri_motore_max": d.get("giri_max"),
+        "acceleratore": d.get("gas") or 0.0, "freno": d.get("freno") or 0.0, "sterzo": d.get("sterzo") or 0.0,
+        "carburante": d.get("benzina"), "serbatoio": d.get("serbatoio"), "energia_virtuale": d.get("energia_virtuale"),
+        "pressioni": [round((x.get("pressione") or 0) * KPA_PSI, 1) for x in g],
+        "pressioni_kpa": [x.get("pressione") for x in g],
+        "temp_gomme": [x.get("temp") or 0.0 for x in g], "temp_freni": [x.get("freno") or 0 for x in g],
+        "usura_gomme": [x.get("usura") for x in g], "mescola": d.get("mescola"),
+        "vel_ruote": d.get("rot_ruote"), "tc": d.get("tc"), "abs_livello": d.get("abs"), "mappa_motore": d.get("mappa"),
+        "ripartizione_freno": d.get("ripartizione_freno"),
+        "giri_completati": d.get("giri_fatti") or 0, "posizione": d.get("posizione") or 0,
+        "giro_corrente_ms": _ms(d.get("tempo_giro_s") if (d.get("tempo_giro_s") or 0) > 0 else 0),
+        "ultimo_giro_ms": _ms(d.get("ultimo_giro")), "miglior_giro_ms": _ms(d.get("miglior_giro")),
+        "in_box": bool(d.get("ai_box")), "giro_valido": not d.get("giro_annullato"),
+        "temp_aria": d.get("temp_aria"), "temp_asfalto": d.get("temp_pista"), "pioggia": d.get("pioggia"),
+        "auto_in_pista": d.get("auto_in_pista"), "classe": d.get("classe"),
+    }
+    out["ultimo_giro"] = formatta_tempo(out["ultimo_giro_ms"])
+    out["miglior_giro"] = formatta_tempo(out["miglior_giro_ms"])
+    if lung and dist is not None and lung > 100:
+        out["pos_norm"] = round(min(1.0, max(0.0, dist / lung)), 5)
+    p = d.get("pos")
+    if p and None not in p:
+        out["coordinate"] = p
+    if tr is not None and 0 < tr < 86400:
+        out["tempo_rimasto_s"] = int(tr)
+    if d.get("giri_sessione"):
+        out["giri_totali"] = d["giri_sessione"]
+    return out
 
 
 def controlla(d):
@@ -232,6 +314,8 @@ class LettoreLMU:
         self.errore = None
         self.ultimo = 0.0
         self._cache = None
+        self._riga = None
+        self._lucchetto = threading.RLock()   # mai leggere mentre un altro thread chiude la memoria
 
     # --- apertura in sola lettura (mai creare la memoria: se il gioco e' chiuso non esiste) ---
     def apri(self):
@@ -279,6 +363,10 @@ class LettoreLMU:
             return False
 
     def chiudi(self):
+        with self._lucchetto:
+            self._chiudi()
+
+    def _chiudi(self):
         try:
             if self._ind:
                 self._k.UnmapViewOfFile.argtypes = [ctypes.c_void_p]
@@ -307,7 +395,11 @@ class LettoreLMU:
                 "metti \"Enable Plugins\" su ON e riavvia il gioco.")
 
     def stato(self):
-        """Dati del giocatore. Al massimo una lettura vera ogni mezzo secondo: per il gioco il costo e' nullo."""
+        """Dati del giocatore. Al massimo una lettura vera ogni decimo di secondo (pochi KB): per il gioco il costo e' nullo."""
+        with self._lucchetto:
+            return self._stato()
+
+    def _stato(self):
         ora = time.time()
         if self._cache is not None and ora - self.ultimo < INTERVALLO:
             return self._cache
@@ -318,12 +410,13 @@ class LettoreLMU:
             self._cache, self.ultimo = base, ora
             return base
         try:
-            d = decodifica(self._leggi)
+            d = decodifica(self._leggi, self._riga)
+            self._riga = d.pop("_riga", None)
             d["mappa_trovata"] = True
             d["dubbi"] = controlla(d)
         except Exception as e:
             self.log("LMU: lettura non riuscita (%s)" % e)
-            self.chiudi()          # il gioco potrebbe essersi chiuso: si riapre al prossimo giro
+            self._chiudi()         # il gioco potrebbe essersi chiuso: si riapre al prossimo giro
             base["problema"] = None
             d = base
         self._cache, self.ultimo = d, ora

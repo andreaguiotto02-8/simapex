@@ -7,13 +7,15 @@
 <header id="top">
  <b class="logo">SIMAPEX</b><span class="v" id="ver">v__VERSIONE__</span><span class="v" id="costoApi" title="Costo stimato dell'API di Claude da inizio mese">API: $0.00</span>
  <span class="pill" id="acc">Gioco non collegato</span><span class="pill on" id="teleP" hidden>Telecomando acceso</span>
+ <button id="giocoBtn" class="giocoBtn" title="Cambia gioco">Scegli il gioco</button>
  <nav id="nav">
+  <button data-s="guida" class="act princ">Guida</button>
+  <button data-s="setup" class="princ">Box</button>
+  <button data-s="brief" class="princ">Prossima sessione</button>
+  <button data-s="sessioni" class="princ">Confronto giri</button>
+  <span class="navsep"></span>
   <button data-s="pronto">Pronto</button>
-  <button data-s="comandi">Comandi</button>
-  <button data-s="giochi">Giochi</button>
-  <button data-s="guida" class="act">Guida</button>
-  <button data-s="sessioni">Sessioni</button>
-  <button data-s="setup">Box</button>
+  <button data-s="comandi" class="solo-acc">Comandi</button>
   <button data-s="pista" class="solo-dev">Pista</button>
   <button data-s="prove" class="solo-dev">Percorso</button>
   <button data-s="community" class="solo-dev">Community</button>
@@ -54,10 +56,13 @@
   <p class="mu" id="comMsg"></p></div>
 </section>
 <section id="s-giochi" class="schermo" hidden>
- <div class="card"><h2>Scegli il gioco</h2>
-  <p class="mu">Ogni gioco ha le sue schermate: vedi solo i dati di quel gioco. Puoi cambiare quando vuoi da «Giochi» nel menu in alto.</p>
-  <div class="row" id="giochiLista"><button class="pri grande" data-g="ACC">Assetto Corsa Competizione</button><button class="pri grande" data-g="F1 25">F1 25 (anche pacchetto 2026)</button></div>
+ <div class="card"><h2>A cosa giochi oggi?</h2>
+  <p class="mu">Ogni gioco ha le sue schermate: vedi solo i dati di quel gioco. Puoi cambiare quando vuoi dal tasto del gioco in alto a sinistra.</p>
+  <div class="row" id="giochiLista"><button class="grande" data-g="Le Mans Ultimate">Le Mans Ultimate</button><button class="grande" data-g="ACC">Assetto Corsa Competizione</button><button class="grande" data-g="F1 25">F1 25 (anche pacchetto 2026)</button></div>
   <p class="mu" id="giochiNota"></p></div>
+ <div class="card" id="percorsoBox" hidden><h2>Il tuo percorso</h2><p class="mu">Tre tappe: prima ti diverti, poi migliori, poi gareggi online. Passa alla tappa dopo quando ti senti pronto.</p>
+  <div id="percorsoLista"></div>
+  <div class="row"><button class="pri grande" id="giochiVai">Vai alla Guida ▶</button></div></div>
 </section>
 <section id="s-guida" class="schermo" hidden>
  <div class="guida">
@@ -95,24 +100,17 @@
     <div><span>Carburante</span><b id="cLitri">—</b></div>
     <div><span>Consumo/giro</span><b id="cCons">—</b></div>
     <div><span>Giri che restano</span><b id="cGiri">—</b></div>
+    <div id="cEnW" hidden><span>Energia virtuale</span><b id="cEn">—</b></div>
    </div>
   </div>
   <div class="w g-blocco" data-f="blocchi" data-t="Blocco in frenata"><div id="gBlocco" class="blocco">BLOCCO</div></div>
  </div>
 </section>
 
-<!-- SESSIONI: report dopo la guida -->
-<section id="s-sessioni" class="schermo" hidden>
- <div class="sessioni">
-  <aside class="w lista" data-f="sessioni" data-t="Elenco sessioni"><h3>Sessioni</h3><div id="sesLista" class="mu">Nessuna sessione ancora: guida qualche giro.</div></aside>
-  <div class="rep" id="rep"><p class="mu">Scegli una sessione dall'elenco.</p></div>
- </div>
-</section>
-
-<!-- SETUP -->
-<section id="s-setup" class="schermo" hidden>
+<!-- PROSSIMA SESSIONE: il briefing prima di uscire -->
+<section id="s-brief" class="schermo" hidden>
  <div class="setup">
-  <div class="w" data-f="consigli" data-t="Consigli di guida" id="consigliBox"><h3>Consigli di guida e box</h3><div id="boxInfo" class="mu"></div><div id="consigliLista" class="mu">Nessun consiglio ancora: fai qualche giro e dopo ogni giro ti dico dove hai perso di più.</div></div>
+  <div class="w" data-f="brief" data-t="Prossima sessione"><h3>Prima di uscire</h3><div id="brLista" class="mu">Apri il gioco ed entra in pista (anche ai box): preparo tutto da solo.</div></div>
   <div class="w" data-f="piano" data-t="Piano per la sessione" id="pianoBox"><h3>Piano per la sessione (la squadra ai box)</h3>
    <p class="mu">Con il gioco aperto il piano si compila da solo: legge sessione, giri e consumo vero e ti suggerisce carburante, gomme e mappa motore. I campi qui sotto servono solo se vuoi cambiarli.</p><p class="mu" id="pnNota"></p>
    <div class="row"><select id="pnTipo"><option value="1">Qualifica</option><option value="0">Prove libere</option><option value="2" selected>Gara</option></select>
@@ -121,8 +119,29 @@
     <label>Consumo a giro <input id="pnCons" type="number" step="0.1" min="0" placeholder="auto" style="width:6em;flex:none"></label>
     <button class="pri" id="pnCalcola">Prepara il piano</button><button id="pnAuto" hidden>Usa i dati del gioco</button><button id="pnClaude">Chiedi alla squadra (Claude)</button></div>
    <div id="pnRis" class="mu">Scegli sessione e giri, poi tocca «Prepara il piano».</div></div>
+  <div class="w" data-f="consigli" data-t="Consigli di guida" id="consigliBox"><h3>Consigli di guida e box</h3><div id="boxInfo" class="mu"></div><div id="consigliLista" class="mu">Nessun consiglio ancora: fai qualche giro e dopo ogni giro ti dico dove hai perso di più.</div></div>
+  <div class="w" data-f="brmappa" data-t="Mappa: dove perdi"><h3>Mappa: dove guardare</h3><svg id="brMappa" viewBox="0 0 300 300" style="max-width:22em"></svg><div id="brMappaT" class="mu">La mappa compare dopo un giro completo su questa pista.</div></div>
+  <div class="card" id="coachBox"><h2>Coach: com'è andata l'ultima sessione</h2><div id="coachTesto" class="mu">Dopo aver guidato qualche giro ti dico dove perdi tempo e UNA cosa da migliorare.</div></div>
+  <div class="card solo-acc" id="mappeBox"><h2>Mappa motore e ritmo per questa auto</h2><div id="mappeTesto" class="mu">Entra in pista: appena il programma sa con che auto sei, cerca online cosa fa ogni mappa motore e te lo scrive qui.</div><div class="row"><button id="mappeCerca">Cerca le mappe per questa auto</button></div></div>
+ </div>
+</section>
+
+<!-- SESSIONI: report dopo la guida -->
+<section id="s-sessioni" class="schermo" hidden>
+ <div class="sessioni">
+  <aside class="w lista" data-f="sessioni" data-t="Elenco sessioni"><h3>Sessioni</h3><p class="mu" style="font-size:.85em">Tocca una sessione, poi scegli un tuo giro e con cosa confrontarlo (record, giro ideale o un altro giro): la mappa si colora dove guadagni e dove perdi.</p><div id="sesLista" class="mu">Nessuna sessione ancora: guida qualche giro.</div></aside>
+  <div class="rep" id="rep"><p class="mu">Scegli una sessione dall'elenco.</p></div>
+ </div>
+</section>
+
+<!-- SETUP -->
+<section id="s-setup" class="schermo" hidden>
+ <div class="setup">
   <div class="w sc1" data-f="base" data-t="Setup con l'assistente">
    <h3>Setup</h3>
+   <div id="lmuNota" class="card solo-lmu" style="margin:.4em 0"><b>Setup di Le Mans Ultimate</b>
+    <p class="mu">In Le Mans Ultimate il setup si cambia nel garage del gioco: Simapex non tocca niente. Scrivi qui sotto come va la macchina e tocca «Chiedi un consiglio»: la squadra ti dice cosa cambiare (una cosa alla volta) leggendo pressioni e temperature vere delle gomme.</p>
+    <div class="row"><button class="pri" id="lmuChiedi">Chiedi un consiglio</button></div><div id="lmuGomme" class="mu"></div></div>
    <div id="f1Nota" hidden class="card" style="margin:.4em 0"><b>Setup di F1 25</b>
     <p class="mu">In F1 il setup non è un file: Simapex legge i valori che hai nel gioco e ti scrive la lista di quelli da cambiare, con il numero preciso e il motivo. Li cambi tu a mano nel gioco; quando i valori coincidono lo capisce da solo e poi giudica meglio, uguale o peggio dai tuoi giri. Racconta come va la macchina nella casella qui sotto.</p>
     <div class="row"><button class="pri" id="f1Base">Crea il mio setup base</button><button id="f1Vai">Migliora (una modifica alla volta)</button></div></div>
@@ -135,7 +154,7 @@
   </div>
   <div class="sc2">
    <div class="w" data-f="esito" data-t="Esito automatico del setup"><h3>Setup provati</h3><div id="quad" class="mu">Ancora nessun setup creato.</div></div>
-   <div class="w" data-f="setup" data-t="Setup trovati in ACC"><h3>Setup trovati in ACC</h3><div id="setupLista" class="mu">Apri ACC e salva un setup.</div></div>
+   <div class="w solo-acc" data-f="setup" data-t="Setup trovati in ACC"><h3>Setup trovati in ACC</h3><div id="setupLista" class="mu">Apri ACC e salva un setup.</div></div>
   </div>
  </div>
 </section>
@@ -187,10 +206,8 @@
 <section id="s-prove" class="schermo" hidden>
  <div class="prove">
   <div class="card"><h2>Percorso: una giornata in pista come la userai davvero</h2><p><b>Auto:</b> Ferrari 296 GT3, ripartendo da zero. <b>Pista consigliata: Misano.</b> È corta (circa 1'35"), divertente, con tante frenate decise (si vedono bene i blocchi) e curve facili da memorizzare: in un'ora fai molti giri e il circuito si disegna presto.</p><p class="mu">Non devi fare niente di speciale: guida normalmente e usa il programma come faresti in gara. Fai le fasi in ordine. Per ogni punto tocca «Funziona» o «Non funziona» e, se serve, scrivi una nota: i risultati arrivano a Claude da soli. Puoi segnarlo anche direttamente sulle schermate, con il pallino in alto a destra di ogni riquadro.</p><div class="st" id="invioSt"></div></div>
-  <div class="card" id="mappeBox"><h2>Mappa motore e ritmo per questa auto</h2><div id="mappeTesto" class="mu">Entra in pista: appena il programma sa con che auto sei, cerca online cosa fa ogni mappa motore e te lo scrive qui.</div><div class="row"><button id="mappeCerca">Cerca le mappe per questa auto</button></div></div>
   <div class="card" id="obBox"><h2>Obiettivo della sessione</h2><div id="obTesto" class="mu">Entra in pista: ti dico l'obiettivo.</div></div>
   <div class="card" id="comBox"><h2>Tempo da raggiungere (community)</h2><div id="comTesto" class="mu">Ancora nessun tempo salvato per questa pista.</div><div class="row"><input id="comUrl" placeholder="Incolla la pagina dei risultati"><button id="comLeggi">Leggi</button></div><div class="row"><input id="comP" placeholder="Primo 1:34.500" size="10"><input id="comM" placeholder="Mediana 1:36.000" size="10"><input id="comU" placeholder="Ultimo 1:39.000" size="10"><button id="comSalva">Salva</button></div></div>
-  <div class="card" id="coachBox"><h2>Coach: com'è andata la sessione</h2><div id="coachTesto" class="mu">Dopo aver guidato qualche giro ti dico dove perdi tempo e UNA cosa da migliorare.</div></div>
   <div id="proveLista"></div>
  </div>
 </section>

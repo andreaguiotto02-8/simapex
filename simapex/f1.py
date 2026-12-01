@@ -376,10 +376,11 @@ class LettoreF1:
 
 
 class LettoreMulti:
-    """ACC (memoria condivisa) se è aperto, altrimenti F1 25 (UDP)."""
+    """ACC (memoria condivisa) se è aperto, altrimenti F1 25 (UDP), altrimenti Le Mans Ultimate (memoria condivisa).
+    `lmu` è una funzione che restituisce i dati LMU già nel formato comune (o {"collegato": False})."""
 
-    def __init__(self, acc, f1):
-        self.acc, self.f1 = acc, f1
+    def __init__(self, acc, f1, lmu=None):
+        self.acc, self.f1, self.lmu = acc, f1, lmu
 
     def stato(self):
         s = self.acc.stato()
@@ -397,5 +398,12 @@ class LettoreMulti:
         f = self.f1.stato()
         if f.get("collegato"):
             return f
+        if self.lmu is not None:
+            try:
+                m = self.lmu()
+                if m.get("collegato"):
+                    return m
+            except Exception:
+                pass
         s["collegato"] = False
         return s

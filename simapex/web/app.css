@@ -115,3 +115,12 @@ body.dev .pallino{display:block}.pallino.ok{background:var(--ok)}.pallino.ko{bac
 .scheda{background:#2a0b0b;border:1px solid #c0392b;border-radius:10px;padding:10px 14px;margin:0 0 12px}.scheda ol{margin:6px 0 8px 18px;padding:0}.scheda button{padding:6px 18px}
 
 #nav button[data-n]::before{content:attr(data-n) " ";opacity:.55;font-size:.85em}
+/* v0.49: 4 sezioni principali, gioco scelto, percorso */
+nav button.princ{color:var(--tx);font-weight:600}.navsep{width:1px;background:var(--line);margin:.2em .4em}
+.giocoBtn{background:#1d2430;border:1px solid var(--ac);color:var(--ac);font-weight:700;border-radius:8px;margin-left:.6em}
+body:not(.g-acc) .solo-acc{display:none!important}body:not(.g-lmu) .solo-lmu{display:none!important}
+#giochiLista button.act{background:var(--ac);border-color:var(--ac);color:#fff}
+.tappa{border:1px solid var(--line);border-radius:10px;padding:.6em .8em;margin:.5em 0;opacity:.75}.tappa.ora{border-color:var(--ac);opacity:1;background:#1d1510}.tappa.fatta{opacity:.5}
+.tappa ol{margin:.3em 0 .4em 1.2em;padding:0}.tappa b{font-size:1.05em}
+.brr{display:flex;gap:.6em;padding:.35em 0;border-bottom:1px solid var(--line)}.brr b{min-width:7.5em;color:var(--tx)}.brr span{color:var(--tx)}
+nav button{white-space:nowrap}nav button:not(.princ){font-size:.85em;padding:.4em .55em}.giocoBtn{white-space:nowrap}

@@ -23,7 +23,7 @@ _ultima_richiesta = [time.time()]
 from . import lmu as _lmu_mod
 _lmu = _lmu_mod.LettoreLMU(log=lambda m: scrivi_log(m))
 _lmu_reg = {"stato": "fermo", "n": 0, "msg": ""}
-_lettore = f1.LettoreMulti(Lettore(), f1.LettoreF1(log=lambda m: scrivi_log(m)))
+_lettore = f1.LettoreMulti(Lettore(), f1.LettoreF1(log=lambda m: scrivi_log(m)), lmu=lambda: lmu_comune())
 _fermati = threading.Event()
 
 
@@ -298,7 +298,7 @@ def auto_pressioni(forza=False):
 
 def _auto_pressioni(forza=False):
     st = _lettore.stato()
-    if not st.get("collegato") or st.get("gioco") == "F1 25":
+    if not st.get("collegato") or st.get("gioco") != "ACC":     # solo ACC ha i file di setup
         return
     giri = registro_stile().giri
     if not giri:
@@ -544,6 +544,13 @@ def lmu_dati():
     d = dict(_lmu.stato())
     d["aperto"] = True
     return d
+
+
+def lmu_comune():
+    """Dati LMU nel formato di ACC/F1 per Guida, Sessioni, mappa e ingegnere (solo con il gioco aperto)."""
+    if not lmu_aperto():
+        return {"collegato": False}
+    return _lmu_mod.comune(lmu_dati())
 
 
 def box_corsia():
@@ -796,6 +803,12 @@ class Gestore(BaseHTTPRequestHandler):
                 d["ptt_visti"] = _ptt.ultimi
                 d["ptt_diag"] = _ptt.diagnostica()
                 d["gioco_aperto"] = gioco_aperto()
+                if not d["gioco_aperto"] and lmu_aperto():
+                    d["gioco_aperto"] = "Le Mans Ultimate"
+                    try:
+                        d["lmu_problema"] = None if d.get("collegato") else _lmu.problema()
+                    except Exception:
+                        d["lmu_problema"] = None
                 try:
                     d["richieste_aperte"] = len(richieste_aperte())
                     d["f1_problema"] = _lettore.f1.problema()
@@ -1137,7 +1150,8 @@ class Gestore(BaseHTTPRequestHandler):
                 if not k:
                     self._invia(200, json.dumps({"ok": False, "errore": "Prima collega Claude (chiave API) nelle Impostazioni."}), "application/json")
                 else:
-                    r = ingegnere.rispondi(k, c.get("domanda"), c.get("dati") if isinstance(c.get("dati"), dict) else {}, bool(c.get("piano")))
+                    r = ingegnere.rispondi(k, c.get("domanda"), c.get("dati") if isinstance(c.get("dati"), dict) else {}, bool(c.get("piano")),
+                                           setup_lmu=c.get("modo") == "setup_lmu")
                     self._invia(200, json.dumps({"ok": True, "risposta": r}), "application/json")
             except RuntimeError as e:
                 self._invia(200, json.dumps({"ok": False, "errore": str(e)}), "application/json")
