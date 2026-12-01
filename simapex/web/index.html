@@ -111,6 +111,7 @@
 <section id="s-brief" class="schermo" hidden>
  <div class="setup">
   <div class="w" data-f="brief" data-t="Prossima sessione"><h3>Prima di uscire</h3><div id="brLista" class="mu">Apri il gioco ed entra in pista (anche ai box): preparo tutto da solo.</div></div>
+  <div class="card prg" id="prgBox"><h2>Programma della sessione (la squadra)</h2><div id="prgTesto" class="mu">Preparo il programma: obiettivo, uscite, gomme, carburante e cosa cambiare tra un'uscita e l'altra.</div></div>
   <div class="w" data-f="piano" data-t="Piano per la sessione" id="pianoBox"><h3>Piano per la sessione (la squadra ai box)</h3>
    <p class="mu">Con il gioco aperto il piano si compila da solo: legge sessione, giri e consumo vero e ti suggerisce carburante, gomme e mappa motore. I campi qui sotto servono solo se vuoi cambiarli.</p><p class="mu" id="pnNota"></p>
    <div class="row"><select id="pnTipo"><option value="1">Qualifica</option><option value="0">Prove libere</option><option value="2" selected>Gara</option></select>
@@ -121,6 +122,7 @@
    <div id="pnRis" class="mu">Scegli sessione e giri, poi tocca «Prepara il piano».</div></div>
   <div class="w" data-f="consigli" data-t="Consigli di guida" id="consigliBox"><h3>Consigli di guida e box</h3><div id="boxInfo" class="mu"></div><div id="consigliLista" class="mu">Nessun consiglio ancora: fai qualche giro e dopo ogni giro ti dico dove hai perso di più.</div></div>
   <div class="w" data-f="brmappa" data-t="Mappa: dove perdi"><h3>Mappa: dove guardare</h3><svg id="brMappa" viewBox="0 0 300 300" style="max-width:22em"></svg><div id="brMappaT" class="mu">La mappa compare dopo un giro completo su questa pista.</div></div>
+  <div class="card prg" id="riepBox"><h2>Riepilogo dell'ultima sessione: cosa tenere, cosa annullare</h2><div id="riepTesto" class="mu">Dopo la prima sessione qui trovi uscita per uscita cosa ha funzionato.</div><div id="rivTesto" class="mu"></div></div>
   <div class="card" id="coachBox"><h2>Coach: com'è andata l'ultima sessione</h2><div id="coachTesto" class="mu">Dopo aver guidato qualche giro ti dico dove perdi tempo e UNA cosa da migliorare.</div></div>
   <div class="card solo-acc" id="mappeBox"><h2>Mappa motore e ritmo per questa auto</h2><div id="mappeTesto" class="mu">Entra in pista: appena il programma sa con che auto sei, cerca online cosa fa ogni mappa motore e te lo scrive qui.</div><div class="row"><button id="mappeCerca">Cerca le mappe per questa auto</button></div></div>
  </div>

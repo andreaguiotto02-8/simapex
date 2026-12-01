@@ -13,7 +13,7 @@ from . import aggiorna, assistente, assistente_f1, claude_api, invio
 from . import circuito, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import calendario, comandi, community, telefono
+from . import calendario, comandi, community, programma, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from .versione import VERSIONE
@@ -471,6 +471,52 @@ def passo_storico(auto, pista):
     best = min(t)
     buoni = sorted(x for x in t if x <= best * 1.05)
     return round(buoni[len(buoni) // 2])
+
+
+def programma_sessione(path):
+    """Programma prima della sessione + riepilogo dell'ultima + rivalutazione. Solo calcoli sui giri salvati."""
+    from urllib.parse import parse_qs, urlparse
+    try:
+        q = parse_qs(urlparse(path).query)
+        st = _lettore.stato()
+        g = registro_stile().giri
+        auto, pista, gioco = st.get("auto"), st.get("pista"), st.get("gioco") or (q.get("g") or [""])[0]
+        if (not auto or not pista) and g:
+            auto, pista = g[-1]["auto"], g[-1]["pista"]
+        if not gioco and pista:
+            gioco = "Le Mans Ultimate" if str(pista).startswith("lmu_") else ""
+        tipo = programma.tipo_da_numero((q.get("t") or [st.get("sessione") if st.get("collegato") else 0])[0])
+        ultimo = None
+        sessioni = [x for x in reversed(tutte_le_sessioni(g)) if x and x[0].get("auto") == auto and x[0].get("pista") == pista]
+        sess = sessioni[-1] if sessioni else []
+        if sess:
+            cr = None
+            try:
+                seg = ((tracce.confronto_sessione(tracce_giri(), auto, pista, sess, []) or {}).get("rif") or {}).get("record", {}).get("segmenti")
+                cr = (coach.riepilogo(sess, seg) or {}).get("righe")
+            except Exception:
+                cr = None
+            ultimo = programma.riepilogo(sess, carica_quaderno(), cr)
+            if ultimo:
+                ultimo["quando"] = time.strftime("%d/%m %H:%M", time.localtime(sess[-1].get("ts") or 0))
+        pendente = None
+        ultimo_ts = sess[-1].get("ts", 0) if sess else 0
+        for v in reversed(carica_quaderno()):
+            if (v.get("auto"), v.get("pista")) == (auto, pista) and (v.get("id") or 0) > ultimo_ts and not v.get("esito"):
+                pendente = programma.descrivi_modifica(v) + ((" (setup " + str(v["nuovo"]) + ")") if v.get("nuovo") and v.get("nuovo") != v.get("da") else "")
+                break
+        ob = None
+        try:
+            ob = obiettivi.stato(cartella_dati(), g, auto, pista, _perdita_tratto(auto, pista)) if auto and pista else None
+        except Exception:
+            ob = None
+        prog = programma.programma(tipo, gioco, ob, consumo_per_giro(auto, pista) if auto else None,
+                                   passo_storico(auto, pista) if auto else None, ultimo, pendente)
+        return {"ok": True, "auto": auto, "pista": pista, "programma": prog, "ultimo": ultimo,
+                "rivalutazione": programma.rivalutazione(sessioni) if auto else None}
+    except Exception:
+        scrivi_log(traceback.format_exc())
+        return {"ok": False}
 
 
 _tastiera = ptt.Tastiera()
@@ -933,6 +979,8 @@ class Gestore(BaseHTTPRequestHandler):
                 except Exception:
                     scrivi_log(traceback.format_exc())
                     self._invia(200, json.dumps({"ok": False, "coach": None}), "application/json")
+            elif self.path.startswith("/api/programma"):
+                self._invia(200, json.dumps(programma_sessione(self.path)), "application/json")
             elif self.path.startswith("/api/richieste"):
                 d = carica_richieste()
                 ap = richieste_aperte(d)

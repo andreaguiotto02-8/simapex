@@ -124,3 +124,6 @@ body:not(.g-acc) .solo-acc{display:none!important}body:not(.g-lmu) .solo-lmu{dis
 .tappa ol{margin:.3em 0 .4em 1.2em;padding:0}.tappa b{font-size:1.05em}
 .brr{display:flex;gap:.6em;padding:.35em 0;border-bottom:1px solid var(--line)}.brr b{min-width:7.5em;color:var(--tx)}.brr span{color:var(--tx)}
 nav button{white-space:nowrap}nav button:not(.princ){font-size:.85em;padding:.4em .55em}.giocoBtn{white-space:nowrap}
+.prg .usc{border-top:1px solid var(--line);padding:.4em 0}.prg .usc b{display:block}.prg .usc span{display:block;color:var(--mu);font-size:.92em}
+.prg .tipo{display:inline-block;padding:.1em .7em;border-radius:99px;background:#2a3140;font-size:.85em;margin-bottom:.3em}
+.prg .dec{padding:.3em .6em;border-radius:8px;margin:.3em 0;border:1px solid var(--line)}.prg .dec.tieni{background:#12391f;border-color:#1f6b3b;color:#8be0a8}.prg .dec.annulla{background:#3d1717;border-color:#7a2a2a;color:#ffb4b4}
