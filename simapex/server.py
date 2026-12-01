@@ -38,35 +38,44 @@ def _file_impostazioni():
     return os.path.join(cartella_dati(), "impostazioni.json")
 
 
-def lmu_registra():
-    """Sviluppo: 30 istantanee della memoria di Le Mans Ultimate (una ogni 4 s) inviate a Claude per ricavare gli indirizzi dei dati. Solo lettura."""
+def lmu_verifica():
+    """Prova di 1 minuto: legge i dati LMU gia' tradotti una volta ogni 2 s (pochi byte, nessun peso per il gioco)
+    e invia un piccolo riassunto al deposito dati, per confermare che velocita', marcia, benzina ecc. sono giuste."""
     if _lmu_reg["stato"] == "in corso":
         return
     def lavoro():
-        import base64, zlib
         try:
-            _lmu_reg.update(stato="in corso", n=0, msg="Guida normalmente: registro per 2 minuti.")
-            if not _lmu.apri():
-                _lmu_reg.update(stato="errore", msg=_lmu.problema() or "Apri Le Mans Ultimate ed entra in macchina.")
+            _lmu_reg.update(stato="in corso", n=0, msg="Guida normalmente per 1 minuto.")
+            if not lmu_aperto():
+                _lmu_reg.update(stato="errore", msg="Apri Le Mans Ultimate ed entra in macchina, poi riprova.")
                 return
-            foto = []
+            campioni = []
             for i in range(30):
-                _lmu._mm.seek(0)
-                dati = _lmu._mm.read(_lmu_mod.GRANDEZZA_LETTURA)
-                foto.append({"t": time.time(), "b": base64.b64encode(zlib.compress(dati, 6)).decode()})
+                d = lmu_dati()
+                campioni.append({k: d.get(k) for k in ("in_pista", "velocita", "marcia", "giri_motore", "benzina", "giro",
+                                                       "posizione", "ultimo_giro", "ai_box", "gas", "freno", "dubbi")})
                 _lmu_reg["n"] = i + 1
-                time.sleep(4)
+                if i == 0 and not d.get("mappa_trovata"):
+                    _lmu_reg.update(stato="errore", msg=_lmu.problema() or "Il gioco non manda dati.")
+                    break
+                time.sleep(2)
+            ultimo = lmu_dati()
             imp = carica_impostazioni()
             if not imp.get("gh_token"):
                 _lmu_reg.update(stato="errore", msg="Manca il collegamento per inviare i dati.")
                 return
             invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"],
-                              "pc/lmu/%s.json" % time.strftime("%Y%m%d_%H%M%S"), json.dumps({"versione": VERSIONE, "foto": foto}),
-                              "registrazione Le Mans Ultimate")
-            _lmu_reg.update(stato="fatto", msg="Registrazione inviata. Grazie!")
+                              "pc/lmu/verifica_%s.json" % time.strftime("%Y%m%d_%H%M%S"),
+                              json.dumps({"versione": VERSIONE, "diag": _lmu.diag(), "ultimo": ultimo, "campioni": campioni},
+                                         ensure_ascii=False),
+                              "verifica Le Mans Ultimate")
+            if _lmu_reg["stato"] == "in corso":
+                ok = any(c.get("in_pista") for c in campioni) and not any(c.get("dubbi") for c in campioni)
+                _lmu_reg.update(stato="fatto", msg="Fatto, dati inviati. " + ("I dati sembrano giusti." if ok else
+                                "Qualcosa non torna: lo controllo io."))
         except Exception:
             scrivi_log(traceback.format_exc())
-            _lmu_reg.update(stato="errore", msg="Non sono riuscito a registrare. Riprova.")
+            _lmu_reg.update(stato="errore", msg="Non sono riuscito a fare la prova. Riprova.")
     threading.Thread(target=lavoro, daemon=True).start()
 
 
@@ -407,7 +416,7 @@ _box = [None]
 _cache_box = {}
 
 
-_proc = {"t": 0, "v": ""}
+_proc = {"t": 0, "v": "", "lmu": False}
 _ultima_copia_comandi = [0]
 
 
@@ -437,9 +446,27 @@ def gioco_aperto():
         out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=4,
                              creationflags=0x08000000).stdout.lower()
         _proc["v"] = "F1 25" if "f1_25.exe" in out else ("ACC" if "ac2-win64-shipping.exe" in out else "")
+        # LMU a parte: non cambia il risultato (tasti 1-9, guardiano) finche' il collegamento non e' verificato
+        _proc["lmu"] = any(('"%s"' % p) in out for p in _lmu_mod.PROCESSI)
     except Exception:
         _proc["v"] = ""
+        _proc["lmu"] = False
     return _proc["v"]
+
+
+def lmu_aperto():
+    gioco_aperto()
+    return _proc["lmu"]
+
+
+def lmu_dati():
+    """Dati LMU solo con il gioco aperto; a gioco chiuso si lascia andare la memoria (niente dati vecchi)."""
+    if not lmu_aperto():
+        _lmu.chiudi()
+        return {"gioco": "Le Mans Ultimate", "aperto": False, "collegato": False}
+    d = dict(_lmu.stato())
+    d["aperto"] = True
+    return d
 
 
 def box_corsia():
@@ -658,7 +685,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path == "/favicon.ico":
                 self._invia_file("icona.ico", "image/x-icon")
             elif self.path.startswith("/api/lmu-stato"):
-                self._invia(200, json.dumps(_lmu_reg), "application/json")
+                self._invia(200, json.dumps({"prova": _lmu_reg, "dati": lmu_dati()}), "application/json")
             elif self.path.startswith("/api/stato"):
                 d = _lettore.stato()
                 d["versione"] = VERSIONE
@@ -981,8 +1008,8 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False, "errore": "Non riesco a ripristinare."}), "application/json")
-        elif self.path == "/api/lmu-registra":
-            lmu_registra()
+        elif self.path == "/api/lmu-verifica":
+            lmu_verifica()
             self._invia(200, json.dumps({"ok": True}), "application/json")
         elif self.path == "/api/f1-libera":
             try:
@@ -1168,7 +1195,8 @@ class Gestore(BaseHTTPRequestHandler):
                     d = carica_richieste()
                     if any(r["id"] == str(x.get("id")) for r in d["lista"]):
                         d["risposte"][str(x["id"])] = {"esito": x["esito"], "ora": time.strftime("%Y-%m-%d %H:%M:%S"),
-                                                       "versione": VERSIONE, "dati": _lettore.stato()}
+                                                       "versione": VERSIONE, "dati": _lettore.stato(),
+                                                       "lmu": lmu_dati(), "lmu_diag": _lmu.diag()}
                         salva_richieste(d)
                 self._invia(200, json.dumps({"ok": True, "aperte": len(richieste_aperte())}), "application/json")
             except Exception:

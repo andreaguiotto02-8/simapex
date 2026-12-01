@@ -1,89 +1,333 @@
-"""Le Mans Ultimate (LMU): lettura dei dati dalla memoria condivisa "LMU_Data" (solo Windows, solo lettura).
+"""Le Mans Ultimate (LMU): lettura dei dati dalla memoria condivisa "LMU_Data" (solo Windows, SOLO LETTURA).
 
-STATO: BOZZA, non collegata al programma e non pubblicata.
-Il gioco pubblica i dati da solo, ma serve l'interruttore in gioco
-Impostazioni > Gameplay > "Enable Plugins" = ON (poi riavviare il gioco).
-Gli indirizzi dei singoli dati (velocita', marcia, giri, ecc.) NON sono indovinati:
-si ricavano da una registrazione vera. Per questo c'e' registra_istantanea():
-salva la memoria cosi' com'e' mentre Otto guida, e dal confronto con i valori noti
-(velocita', marcia, giri motore) si scrive la tabella MAPPA con prove automatiche.
+Il gioco (dalla versione 1.2) pubblica da solo i dati in un blocco di memoria chiamato "LMU_Data".
+Serve l'interruttore in gioco: Impostazioni > Gameplay > "Enable Plugins" = ON (poi riavviare il gioco).
+
+La disposizione dei dati NON e' indovinata: e' quella del file ufficiale del gioco
+(Support\\SharedMemoryInterface\\SharedMemoryInterface.hpp + InternalsPlugin.hpp), trascritta come in
+pyLMUSharedMemory di TinyPedal (licenza MIT, https://github.com/TinyPedal/pyLMUSharedMemory).
+
+Regole per non disturbare il gioco:
+- la memoria si APRE soltanto (OpenFileMapping), non si crea mai: se il gioco e' chiuso non esiste e basta;
+- si legge solo (FILE_MAP_READ) e solo i pochi byte che servono (dati del giocatore), al massimo 2 volte al secondo;
+- nessun blocco/lucchetto del gioco viene toccato.
 """
-import base64
-import json
-import mmap
-import os
+import ctypes
 import sys
 import time
-import zlib
 
 NOME_MEMORIA = "LMU_Data"
-GRANDEZZA_LETTURA = 1 << 20     # 1 MB: basta per l'area dati; si legge solo, mai si scrive
 PROCESSI = ("le mans ultimate.exe", "lemansultimate.exe")
+MAX_AUTO = 104
+MAX_PERCORSO = 260
+INTERVALLO = 0.5          # secondi minimi tra due letture vere (il resto e' copia in cache)
 
-# {campo: (offset in byte, formato struct)}: da compilare dopo la registrazione vera
-MAPPA = {}
+c_d, c_f, c_i, c_u8, c_b, c_ch = ctypes.c_double, ctypes.c_float, ctypes.c_int, ctypes.c_ubyte, ctypes.c_bool, ctypes.c_char
+
+
+def _s(nome, campi):
+    return type(nome, (ctypes.Structure,), {"_pack_": 4, "_fields_": campi})
+
+
+Vect3 = _s("Vect3", [("x", c_d), ("y", c_d), ("z", c_d)])
+
+Ruota = _s("Ruota", [
+    ("mSuspensionDeflection", c_d), ("mRideHeight", c_d), ("mSuspForce", c_d), ("mBrakeTemp", c_d),
+    ("mBrakePressure", c_d), ("mRotation", c_d), ("mLateralPatchVel", c_d), ("mLongitudinalPatchVel", c_d),
+    ("mLateralGroundVel", c_d), ("mLongitudinalGroundVel", c_d), ("mCamber", c_d), ("mLateralForce", c_d),
+    ("mLongitudinalForce", c_d), ("mTireLoad", c_d), ("mGripFract", c_d), ("mPressure", c_d),
+    ("mTemperature", c_d * 3), ("mWear", c_d), ("mTerrainName", c_ch * 16), ("mSurfaceType", c_u8),
+    ("mFlat", c_b), ("mDetached", c_b), ("mStaticUndeflectedRadius", c_u8), ("mVerticalTireDeflection", c_d),
+    ("mWheelYLocation", c_d), ("mToe", c_d), ("mTireCarcassTemperature", c_d), ("mTireInnerLayerTemperature", c_d * 3),
+    ("mOptimalTemp", c_f), ("mCompoundIndex", c_u8), ("mCompoundType", c_u8), ("mExpansion", c_u8 * 18)])
+
+Telemetria = _s("Telemetria", [
+    ("mID", c_i), ("mDeltaTime", c_d), ("mElapsedTime", c_d), ("mLapNumber", c_i), ("mLapStartET", c_d),
+    ("mVehicleName", c_ch * 64), ("mTrackName", c_ch * 64), ("mPos", Vect3), ("mLocalVel", Vect3),
+    ("mLocalAccel", Vect3), ("mOri", Vect3 * 3), ("mLocalRot", Vect3), ("mLocalRotAccel", Vect3),
+    ("mGear", c_i), ("mEngineRPM", c_d), ("mEngineWaterTemp", c_d), ("mEngineOilTemp", c_d), ("mClutchRPM", c_d),
+    ("mUnfilteredThrottle", c_d), ("mUnfilteredBrake", c_d), ("mUnfilteredSteering", c_d), ("mUnfilteredClutch", c_d),
+    ("mFilteredThrottle", c_d), ("mFilteredBrake", c_d), ("mFilteredSteering", c_d), ("mFilteredClutch", c_d),
+    ("mSteeringShaftTorque", c_d), ("mFront3rdDeflection", c_d), ("mRear3rdDeflection", c_d),
+    ("mFrontWingHeight", c_d), ("mFrontRideHeight", c_d), ("mRearRideHeight", c_d), ("mDrag", c_d),
+    ("mFrontDownforce", c_d), ("mRearDownforce", c_d), ("mFuel", c_d), ("mEngineMaxRPM", c_d),
+    ("mScheduledStops", c_u8), ("mOverheating", c_b), ("mDetached", c_b), ("mHeadlights", c_b),
+    ("mDentSeverity", c_u8 * 8), ("mLastImpactET", c_d), ("mLastImpactMagnitude", c_d), ("mLastImpactPos", Vect3),
+    ("mEngineTorque", c_d), ("mCurrentSector", c_i), ("mSpeedLimiter", c_u8), ("mMaxGears", c_u8),
+    ("mFrontTireCompoundIndex", c_u8), ("mRearTireCompoundIndex", c_u8), ("mFuelCapacity", c_d),
+    ("mFrontFlapActivated", c_u8), ("mRearFlapActivated", c_u8), ("mRearFlapLegalStatus", c_u8), ("mIgnitionStarter", c_u8),
+    ("mFrontTireCompoundName", c_ch * 18), ("mRearTireCompoundName", c_ch * 18), ("mSpeedLimiterAvailable", c_u8),
+    ("mAntiStallActivated", c_u8), ("mUnused", c_u8 * 2), ("mVisualSteeringWheelRange", c_f), ("mRearBrakeBias", c_d),
+    ("mTurboBoostPressure", c_d), ("mPhysicsToGraphicsOffset", c_f * 3), ("mPhysicalSteeringWheelRange", c_f),
+    ("mDeltaBest", c_d), ("mBatteryChargeFraction", c_d), ("mElectricBoostMotorTorque", c_d),
+    ("mElectricBoostMotorRPM", c_d), ("mElectricBoostMotorTemperature", c_d), ("mElectricBoostWaterTemperature", c_d),
+    ("mElectricBoostMotorState", c_u8), ("mLapInvalidated", c_b), ("mABSActive", c_b), ("mTCActive", c_b),
+    ("mSpeedLimiterActive", c_b), ("mWiperState", c_u8), ("mTC", c_u8), ("mTCMax", c_u8), ("mTCSlip", c_u8),
+    ("mTCSlipMax", c_u8), ("mTCCut", c_u8), ("mTCCutMax", c_u8), ("mABS", c_u8), ("mABSMax", c_u8),
+    ("mMotorMap", c_u8), ("mMotorMapMax", c_u8), ("mMigration", c_u8), ("mMigrationMax", c_u8),
+    ("mFrontAntiSway", c_u8), ("mFrontAntiSwayMax", c_u8), ("mRearAntiSway", c_u8), ("mRearAntiSwayMax", c_u8),
+    ("mLiftAndCoastProgress", c_u8), ("mTrackLimitsSteps", c_u8), ("mRegen", c_f), ("mStateOfCharge", c_f),
+    ("mVirtualEnergy", c_f), ("mTimeGapCarAhead", c_f), ("mTimeGapCarBehind", c_f), ("mTimeGapPlaceAhead", c_f),
+    ("mTimeGapPlaceBehind", c_f), ("mVehicleModel", c_ch * 30), ("mVehicleClass", c_u8), ("mVehicleChampionship", c_u8),
+    ("mExpansion", c_u8 * 20), ("mWheels", Ruota * 4)])
+
+AutoClassifica = _s("AutoClassifica", [
+    ("mID", c_i), ("mDriverName", c_ch * 32), ("mVehicleName", c_ch * 64), ("mTotalLaps", ctypes.c_short),
+    ("mSector", ctypes.c_byte), ("mFinishStatus", ctypes.c_byte), ("mLapDist", c_d), ("mPathLateral", c_d),
+    ("mTrackEdge", c_d), ("mBestSector1", c_d), ("mBestSector2", c_d), ("mBestLapTime", c_d), ("mLastSector1", c_d),
+    ("mLastSector2", c_d), ("mLastLapTime", c_d), ("mCurSector1", c_d), ("mCurSector2", c_d),
+    ("mNumPitstops", ctypes.c_short), ("mNumPenalties", ctypes.c_short), ("mIsPlayer", c_b), ("mControl", ctypes.c_byte),
+    ("mInPits", c_b), ("mPlace", c_u8), ("mVehicleClass", c_ch * 32), ("mTimeBehindNext", c_d), ("mLapsBehindNext", c_i),
+    ("mTimeBehindLeader", c_d), ("mLapsBehindLeader", c_i), ("mLapStartET", c_d), ("mPos", Vect3), ("mLocalVel", Vect3),
+    ("mLocalAccel", Vect3), ("mOri", Vect3 * 3), ("mLocalRot", Vect3), ("mLocalRotAccel", Vect3), ("mHeadlights", c_u8),
+    ("mPitState", c_u8), ("mServerScored", c_u8), ("mIndividualPhase", c_u8), ("mQualification", c_i),
+    ("mTimeIntoLap", c_d), ("mEstimatedLapTime", c_d), ("mPitGroup", c_ch * 24), ("mFlag", c_u8), ("mUnderYellow", c_b),
+    ("mCountLapFlag", c_u8), ("mInGarageStall", c_b), ("mUpgradePack", c_u8 * 16), ("mPitLapDist", c_f),
+    ("mBestLapSector1", c_f), ("mBestLapSector2", c_f), ("mSteamID", ctypes.c_ulonglong), ("mVehFilename", c_ch * 32),
+    ("mAttackMode", ctypes.c_short), ("mFuelFraction", c_u8), ("mDRSState", c_b), ("mExpansion", c_u8 * 4)])
+
+InfoSessione = _s("InfoSessione", [
+    ("mTrackName", c_ch * 64), ("mSession", c_i), ("mCurrentET", c_d), ("mEndET", c_d), ("mMaxLaps", c_i),
+    ("mLapDist", c_d), ("mResultsStreamPointer", c_u8 * 8), ("mNumVehicles", c_i), ("mGamePhase", c_u8),
+    ("mYellowFlagState", c_ch), ("mSectorFlag", c_u8 * 3), ("mStartLight", c_u8), ("mNumRedLights", c_u8),
+    ("mInRealtime", c_b), ("mPlayerName", c_ch * 32), ("mPlrFileName", c_ch * 64), ("mDarkCloud", c_d),
+    ("mRaining", c_d), ("mAmbientTemp", c_d), ("mTrackTemp", c_d), ("mWind", Vect3), ("mMinPathWetness", c_d),
+    ("mMaxPathWetness", c_d), ("mGameMode", c_u8), ("mIsPasswordProtected", c_b), ("mServerPort", ctypes.c_ushort),
+    ("mServerPublicIP", ctypes.c_uint), ("mMaxPlayers", c_i), ("mServerName", c_ch * 32), ("mStartET", c_f),
+    ("mAvgPathWetness", c_d), ("mSessionTimeRemaining", c_f), ("mTimeOfDay", c_f), ("mIsFixedSetup", c_b),
+    ("mTrackGripLevel", c_u8), ("mCloudCoverage", c_u8), ("mTrackLimitsStepsPerPenalty", c_u8),
+    ("mTrackLimitsStepsPerPoint", c_u8), ("mExpansion", c_u8 * 187), ("mVehiclePointer", c_u8 * 8)])
+
+StatoApp = _s("StatoApp", [
+    ("mAppWindow", ctypes.c_ulonglong), ("mWidth", ctypes.c_uint), ("mHeight", ctypes.c_uint),
+    ("mRefreshRate", ctypes.c_uint), ("mWindowed", ctypes.c_uint), ("mOptionsLocation", c_u8),
+    ("mOptionsPage", c_ch * 31), ("mExpansion", c_u8 * 204)])
+
+Eventi = _s("Eventi", [(n, ctypes.c_uint) for n in (
+    "SME_ENTER", "SME_EXIT", "SME_STARTUP", "SME_SHUTDOWN", "SME_LOAD", "SME_UNLOAD", "SME_START_SESSION",
+    "SME_END_SESSION", "SME_ENTER_REALTIME", "SME_EXIT_REALTIME", "SME_UPDATE_SCORING", "SME_UPDATE_TELEMETRY",
+    "SME_INIT_APPLICATION", "SME_UNINIT_APPLICATION", "SME_SET_ENVIRONMENT", "SME_FFB")])
+
+Generale = _s("Generale", [("events", Eventi), ("gameVersion", c_i), ("FFBTorque", c_f), ("appInfo", StatoApp)])
+Percorsi = _s("Percorsi", [(n, c_ch * MAX_PERCORSO) for n in
+                           ("userData", "customVariables", "stewardResults", "playerProfile", "pluginsFolder")])
+DatiClassifica = _s("DatiClassifica", [("scoringInfo", InfoSessione), ("scoringStreamSize", c_u8 * 12),
+                                       ("vehScoringInfo", AutoClassifica * MAX_AUTO), ("scoringStream", c_ch * 65536)])
+DatiTelemetria = _s("DatiTelemetria", [("activeVehicles", c_u8), ("playerVehicleIdx", c_u8), ("playerHasVehicle", c_b),
+                                       ("telemInfo", Telemetria * MAX_AUTO)])
+Memoria = _s("Memoria", [("generic", Generale), ("paths", Percorsi), ("scoring", DatiClassifica),
+                         ("telemetry", DatiTelemetria)])
+
+# posizioni (in byte) dei pezzi che servono, calcolate dalla disposizione ufficiale
+OFF_GEN = Memoria.generic.offset
+OFF_SESS = Memoria.scoring.offset + DatiClassifica.scoringInfo.offset
+OFF_AUTO = Memoria.scoring.offset + DatiClassifica.vehScoringInfo.offset
+OFF_TEL = Memoria.telemetry.offset
+OFF_TEL_AUTO = OFF_TEL + DatiTelemetria.telemInfo.offset
+GRANDEZZA = ctypes.sizeof(Memoria)
+
+SESSIONI = {0: "Prove libere (test)", 9: "Warmup"}
+SESSIONI.update({i: "Prove libere" for i in range(1, 5)})
+SESSIONI.update({i: "Qualifica" for i in range(5, 9)})
+SESSIONI.update({i: "Gara" for i in range(10, 14)})
+
+
+def _txt(b):
+    try:
+        return bytes(b).split(b"\0", 1)[0].decode("utf-8", "replace").strip()
+    except Exception:
+        return ""
+
+
+def _num(x, cifre=3):
+    try:
+        x = float(x)
+        if x != x or x in (float("inf"), float("-inf")):   # NaN o infinito: il gioco a volte li manda
+            return None
+        return round(x, cifre)
+    except Exception:
+        return None
+
+
+def _tempo(x):
+    v = _num(x)
+    return v if v is not None and 0 < v < 3600 else None
+
+
+def decodifica(leggi):
+    """Trasforma i byte in dati semplici. `leggi(posizione, quanti)` restituisce bytes.
+    Separata dalla lettura vera per poterla provare senza il gioco."""
+    gen = Generale.from_buffer_copy(leggi(OFF_GEN, ctypes.sizeof(Generale)))
+    ses = InfoSessione.from_buffer_copy(leggi(OFF_SESS, ctypes.sizeof(InfoSessione)))
+    tel_testa = leggi(OFF_TEL, 3)
+    n_tel, idx, ha_auto = tel_testa[0], tel_testa[1], bool(tel_testa[2])
+    d = {"gioco": "Le Mans Ultimate", "versione_gioco": gen.gameVersion, "collegato": False,
+         "in_pista": False, "pista": _txt(ses.mTrackName), "sessione": SESSIONI.get(ses.mSession, ""),
+         "fase": ses.mGamePhase, "auto_in_pista": max(0, min(ses.mNumVehicles, MAX_AUTO)),
+         "pioggia": _num(ses.mRaining, 2), "temp_aria": _num(ses.mAmbientTemp, 1), "temp_pista": _num(ses.mTrackTemp, 1),
+         "tempo_rimasto": _num(ses.mSessionTimeRemaining, 0)}
+    if not ha_auto or idx >= MAX_AUTO:
+        d["collegato"] = bool(d["pista"]) or gen.gameVersion > 0
+        return d
+    t = Telemetria.from_buffer_copy(leggi(OFF_TEL_AUTO + idx * ctypes.sizeof(Telemetria), ctypes.sizeof(Telemetria)))
+    v = t.mLocalVel
+    vel = _num(((v.x ** 2 + v.y ** 2 + v.z ** 2) ** 0.5) * 3.6, 1)
+    d.update({
+        "collegato": True, "in_pista": True,
+        "auto": _txt(t.mVehicleModel) or _txt(t.mVehicleName), "nome_auto": _txt(t.mVehicleName),
+        "pista": _txt(t.mTrackName) or d["pista"],
+        "velocita": vel, "marcia": t.mGear, "giri_motore": _num(t.mEngineRPM, 0), "giri_max": _num(t.mEngineMaxRPM, 0),
+        "giro": t.mLapNumber, "benzina": _num(t.mFuel, 2), "serbatoio": _num(t.mFuelCapacity, 1),
+        "energia_virtuale": _num(t.mVirtualEnergy * 100 if t.mVirtualEnergy == t.mVirtualEnergy else None, 1),
+        "gas": _num(t.mFilteredThrottle, 2), "freno": _num(t.mFilteredBrake, 2),
+        "tc": t.mTC, "abs": t.mABS, "mappa": t.mMotorMap, "ripartizione_freno": _num((1 - t.mRearBrakeBias) * 100, 1),
+        "giro_annullato": bool(t.mLapInvalidated), "delta_migliore": _num(t.mDeltaBest),
+        "gomme": [{"pressione": _num(w.mPressure, 1), "temp": _num(sum(w.mTemperature) / 3 - 273.15, 1),
+                   "usura": _num((1 - w.mWear) * 100 if w.mWear <= 1 else None, 1), "freno": _num(w.mBrakeTemp, 0)}
+                  for w in t.mWheels],
+        "mescola": _txt(t.mFrontTireCompoundName)})
+    # classifica: cerca la riga del giocatore (stesso mID; in riserva quella con mIsPlayer)
+    dim = ctypes.sizeof(AutoClassifica)
+    n = d["auto_in_pista"]
+    if n:
+        righe = leggi(OFF_AUTO, dim * n)
+        mia = None
+        for i in range(n):
+            a = AutoClassifica.from_buffer_copy(righe, i * dim)
+            if a.mID == t.mID or (mia is None and a.mIsPlayer):
+                mia = a
+                if a.mID == t.mID:
+                    break
+        if mia is not None:
+            d.update({"posizione": mia.mPlace, "giri_fatti": mia.mTotalLaps, "ultimo_giro": _tempo(mia.mLastLapTime),
+                      "miglior_giro": _tempo(mia.mBestLapTime), "ai_box": bool(mia.mInPits), "soste": mia.mNumPitstops,
+                      "pilota": _txt(mia.mDriverName), "classe": _txt(mia.mVehicleClass)})
+    return d
+
+
+def controlla(d):
+    """Prove di buon senso sui dati letti: se falliscono la disposizione del gioco e' cambiata (nuova versione)."""
+    if not d.get("in_pista"):
+        return []
+    dubbi = []
+    if d.get("velocita") is None or not 0 <= d["velocita"] < 450:
+        dubbi.append("velocita")
+    if not -1 <= int(d.get("marcia") or 0) <= 10:
+        dubbi.append("marcia")
+    if d.get("giri_motore") is None or not 0 <= d["giri_motore"] < 25000:
+        dubbi.append("giri_motore")
+    if d.get("benzina") is None or not 0 <= d["benzina"] <= max(200, d.get("serbatoio") or 0):
+        dubbi.append("benzina")
+    if not d.get("auto") or not d.get("pista"):
+        dubbi.append("nomi")
+    return dubbi
 
 
 class LettoreLMU:
     def __init__(self, log=None):
         self.log = log or (lambda m: None)
-        self._mm = None
+        self._h = None
+        self._ind = None
+        self._dim = 0
         self.errore = None
         self.ultimo = 0.0
+        self._cache = None
 
+    # --- apertura in sola lettura (mai creare la memoria: se il gioco e' chiuso non esiste) ---
     def apri(self):
         if not sys.platform.startswith("win"):
             self.errore = "solo Windows"
             return False
-        if self._mm is not None:
+        if self._ind:
             return True
         try:
-            self._mm = mmap.mmap(-1, GRANDEZZA_LETTURA, tagname=NOME_MEMORIA, access=mmap.ACCESS_READ)
-            self.errore = None
+            k = ctypes.WinDLL("kernel32", use_last_error=True)
+            k.OpenFileMappingW.restype = ctypes.c_void_p
+            k.OpenFileMappingW.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_wchar_p]
+            k.MapViewOfFile.restype = ctypes.c_void_p
+            k.MapViewOfFile.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_size_t]
+            k.CloseHandle.argtypes = [ctypes.c_void_p]
+            FILE_MAP_READ = 0x0004
+            h = k.OpenFileMappingW(FILE_MAP_READ, 0, NOME_MEMORIA)
+            if not h:
+                self.errore = "memoria LMU assente (gioco chiuso o Enable Plugins spento)"
+                return False
+            ind = k.MapViewOfFile(h, FILE_MAP_READ, 0, 0, 0)
+            if not ind:
+                k.CloseHandle(h)
+                self.errore = "memoria LMU non leggibile (%d)" % ctypes.get_last_error()
+                return False
+
+            class MBI(ctypes.Structure):
+                _fields_ = [("BaseAddress", ctypes.c_void_p), ("AllocationBase", ctypes.c_void_p),
+                            ("AllocationProtect", ctypes.c_uint32), ("PartitionId", ctypes.c_uint16),
+                            ("RegionSize", ctypes.c_size_t), ("State", ctypes.c_uint32),
+                            ("Protect", ctypes.c_uint32), ("Type", ctypes.c_uint32)]
+            mbi = MBI()
+            k.VirtualQuery.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_size_t]
+            k.VirtualQuery.restype = ctypes.c_size_t
+            dim = mbi.RegionSize if k.VirtualQuery(ctypes.c_void_p(ind), ctypes.byref(mbi), ctypes.sizeof(mbi)) else 0
+            self._k, self._h, self._ind, self._dim = k, h, ind, dim
+            if dim and dim < GRANDEZZA:
+                self.errore = "versione_diversa"
+                self.log("LMU: memoria piu' piccola del previsto (%d < %d): versione del gioco diversa" % (dim, GRANDEZZA))
+            else:
+                self.errore = None
             return True
         except Exception as e:
-            self._mm = None
             self.errore = "memoria LMU non trovata (%s)" % e
             return False
 
     def chiudi(self):
         try:
-            if self._mm:
-                self._mm.close()
+            if self._ind:
+                self._k.UnmapViewOfFile.argtypes = [ctypes.c_void_p]
+                self._k.UnmapViewOfFile(ctypes.c_void_p(self._ind))
+            if self._h:
+                self._k.CloseHandle(self._h)
         except Exception:
             pass
-        self._mm = None
+        self._h = self._ind = None
+        self._dim = 0
+        self._cache = None
+
+    def _leggi(self, pos, quanti):
+        if self._dim and pos + quanti > self._dim:
+            raise ValueError("fuori dalla memoria del gioco")
+        return ctypes.string_at(self._ind + pos, quanti)
 
     def problema(self):
-        """Frase semplice per Otto se LMU e' aperto ma non manda dati."""
-        if self._mm is not None or not self.errore:
+        """Frase semplice per Otto se LMU e' aperto ma non manda dati (None se va tutto bene)."""
+        if self.errore == "versione_diversa":
+            return ("Le Mans Ultimate si e' aggiornato e i dati sono cambiati: Simapex per ora non li legge. "
+                    "Non devi fare niente, verra' sistemato.")
+        if self._ind or not self.errore:
             return None
         return ("Le Mans Ultimate non sta mandando dati a Simapex. In gioco vai su Impostazioni > Gameplay, "
                 "metti \"Enable Plugins\" su ON e riavvia il gioco.")
 
     def stato(self):
-        """Finche' MAPPA e' vuota non si inventa niente: gioco riconosciuto, dati non ancora letti."""
-        s = {"gioco": "Le Mans Ultimate", "collegato": False, "mappa_trovata": self._mm is not None}
-        if not (self._mm is not None and MAPPA):
-            return s
-        import struct
-        for campo, (off, fmt) in MAPPA.items():
-            try:
-                s[campo] = struct.unpack_from(fmt, self._mm, off)[0]
-            except Exception:
-                s[campo] = None
-        s["collegato"] = True
-        return s
+        """Dati del giocatore. Al massimo una lettura vera ogni mezzo secondo: per il gioco il costo e' nullo."""
+        ora = time.time()
+        if self._cache is not None and ora - self.ultimo < INTERVALLO:
+            return self._cache
+        base = {"gioco": "Le Mans Ultimate", "collegato": False, "mappa_trovata": False}
+        if not self.apri() or self.errore == "versione_diversa":
+            base["mappa_trovata"] = bool(self._ind)
+            base["problema"] = self.problema()
+            self._cache, self.ultimo = base, ora
+            return base
+        try:
+            d = decodifica(self._leggi)
+            d["mappa_trovata"] = True
+            d["dubbi"] = controlla(d)
+        except Exception as e:
+            self.log("LMU: lettura non riuscita (%s)" % e)
+            self.chiudi()          # il gioco potrebbe essersi chiuso: si riapre al prossimo giro
+            base["problema"] = None
+            d = base
+        self._cache, self.ultimo = d, ora
+        return d
 
-    def registra_istantanea(self, cartella, etichetta=""):
-        """Salva una copia compressa della memoria (per ricavare gli indirizzi dei dati)."""
-        if not self.apri():
-            return None
-        self._mm.seek(0)
-        dati = self._mm.read(GRANDEZZA_LETTURA)
-        os.makedirs(cartella, exist_ok=True)
-        nome = os.path.join(cartella, "lmu_%s_%s.json" % (time.strftime("%Y%m%d_%H%M%S"), etichetta or "x"))
-        with open(nome, "w") as f:
-            json.dump({"ora": time.time(), "etichetta": etichetta, "byte": len(dati),
-                       "dati": base64.b64encode(zlib.compress(dati, 6)).decode()}, f)
-        return nome
+    def diag(self):
+        return {"errore": self.errore, "dimensione": self._dim, "attesa": GRANDEZZA, "aperta": bool(self._ind)}
