@@ -219,12 +219,70 @@ def _controllo_limite():
 claude_api.SU_USO = _registra_costo
 claude_api.PRIMA = _controllo_limite
 
+
+def _motore_gemini():
+    """Interruttore Claude/Gemini (Impostazioni). Gemini solo se scelto E con la chiave salvata; altrimenti Claude."""
+    imp = carica_impostazioni()
+    if imp.get("motore") == "gemini" and imp.get("gemini_key"):
+        return {"chiave": imp["gemini_key"], "modello": imp.get("gemini_modello") or claude_api.GEMINI_MODELLO}
+    return None
+
+
+claude_api.MOTORE = _motore_gemini
+
+
+class ServerUnico(ThreadingHTTPServer):
+    """Su Windows "riusa indirizzo" permette a una SECONDA copia di Simapex di aprirsi sulla stessa porta:
+    le due copie poi correggevano le pressioni due volte (log del 27/11 con righe doppie nello stesso secondo).
+    Senza "riusa indirizzo" Windows rifiuta la seconda porta in ascolto, ma lascia riaprire subito dopo un
+    aggiornamento (le connessioni vecchie in chiusura non bloccano): se Simapex è già aperto, la seconda copia
+    mostra solo la pagina e si chiude."""
+    allow_reuse_address = os.name != "nt"
+
+
+_PRESSIONI_LOCK = threading.Lock()
+
+
+def chiave_ai(imp=None):
+    """Chiave del motore dei consigli attivo (Claude o Gemini); None se manca."""
+    imp = imp if imp is not None else carica_impostazioni()
+    if imp.get("motore") == "gemini" and imp.get("gemini_key"):
+        return imp["gemini_key"]
+    return imp.get("claude_key")
+
 _AVVISO_SETUP = {"id": 0, "testo": ""}
 _AUTO_FATTO = set()
 
 
+def _file_pressioni_fatte():
+    return os.path.join(cartella_dati(), "pressioni_fatte.json")
+
+
+def _gia_corretto(chiave):
+    """Vero se questa sessione (auto, pista, ultimo giro) è già stata corretta, anche da un'altra copia del programma."""
+    try:
+        with open(_file_pressioni_fatte(), "r", encoding="utf-8") as f:
+            return json.load(f).get("ultima") == list(chiave)
+    except Exception:
+        return False
+
+
+def _segna_corretto(chiave):
+    try:
+        with open(_file_pressioni_fatte(), "w", encoding="utf-8") as f:
+            json.dump({"ultima": list(chiave)}, f)
+    except Exception:
+        pass
+
+
 def auto_pressioni(forza=False):
-    """Ai box (nessun giro da >60 s) corregge da solo le pressioni nello stesso setup e prepara un avviso breve."""
+    """Ai box (nessun giro da >60 s) corregge da solo le pressioni nello stesso setup e prepara un avviso breve.
+    Una sola correzione per sessione: mai due volte gli stessi click sullo stesso file."""
+    with _PRESSIONI_LOCK:
+        return _auto_pressioni(forza)
+
+
+def _auto_pressioni(forza=False):
     st = _lettore.stato()
     if not st.get("collegato") or st.get("gioco") == "F1 25":
         return
@@ -236,7 +294,9 @@ def auto_pressioni(forza=False):
         return
     sess = ultima_sessione(giri, ult["auto"], ult["pista"])
     chiave = (ult["auto"], ult["pista"], ult.get("ts"))
-    if (chiave in _AUTO_FATTO and not forza) or len(sess) < (4 if forza else SCARTA_PRIMI_MIN):
+    if not forza and (chiave in _AUTO_FATTO or _gia_corretto(chiave)):
+        return None
+    if len(sess) < (4 if forza else SCARTA_PRIMI_MIN):
         return "pochi giri" if forza else None
     _AUTO_FATTO.add(chiave)
     prop = pressioni.proposta(sess, None)
@@ -259,6 +319,7 @@ def auto_pressioni(forza=False):
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(assistente.applica(setup, mod), fh, indent=4)
     os.replace(tmp, percorso)
+    _segna_corretto(chiave)
     nome = f["nome"][:-5] if f["nome"].lower().endswith(".json") else f["nome"]
     _AVVISO_SETUP["id"] = int(time.time())
     _AVVISO_SETUP["testo"] = "Ho corretto le pressioni. Prima di uscire carica il setup " + nome + "."
@@ -690,7 +751,9 @@ class Gestore(BaseHTTPRequestHandler):
                 d = _lettore.stato()
                 d["versione"] = VERSIONE
                 d["invio_configurato"] = bool(carica_impostazioni().get("gh_token"))
-                d["claude_configurato"] = bool(carica_impostazioni().get("claude_key"))
+                d["claude_configurato"] = bool(chiave_ai())
+                d["motore"] = claude_api.motore_attivo()
+                d["gemini_configurato"] = bool(carica_impostazioni().get("gemini_key"))
                 d["costo_api"] = costo_mese()
                 if d.get("collegato"):
                     d["delta_ms"] = tracce_giri().delta_live(d)
@@ -925,6 +988,32 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False, "errore": "Non sono riuscito a salvare la chiave."}), "application/json")
+        elif self.path == "/api/gemini-chiave":
+            try:
+                t = str(self._corpo_json().get("chiave", "")).strip()
+                if not t.startswith("AIza") or len(t) < 30:
+                    self._invia(200, json.dumps({"ok": False, "errore": "Quella non sembra una chiave Gemini: deve iniziare con AIza"}), "application/json")
+                    return
+                imp = carica_impostazioni()
+                imp["gemini_key"] = t        # resta solo su questo PC; il motore NON cambia da solo
+                salva_impostazioni(imp)
+                self._invia(200, json.dumps({"ok": True}), "application/json")
+            except Exception:
+                scrivi_log("gemini: salvataggio chiave non riuscito")   # mai la chiave nel registro
+                self._invia(200, json.dumps({"ok": False, "errore": "Non sono riuscito a salvare la chiave."}), "application/json")
+        elif self.path == "/api/motore":
+            try:
+                m = str(self._corpo_json().get("motore", "claude"))
+                imp = carica_impostazioni()
+                if m == "gemini" and not imp.get("gemini_key"):
+                    self._invia(200, json.dumps({"ok": False, "errore": "Prima incolla e salva la chiave Gemini."}), "application/json")
+                    return
+                imp["motore"] = "gemini" if m == "gemini" else "claude"
+                salva_impostazioni(imp)
+                self._invia(200, json.dumps({"ok": True, "motore": imp["motore"]}), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False, "errore": "Non sono riuscito a cambiare."}), "application/json")
         elif self.path == "/api/ptt":
             try:
                 n = int(self._corpo_json().get("tasto", 0))
@@ -1027,7 +1116,7 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/ingegnere":
             try:
-                k = carica_impostazioni().get("claude_key")
+                k = chiave_ai()
                 c = self._corpo_json()
                 if not k:
                     self._invia(200, json.dumps({"ok": False, "errore": "Prima collega Claude (chiave API) nelle Impostazioni."}), "application/json")
@@ -1041,7 +1130,7 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": False, "errore": "Errore interno: riprova."}), "application/json")
         elif self.path == "/api/mappe/cerca":
             try:
-                k = carica_impostazioni().get("claude_key")
+                k = chiave_ai()
                 a = str(self._corpo_json().get("auto", ""))[:80]
                 if not k:
                     self._invia(200, json.dumps({"ok": False, "errore": "Prima collega Claude (chiave API) nelle Impostazioni."}), "application/json")
@@ -1057,7 +1146,7 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": False, "errore": "Claude ha risposto in un formato che non capisco: riprova."}), "application/json")
         elif self.path == "/api/claude-prova":
             try:
-                k = carica_impostazioni().get("claude_key")
+                k = chiave_ai()
                 if not k:
                     self._invia(200, json.dumps({"ok": False, "errore": "Manca la chiave."}), "application/json")
                     return
@@ -1072,7 +1161,7 @@ class Gestore(BaseHTTPRequestHandler):
             try:
                 imp = carica_impostazioni()
                 d = self._corpo_json()
-                if not imp.get("claude_key") and d.get("modo") != "pressioni":
+                if not chiave_ai(imp) and d.get("modo") != "pressioni":
                     self._invia(200, json.dumps({"ok": False, "errore": "Prima collega Claude (chiave API)."}), "application/json")
                     return
                 cartella, f = _percorso_setup(str(d.get("file", "")))
@@ -1090,7 +1179,7 @@ class Gestore(BaseHTTPRequestHandler):
                     ris["modifiche"], ris["scartate"] = assistente.valida_modifiche(setup, ris["modifiche"], True)
                 else:
                     giri_auto = [x for x in registro_stile().giri if x["auto"] == f["auto"]]
-                    ris = assistente.proponi(imp["claude_key"], setup, str(d.get("sensazioni", ""))[:2000],
+                    ris = assistente.proponi(chiave_ai(imp), setup, str(d.get("sensazioni", ""))[:2000],
                                              riepilogo_gomme(), q, f["auto"], f["pista"], base=base,
                                              stile=registro_stile().profilo(f["auto"], f["pista"]), log=scrivi_log,
                                              extra=pressioni.info_per_claude(giri_auto))
@@ -1125,7 +1214,7 @@ class Gestore(BaseHTTPRequestHandler):
             try:
                 imp = carica_impostazioni()
                 d = self._corpo_json()
-                if not imp.get("claude_key"):
+                if not chiave_ai(imp):
                     self._invia(200, json.dumps({"ok": False, "errore": "Prima collega Claude (chiave API)."}), "application/json")
                     return
                 st = _lettore.f1.stato()
@@ -1135,7 +1224,7 @@ class Gestore(BaseHTTPRequestHandler):
                 base = d.get("modo") == "base"
                 q = [x for x in carica_quaderno() if x.get("auto") == st["auto"] and x.get("pista") == st["pista"]][-5:]
                 giri_auto = [x for x in registro_stile().giri if x["auto"] == st["auto"]]
-                ris = assistente_f1.proponi(imp["claude_key"], st, str(d.get("sensazioni", ""))[:2000], riepilogo_gomme(), q,
+                ris = assistente_f1.proponi(chiave_ai(imp), st, str(d.get("sensazioni", ""))[:2000], riepilogo_gomme(), q,
                                             registro_stile().profilo(st["auto"], st["pista"]), base=base, log=scrivi_log,
                                             extra=None)
                 if ris["modifiche"]:
@@ -1282,7 +1371,7 @@ def main(apri_browser=True):
     srv = None
     for _ in range(12):  # se il programma vecchio sta ancora chiudendo, aspetta un attimo
         try:
-            srv = ThreadingHTTPServer(("127.0.0.1", PORTA), Gestore)
+            srv = ServerUnico(("127.0.0.1", PORTA), Gestore)
             break
         except OSError:
             time.sleep(0.5)
