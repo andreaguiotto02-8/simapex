@@ -1,18 +1,78 @@
 <!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0b0d"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icona-192.png"><title>Simapex</title>
+<meta name="theme-color" content="#0b0e13"><meta name="color-scheme" content="dark"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icona-192.png"><title>Simapex</title>
 <style>
-:root{--bg:#0b0b0d;--c:#17171b;--r:#e10600;--t:#f2f2f4;--m:#9a9aa3;--ok:#2ecc71}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:17px/1.45 system-ui,Arial,sans-serif;padding:0 16px 40px;padding-top:env(safe-area-inset-top)}
-h1{font-size:22px;letter-spacing:2px;margin:18px 0 4px;color:var(--r)}h2{font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--m);margin:22px 0 8px}
-.c{background:var(--c);border-radius:14px;padding:14px;margin:8px 0;border-left:4px solid var(--r)}.g{font-size:30px;font-weight:700}.m{color:var(--m);font-size:14px}
-button{background:var(--r);color:#fff;border:0;border-radius:12px;padding:14px 18px;font-size:17px;font-weight:700;width:100%}input{width:100%;padding:14px;border-radius:12px;border:1px solid #333;background:#000;color:#fff;font-size:16px;margin:8px 0}
-svg{width:100%;height:46px}.ok{color:var(--ok)}.pill{display:inline-block;padding:2px 10px;border-radius:99px;background:#2a2a30;font-size:13px;margin-right:6px}
+/* Stile comune delle app di Otto (DESIGN.md / design.css v1) */
+:root{--bg:#0b0e13;--pan2:#10141b;--track:#0d1117;--top:#0e1218;--pan:#141922;--line:#262d3a;--btn:#222a37;--pill:#2a3140;
+ --tx:#eef1f6;--mu:#8f9aae;--on-ac:#fff;--ac:#ff5a1f;--ok:#2ecc71;--ko:#ff4d4d;--bl:#4aa3ff;--ye:#ffc233;
+ --ok-bg:#12391f;--ok-line:#1f6b3b;--ok-tx:#8be0a8;--ko-bg:#3d1717;--ko-line:#7a2a2a;--ko-tx:#ffb4b4;--ac-bg:#2b1a10;
+ --velo:rgba(0,0,0,.8);--tap:48px;--tap-pri:52px;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,"Segoe UI",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+.mu{color:var(--mu)}.num{font-variant-numeric:tabular-nums}
+/* barra in alto */
+header.top{position:sticky;top:0;z-index:4;background:var(--top);border-bottom:1px solid var(--line);
+ padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))}
+header.top .riga{max-width:640px;margin:0 auto;display:flex;align-items:baseline;gap:8px}
+.logo{font-weight:700;letter-spacing:1px;text-transform:uppercase;font-size:1.15em}.v{color:var(--mu);font-size:.8em}
+#agg{max-width:640px;margin:2px auto 0;color:var(--mu);font-size:.85em}
+main{max-width:640px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.cg{color:var(--mu);font-size:.85em;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 8px}
+.cg:first-child{margin-top:4px}
+/* schede */
+.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+.card h2{margin:0 0 .4em;font-size:1.05em}
+.card.piano{background:var(--ac-bg);border-color:var(--ac)}
+.card.piano .t{font-size:1.1em;font-weight:600}
+.g{font-size:2em;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin:4px 0}
+.cr{display:flex;justify-content:space-between;gap:1em;padding:.4em .1em;border-bottom:1px solid var(--line)}
+.cr:last-child{border-bottom:0}.cr span{color:var(--mu);white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:.15em .7em;border-radius:99px;font-size:.8em;background:var(--pill);color:var(--tx);margin-right:6px}
+.ob{margin-top:10px}
+.spark{margin-top:8px;background:var(--track);border:1px solid var(--line);border-radius:10px;padding:6px}
+svg.sp{display:block;width:100%;height:46px}
+.vuoto{color:var(--mu)}
+/* bottoni e campi */
+button{font:inherit;color:var(--tx);background:var(--btn);border:1px solid var(--line);border-radius:10px;padding:.45em .9em;min-height:var(--tap);cursor:pointer}
+button.pri{background:var(--ac);border-color:var(--ac);color:var(--on-ac);font-weight:700;min-height:var(--tap-pri);width:100%}
+button.grande{padding:1em 1.4em;font-size:1.1em}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+input{font:inherit;color:var(--tx);background:var(--pan2);border:1px solid var(--line);border-radius:8px;padding:.6em .7em;min-height:var(--tap);width:100%;margin:10px 0}
+.esito{font-weight:700;padding:.6em .8em;border-radius:12px;background:var(--ko-bg);color:var(--ko-tx);margin-bottom:10px}
+/* barra in basso */
+nav.barra{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;gap:2px;
+ background:rgba(14,18,24,.88);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);
+ padding:6px max(10px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+nav.barra[hidden]{display:none}
+nav.barra .tab{flex:1;max-width:160px;position:relative;min-height:56px;border:0;background:transparent;border-radius:10px;
+ color:var(--mu);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
+nav.barra .tab svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.barra .tab[aria-current="page"]{color:var(--ac)}nav.barra .tab[aria-current="page"] svg{stroke-width:2.4}
+section[hidden]{display:none}
+/* Novita' */
+.velo{position:fixed;inset:0;background:var(--velo);z-index:50;display:flex;align-items:center;justify-content:center}
+.velo[hidden]{display:none}
+.velo .card{max-width:34em;margin:1em;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px #000a;border-radius:12px}
+.velo ul{overflow-y:auto;flex:1 1 auto;min-height:0;margin:8px 0;padding-left:1.2em}
+.velo li{margin:.5em 0;font-size:1.1em}.velo .pri{flex:0 0 auto}
 </style></head><body>
-<h1>SIMAPEX</h1><div class="m" id="agg"></div>
-<div id="setup" style="display:none"><div class="c"><b>Una volta sola</b><div class="m">Incolla la chiave che ti ha dato Simapex per leggere i tuoi dati. Resta solo su questo telefono.</div>
-<input id="k" type="password" placeholder="Chiave" autocomplete="off"><button id="salva">Salva</button></div></div>
-<div id="dati"></div>
+<header class="top"><div class="riga"><span class="logo">SIMAPEX</span><span class="v" id="ver"></span></div><div id="agg"></div></header>
+<main>
+<div id="setup" style="display:none"><div class="card"><h2>Una volta sola</h2><div class="mu">Incolla la chiave che ti ha dato Simapex per leggere i tuoi dati. Resta solo su questo telefono.</div>
+<input id="k" type="password" placeholder="Chiave" autocomplete="off"><button id="salva" class="pri">Salva</button></div></div>
+<div id="msg"></div>
+<section id="s-oggi"></section>
+<section id="s-piste" hidden></section>
+<section id="s-cal" hidden></section>
+</main>
+<nav class="barra" id="barra" hidden>
+<button class="tab" data-s="oggi" aria-current="page"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>Oggi</button>
+<button class="tab" data-s="piste"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4"/><path d="M10 2h4"/></svg>Piste</button>
+<button class="tab" data-s="cal"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario</button>
+</nav>
+<div id="novita" class="velo" hidden><div class="card"><h2>Novità <span id="novV"></span></h2><ul id="novL"></ul><button class="pri grande" id="novOk">Ok, ho capito</button></div></div>
 <script>
+const VER='0.47.1';
+const NOVITA=['Nuovo aspetto, uguale al programma Simapex per PC: colori, schede e bottoni più ordinati.','Le informazioni sono divise in tre schermate (Oggi, Piste, Calendario) con la barra in basso.','Cambia solo la grafica: dati, chiave e funzioni restano quelli di prima.'];
 const REPO='andreaguiotto02-8/simapex-data',FILE='pc/telefono.json';
 const $=s=>document.getElementById(s);
 const ms=t=>{if(!t)return'-';const m=Math.floor(t/60000),s=((t%60000)/1000).toFixed(3).padStart(6,'0');return m+':'+s};
@@ -20,30 +80,46 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 function chiave(){try{return localStorage.getItem('sx_k')||''}catch(e){return''}}
 function spark(v){if(!v||v.length<2)return'';const a=Math.min(...v),b=Math.max(...v),h=40,w=300;
  const p=v.map((x,i)=>(i*w/(v.length-1)).toFixed(1)+','+(b==a?20:(4+(x-a)*(h-8)/(b-a))).toFixed(1)).join(' ');
- return'<svg viewBox="0 0 300 40" preserveAspectRatio="none"><polyline fill="none" stroke="#e10600" stroke-width="2.5" points="'+p+'"/></svg>'}
+ return'<div class="spark"><svg class="sp" viewBox="0 0 300 40" preserveAspectRatio="none"><polyline fill="none" stroke="#ff5a1f" stroke-width="2.5" points="'+p+'"/></svg></div>'}
+function pista(p){
+ let h='<div class="card"><div class="mu">'+esc(p.auto)+' · '+esc(p.pista)+'</div><div class="g">'+esc(p.migliore)+'</div>';
+ h+='<div class="cr">Giri<span>'+esc(p.giri)+'</span></div><div class="cr">Ultimo giro<span>'+esc(p.ultimo)+'</span></div>';
+ if(p.community)h+='<div class="cr">Da raggiungere (mediana)<span>'+ms(p.community.mediana_ms)+'</span></div><div class="cr">Primo della community<span>'+ms(p.community.primo_ms)+'</span></div>'+(p.community.pct_primo?'<div class="cr">Tu rispetto al primo<span>'+esc(p.community.pct_primo)+'%</span></div>':'');
+ h+=spark((p.progressi||[]).map(x=>x.migliore_ms));
+ if(p.obiettivo)h+='<div class="ob"><span class="pill">Fase '+esc(p.obiettivo.fase)+'</span>'+esc(p.obiettivo.titolo)+'</div>';
+ return h+'</div>'}
 function mostra(d){
- $('agg').textContent='Aggiornato '+new Date(d.aggiornato*1000).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' · v'+d.versione;
- let h='<h2>Piano della sera</h2><div class="c">'+esc(d.prossimo_passo||'Nessun obiettivo ancora: fai qualche giro.')+'</div>';
- h+='<h2>Piste e giri migliori</h2>';
- (d.piste||[]).forEach(p=>{
-  h+='<div class="c"><div class="m">'+esc(p.auto)+' · '+esc(p.pista)+'</div><div class="g">'+esc(p.migliore)+'</div><div class="m">'+p.giri+' giri · ultimo '+esc(p.ultimo)+'</div>';
-  h+=spark((p.progressi||[]).map(x=>x.migliore_ms));
-  if(p.obiettivo)h+='<div style="margin-top:6px"><span class="pill">Fase '+esc(p.obiettivo.fase)+'</span>'+esc(p.obiettivo.titolo)+'</div>';
-  if(p.community)h+='<div class="m" style="margin-top:6px">Da raggiungere: mediana '+ms(p.community.mediana_ms)+' (primo '+ms(p.community.primo_ms)+')'+(p.community.pct_primo?' · tu '+p.community.pct_primo+'%':'')+'</div>';
-  h+='</div>'});
- h+='<h2>Calendario</h2>';
- const cal=d.calendario||[];
- h+=cal.length?cal.map(e=>'<div class="c"><b>'+esc(e.quando||'')+'</b> '+esc(e.titolo||'')+'<div class="m">'+esc(e.nota||'')+'</div></div>').join(''):'<div class="c m">Ancora vuoto.</div>';
- $('dati').innerHTML=h}
+ $('msg').innerHTML='';
+ $('agg').textContent='Aggiornato '+new Date(d.aggiornato*1000).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' · PC v'+d.versione;
+ const piste=d.piste||[],cal=d.calendario||[];
+ let o='<div class="cg">Piano della sera</div><div class="card piano"><div class="t">'+esc(d.prossimo_passo||'Nessun obiettivo ancora: fai qualche giro.')+'</div></div>';
+ if(piste.length)o+='<div class="cg">Ultima pista</div>'+pista(piste[0]);
+ if(cal.length)o+='<div class="cg">Prossimo in calendario</div><div class="card"><b>'+esc(cal[0].quando||'')+'</b> '+esc(cal[0].titolo||'')+'<div class="mu">'+esc(cal[0].nota||'')+'</div></div>';
+ $('s-oggi').innerHTML=o;
+ $('s-piste').innerHTML='<div class="cg">Piste e giri migliori</div>'+(piste.length?piste.map(pista).join(''):'<div class="card vuoto">Nessun giro ancora.</div>');
+ $('s-cal').innerHTML='<div class="cg">Calendario</div>'+(cal.length?cal.map(e=>'<div class="card"><b>'+esc(e.quando||'')+'</b> '+esc(e.titolo||'')+'<div class="mu">'+esc(e.nota||'')+'</div></div>').join(''):'<div class="card vuoto">Ancora vuoto.</div>');
+ $('barra').hidden=false}
+function avviso(t,errore){$('msg').innerHTML='<div class="'+(errore?'esito':'card')+'">'+t+'</div>'}
+function vuoti(){['s-oggi','s-piste','s-cal'].forEach(x=>$(x).innerHTML='');$('barra').hidden=true}
 async function carica(){
- const k=chiave();if(!k){$('setup').style.display='block';return}
+ const k=chiave();if(!k){$('setup').style.display='block';vuoti();return}
  $('setup').style.display='none';
  try{const r=await fetch('https://api.github.com/repos/'+REPO+'/contents/'+FILE,{headers:{Authorization:'Bearer '+k,Accept:'application/vnd.github.raw+json'},cache:'no-store'});
-  if(r.status==401||r.status==403){try{localStorage.removeItem('sx_k')}catch(e){};$('setup').style.display='block';$('dati').innerHTML='<div class="c">La chiave non funziona. Incollane una nuova.</div>';return}
-  if(r.status==404){$('dati').innerHTML='<div class="c">Nessun dato ancora. Apri Simapex sul PC e fai un giro.</div>';return}
+  if(r.status==401||r.status==403){try{localStorage.removeItem('sx_k')}catch(e){};$('setup').style.display='block';vuoti();avviso('La chiave non funziona. Incollane una nuova.',true);return}
+  if(r.status==404){vuoti();avviso('Nessun dato ancora. Apri Simapex sul PC e fai un giro.');return}
   const d=await r.json();try{localStorage.setItem('sx_d',JSON.stringify(d))}catch(e){};mostra(d)
  }catch(e){let c=null;try{c=JSON.parse(localStorage.getItem('sx_d'))}catch(x){}
-  if(c){mostra(c);$('agg').textContent+=' · senza rete'}else $('dati').innerHTML='<div class="c">Nessuna rete.</div>'}}
+  if(c){mostra(c);$('agg').textContent+=' · senza rete'}else{vuoti();avviso('Nessuna rete.',true)}}}
+function vai(s){document.querySelectorAll('nav.barra .tab').forEach(b=>{const on=b.dataset.s===s;if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ ['oggi','piste','cal'].forEach(x=>$('s-'+x).hidden=x!==s);try{localStorage.setItem('sx_tab',s)}catch(e){};window.scrollTo(0,0)}
+document.querySelectorAll('nav.barra .tab').forEach(b=>b.onclick=()=>vai(b.dataset.s));
+try{const t=localStorage.getItem('sx_tab');if(t==='piste'||t==='cal')vai(t)}catch(e){}
+$('ver').textContent='v'+VER;
+(function(){try{if(localStorage.getItem('sx_nov')===VER)return}catch(e){}
+ $('novV').textContent=VER;$('novL').innerHTML=NOVITA.slice(0,6).map(x=>'<li>'+esc(x)+'</li>').join('');$('novita').hidden=false;
+ const chiudi=()=>{$('novita').hidden=true;try{localStorage.setItem('sx_nov',VER)}catch(e){}};
+ $('novOk').onclick=chiudi;$('novita').onclick=e=>{if(e.target.id==='novita')chiudi()};
+ document.addEventListener('keydown',e=>{if(!$('novita').hidden&&(e.key==='Escape'||e.key==='Enter'))chiudi()})})();
 $('salva').onclick=()=>{const v=$('k').value.trim();if(v){try{localStorage.setItem('sx_k',v)}catch(e){}carica()}};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 carica();setInterval(carica,120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)carica()});
