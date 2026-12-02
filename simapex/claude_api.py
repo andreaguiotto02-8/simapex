@@ -2,6 +2,7 @@
 """Chiamate all'API di Claude (a pagamento, chiave personale salvata solo sul PC)."""
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 
@@ -28,7 +29,7 @@ def _url():
 # --- Gemini (preparato, SPENTO finché Otto non incolla la chiave Gemini e sceglie "Gemini" nelle Impostazioni) ---
 # MOTORE: funzione() che restituisce None (= Claude) oppure {"chiave": ..., "modello": ...} per usare Gemini.
 MOTORE = None
-GEMINI_MODELLO = "gemini-flash-latest"   # nome "sempre aggiornato" di Google: non scade quando escono versioni nuove
+GEMINI_MODELLO = "gemini-flash-lite-latest"   # nome "sempre aggiornato" di Google: non scade quando escono versioni nuove
 
 
 def motore_attivo():
@@ -71,35 +72,73 @@ def leggi_risposta_gemini(d):
     return testo, uso
 
 
-def _chiedi_gemini(conf, domanda, sistema, max_token, tempo_max, strumenti):
-    modello = conf.get("modello") or GEMINI_MODELLO
-    corpo = corpo_gemini(domanda, sistema, max_token, strumenti)
+MSG_CHIAVE = "la chiave Gemini non va: controlla di averla copiata tutta."
+MSG_OCCUPATO = "Gemini è occupato in questo momento (ho già provato più volte con modelli diversi). Riprova tra qualche minuto."
+# Modelli di ripiego (gratuiti): se il primo è sovraccarico si passa al successivo, poi si riprova da capo con una breve attesa.
+GEMINI_RIPIEGO = ["gemini-flash-latest", "gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]
+ATTESE = (0, 3, 7)   # secondi di attesa prima di ogni giro (piccola pausa se Google è sovraccarico)
+dorme = time.sleep
+
+
+class _Occupato(Exception):
+    pass
+
+
+class _ModelloAssente(Exception):
+    pass
+
+
+def _tenta_gemini(chiave, modello, corpo, tempo):
+    """Una sola richiesta. Alza _Occupato / _ModelloAssente oppure RuntimeError (errore definitivo)."""
     req = urllib.request.Request(_url_gemini(modello), data=json.dumps(corpo).encode("utf-8"), method="POST", headers={
-        "x-goog-api-key": conf["chiave"], "content-type": "application/json"})
+        "x-goog-api-key": chiave, "content-type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=tempo_max or TEMPO_MAX) as r:
-            d = json.loads(r.read().decode("utf-8"))
+        with urllib.request.urlopen(req, timeout=tempo) as r:
+            return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         if e.code in (401, 403):
-            raise RuntimeError("la chiave Gemini non è valida o non ha il permesso: controlla di averla copiata tutta.")
-        if e.code == 429:
-            raise RuntimeError("Gemini: troppe richieste (limite gratuito): riprova tra un minuto.")
+            raise RuntimeError(MSG_CHIAVE)
+        if e.code in (429, 500, 502, 503, 504):
+            raise _Occupato()
         if e.code == 404:
-            raise RuntimeError("Gemini: modello non trovato (%s)." % modello)
+            raise _ModelloAssente()
         if e.code == 400:
             try:
                 corpo_err = e.read().decode("utf-8", "replace")
             except Exception:
                 corpo_err = ""
             if "API_KEY_INVALID" in corpo_err or "API key not valid" in corpo_err:
-                raise RuntimeError("la chiave Gemini non è valida o non ha il permesso: controlla di averla copiata tutta.")
-            raise RuntimeError("Gemini: richiesta rifiutata (400).")   # "rifiutata": le mappe riprovano senza ricerca web
-        raise RuntimeError("il servizio di Gemini ha risposto con l'errore %s." % e.code)
+                raise RuntimeError(MSG_CHIAVE)
+            raise RuntimeError("Gemini: richiesta rifiutata.")   # "rifiutata": le mappe riprovano senza ricerca web
+        raise _Occupato()
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        if "timed out" in str(e).lower():
-            raise RuntimeError("Gemini non risponde (oltre 40 secondi). Riprova tra poco.")
+        if "timed out" in str(e).lower() or isinstance(e, TimeoutError):
+            raise _Occupato()
         raise RuntimeError("nessuna connessione a internet.")
-    return leggi_risposta_gemini(d)
+    except ValueError:
+        raise _Occupato()   # risposta troncata o illeggibile: si riprova
+
+
+def _chiedi_gemini(conf, domanda, sistema, max_token, tempo_max, strumenti):
+    primo = conf.get("modello") or GEMINI_MODELLO
+    modelli = [primo] + [m for m in GEMINI_RIPIEGO if m != primo]
+    corpo = corpo_gemini(domanda, sistema, max_token, strumenti)
+    tempo = min(tempo_max or TEMPO_MAX, 25)
+    fine = time.time() + max(60, (tempo_max or TEMPO_MAX) * 2)
+    occupato = False
+    for attesa in ATTESE:
+        if attesa:
+            dorme(attesa)
+        for m in list(modelli):
+            if time.time() > fine:
+                raise RuntimeError(MSG_OCCUPATO)
+            try:
+                return leggi_risposta_gemini(_tenta_gemini(conf["chiave"], m, corpo, tempo))
+            except _Occupato:
+                occupato = True
+            except _ModelloAssente:
+                modelli.remove(m)   # modello ritirato da Google: non lo riprovo
+    raise RuntimeError(MSG_OCCUPATO if occupato else "Gemini: nessun modello disponibile al momento. Riprova più tardi.")
 
 
 def prova_gemini(chiave, modello=None):
