@@ -31,6 +31,12 @@
  <button id="chiudi">Chiudi</button>
 </header>
 <div id="menuVelo" hidden></div>
+<nav class="barra" id="barra" aria-label="Sezioni principali">
+ <button class="tab" data-s="guida" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4"/><path d="M10 2h4"/></svg>Guida</button>
+ <button class="tab" data-s="setup"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Box</button>
+ <button class="tab" data-s="brief"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>Sessione</button>
+ <button class="tab" data-s="sessioni"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Giri</button>
+</nav>
 <div id="agg" class="banner" hidden><b>Versione nuova: <span id="aggv"></span></b> <button class="pri" id="aggb">Scarica</button></div>
 
 <div id="f1av" class="banner avviso" hidden></div>
@@ -61,10 +67,11 @@
  <div class="card"><h2>A cosa giochi oggi?</h2>
   <p class="mu">Ogni gioco ha le sue schermate: vedi solo i dati di quel gioco. Puoi cambiare quando vuoi dal tasto del gioco in alto a sinistra.</p>
   <div class="row" id="giochiLista"><button class="grande" data-g="Le Mans Ultimate">Le Mans Ultimate</button><button class="grande" data-g="ACC">Assetto Corsa Competizione</button><button class="grande" data-g="F1 25">F1 25 (anche pacchetto 2026)</button></div>
-  <p class="mu" id="giochiNota"></p></div>
+  <p class="mu" id="giochiNota"></p>
+  <div class="row"><button class="pri grande" id="giochiVai">Vai alla Guida ▶</button></div></div>
  <div class="card" id="percorsoBox" hidden><h2>Il tuo percorso</h2><p class="mu">Tre tappe: prima ti diverti, poi migliori, poi gareggi online. Passa alla tappa dopo quando ti senti pronto.</p>
   <div id="percorsoLista"></div>
-  <div class="row"><button class="pri grande" id="giochiVai">Vai alla Guida ▶</button></div></div>
+  </div>
 </section>
 <section id="s-guida" class="schermo" hidden>
  <div class="guida">
