@@ -87,6 +87,12 @@ def _chiedi_gemini(conf, domanda, sistema, max_token, tempo_max, strumenti):
         if e.code == 404:
             raise RuntimeError("Gemini: modello non trovato (%s)." % modello)
         if e.code == 400:
+            try:
+                corpo_err = e.read().decode("utf-8", "replace")
+            except Exception:
+                corpo_err = ""
+            if "API_KEY_INVALID" in corpo_err or "API key not valid" in corpo_err:
+                raise RuntimeError("la chiave Gemini non è valida o non ha il permesso: controlla di averla copiata tutta.")
             raise RuntimeError("Gemini: richiesta rifiutata (400).")   # "rifiutata": le mappe riprovano senza ricerca web
         raise RuntimeError("il servizio di Gemini ha risposto con l'errore %s." % e.code)
     except (urllib.error.URLError, TimeoutError, OSError) as e:
@@ -94,6 +100,25 @@ def _chiedi_gemini(conf, domanda, sistema, max_token, tempo_max, strumenti):
             raise RuntimeError("Gemini non risponde (oltre 40 secondi). Riprova tra poco.")
         raise RuntimeError("nessuna connessione a internet.")
     return leggi_risposta_gemini(d)
+
+
+def chiave_gemini_plausibile(t):
+    """Controllo LARGO: le chiavi Gemini cambiano forma (AIza..., AQ....). Basta un testo lungo senza spazi."""
+    import re
+    return bool(t) and re.fullmatch(r"[A-Za-z0-9._~\-]{20,}", t) is not None
+
+
+def prova_gemini(chiave, modello=None):
+    """Prova vera con Google. Restituisce (ok, messaggio semplice). Non lancia eccezioni."""
+    try:
+        testo, _ = _chiedi_gemini({"chiave": chiave, "modello": modello or GEMINI_MODELLO},
+                                  "Rispondi in italiano con una sola frase breve: sei pronto ad aiutare un pilota di simulatori?",
+                                  None, 60, 20, None)
+        return True, (testo or "").strip() or "Gemini ha risposto."
+    except RuntimeError as e:
+        return False, str(e)
+    except Exception:
+        return False, "Non sono riuscito a provare Gemini."
 
 
 def chiedi(chiave, domanda, modello=MODELLO, sistema=None, max_token=600, tempo_max=None, strumenti=None):

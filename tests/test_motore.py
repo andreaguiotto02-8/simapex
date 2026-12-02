@@ -42,6 +42,27 @@ class TestMotore(unittest.TestCase):
         finally:
             claude_api._chiedi_gemini, claude_api.PRIMA, claude_api.SU_USO = orig_g, orig_p, orig_u
 
+    def test_chiavi_gemini_nuove_accettate(self):
+        for k in ["AIza" + "x" * 35, "AQ." + "Ab9_-~" * 8, "AQ" + "z" * 51]:
+            self.assertTrue(claude_api.chiave_gemini_plausibile(k), k)
+        for k in ["", "corta", "con spazio " + "x" * 30, "a" * 19, "x" * 30 + "\n" + "y" * 5]:
+            self.assertFalse(claude_api.chiave_gemini_plausibile(k), k)
+
+    def test_prova_gemini_dice_se_google_rifiuta(self):
+        orig = claude_api._chiedi_gemini
+        try:
+            claude_api._chiedi_gemini = lambda *a: ("Sì, pronto.", {})
+            self.assertEqual(claude_api.prova_gemini("AQ" + "x" * 30), (True, "Sì, pronto."))
+
+            def rifiuta(*a):
+                raise RuntimeError("la chiave Gemini non è valida")
+            claude_api._chiedi_gemini = rifiuta
+            ok, msg = claude_api.prova_gemini("AQ" + "x" * 30)
+            self.assertFalse(ok)
+            self.assertIn("non è valida", msg)
+        finally:
+            claude_api._chiedi_gemini = orig
+
     def test_corpo_e_risposta_gemini(self):
         c = claude_api.corpo_gemini("d", "sistema", 160, [{"type": "web_search_20250305", "name": "web_search"}])
         self.assertEqual(c["systemInstruction"]["parts"][0]["text"], "sistema")

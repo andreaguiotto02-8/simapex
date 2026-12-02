@@ -1068,13 +1068,14 @@ class Gestore(BaseHTTPRequestHandler):
         elif self.path == "/api/gemini-chiave":
             try:
                 t = str(self._corpo_json().get("chiave", "")).strip()
-                if not t.startswith("AIza") or len(t) < 30:
-                    self._invia(200, json.dumps({"ok": False, "errore": "Quella non sembra una chiave Gemini: deve iniziare con AIza"}), "application/json")
+                if not claude_api.chiave_gemini_plausibile(t):
+                    self._invia(200, json.dumps({"ok": False, "errore": "Controlla di aver incollato tutta la chiave: è un testo lungo, senza spazi (lettere, numeri e . _ - ~)."}), "application/json")
                     return
                 imp = carica_impostazioni()
                 imp["gemini_key"] = t        # resta solo su questo PC; il motore NON cambia da solo
-                salva_impostazioni(imp)
-                self._invia(200, json.dumps({"ok": True}), "application/json")
+                salva_impostazioni(imp)      # salvata comunque: il Salva non si blocca mai
+                ok_p, msg_p = claude_api.prova_gemini(t, imp.get("gemini_modello"))
+                self._invia(200, json.dumps({"ok": True, "prova_ok": ok_p, "prova": msg_p}), "application/json")
             except Exception:
                 scrivi_log("gemini: salvataggio chiave non riuscito")   # mai la chiave nel registro
                 self._invia(200, json.dumps({"ok": False, "errore": "Non sono riuscito a salvare la chiave."}), "application/json")
