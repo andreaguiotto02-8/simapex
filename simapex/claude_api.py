@@ -102,12 +102,6 @@ def _chiedi_gemini(conf, domanda, sistema, max_token, tempo_max, strumenti):
     return leggi_risposta_gemini(d)
 
 
-def chiave_gemini_plausibile(t):
-    """Controllo LARGO: le chiavi Gemini cambiano forma (AIza..., AQ....). Basta un testo lungo senza spazi."""
-    import re
-    return bool(t) and re.fullmatch(r"[A-Za-z0-9._~\-]{20,}", t) is not None
-
-
 def prova_gemini(chiave, modello=None):
     """Prova vera con Google. Restituisce (ok, messaggio semplice). Non lancia eccezioni."""
     try:

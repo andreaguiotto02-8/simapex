@@ -42,11 +42,8 @@ class TestMotore(unittest.TestCase):
         finally:
             claude_api._chiedi_gemini, claude_api.PRIMA, claude_api.SU_USO = orig_g, orig_p, orig_u
 
-    def test_chiavi_gemini_nuove_accettate(self):
-        for k in ["AIza" + "x" * 35, "AQ." + "Ab9_-~" * 8, "AQ" + "z" * 51]:
-            self.assertTrue(claude_api.chiave_gemini_plausibile(k), k)
-        for k in ["", "corta", "con spazio " + "x" * 30, "a" * 19, "x" * 30 + "\n" + "y" * 5]:
-            self.assertFalse(claude_api.chiave_gemini_plausibile(k), k)
+    def test_nessun_controllo_sul_formato(self):
+        self.assertFalse(hasattr(claude_api, "chiave_gemini_plausibile"))
 
     def test_prova_gemini_dice_se_google_rifiuta(self):
         orig = claude_api._chiedi_gemini

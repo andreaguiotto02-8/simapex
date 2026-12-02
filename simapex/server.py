@@ -1068,9 +1068,9 @@ class Gestore(BaseHTTPRequestHandler):
         elif self.path == "/api/gemini-chiave":
             try:
                 t = str(self._corpo_json().get("chiave", "")).strip()
-                if not claude_api.chiave_gemini_plausibile(t):
-                    self._invia(200, json.dumps({"ok": False, "errore": "Controlla di aver incollato tutta la chiave: è un testo lungo, senza spazi (lettere, numeri e . _ - ~)."}), "application/json")
-                    return
+                if not t:
+                    self._invia(200, json.dumps({"ok": False, "errore": "Incolla prima la chiave."}), "application/json")
+                    return   # nessun controllo sul formato: lo dice Google con la Prova
                 imp = carica_impostazioni()
                 imp["gemini_key"] = t        # resta solo su questo PC; il motore NON cambia da solo
                 salva_impostazioni(imp)      # salvata comunque: il Salva non si blocca mai
