@@ -79,6 +79,7 @@ class Ptt:
         self._prima = set()
         self.tasto = int(tasto or 0)
         self.premuto = False
+        self.extra = lambda: False                  # secondo modo di parlare (scorciatoia da tastiera)
         self.ultimi = []           # ultimi pulsanti visti premuti (serve per scegliere il tasto)
         self._pulsanti = pulsanti
         self._attivo = False
@@ -126,7 +127,7 @@ class Ptt:
             for a, t in self.azioni.items():
                 if t == n:
                     self.conta[a] += 1
-        self.premuto = bool(self.tasto and self.tasto in p)
+        self.premuto = bool(self.tasto and self.tasto in p) or bool(self.extra())
 
 
 

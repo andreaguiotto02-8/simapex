@@ -13,7 +13,7 @@ from . import aggiorna, assistente, assistente_f1, claude_api, invio
 from . import circuito, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import calendario, comandi, community, mappa_volante, programma, telefono
+from . import calendario, comandi, community, mappa_volante, programma, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from .versione import VERSIONE
@@ -536,6 +536,20 @@ def applica_mappa_volante(imp):
 
 _ptt = ptt.Ptt(carica_impostazioni().get("ptt_tasto", mappa_volante.RADIO), azioni=carica_impostazioni().get("tasti_azioni", {}),
                riservati=mappa_volante.OCCUPATI)
+_scorciatoie = scorciatoie.Scorciatoie()
+_ptt.extra = lambda: _scorciatoie.parla
+
+
+def applica_manopola(imp):
+    """Una volta sola: la manopola rossa girata cambia schermata, se quei numeri e quelle funzioni sono liberi. True se ha cambiato."""
+    if imp.get("manopola") == 1:
+        return False
+    azioni = dict(imp.get("tasti_azioni") or {})
+    for a, n in scorciatoie.MANOPOLA.items():
+        if a not in azioni and n not in azioni.values():
+            azioni[a] = n
+    imp["tasti_azioni"], imp["manopola"] = azioni, 1
+    return True
 
 
 FUNZIONI_OK_DI_PARTENZA = ("apre", "setup", "acc", "giri", "mappa", "base", "carica", "guida1", "blocchi", "gomme", "delta", "carburante", "sessioni", "dettaglio", "confronto", "esito")
@@ -816,7 +830,7 @@ class Gestore(BaseHTTPRequestHandler):
         try:
             if self.path in ("/", "/index.html"):
                 with open(percorso_web("index.html"), "r", encoding="utf-8") as fh:
-                    self._invia(200, fh.read().replace("__VERSIONE__", VERSIONE).replace("__VOLANTE_TABELLA__", mappa_volante.tabella_html()).replace("__VOLANTE__", mappa_volante.scheda_html()), "text/html")
+                    self._invia(200, fh.read().replace("__VERSIONE__", VERSIONE).replace("__VOLANTE_TABELLA__", mappa_volante.tabella_html()).replace("__VOLANTE__", scorciatoie.html() + mappa_volante.scheda_html()), "text/html")
             elif self.path == "/manifest.webmanifest":
                 self._invia(200, json.dumps(MANIFEST), "application/manifest+json")
             elif self.path == "/sw.js":
@@ -874,6 +888,7 @@ class Gestore(BaseHTTPRequestHandler):
                 except Exception:
                     d["richieste_aperte"] = 0
                     d["f1_problema"] = None
+                d["scorciatoie"] = dict(_scorciatoie.conta)
                 d["tele"] = dict(_tastiera.conta)
                 d["tele_acceso"] = _tastiera.acceso()
                 d["tasti"] = dict(_ptt.azioni)
@@ -1480,7 +1495,8 @@ def main(apri_browser=True):
         scrivi_log("F1 25: avvio non riuscito (%s)" % e)
     try:
         imp = carica_impostazioni()
-        if applica_mappa_volante(imp):
+        cambiato = applica_mappa_volante(imp)
+        if applica_manopola(imp) or cambiato:
             try:
                 salva_impostazioni(imp)
             except OSError:
@@ -1488,6 +1504,7 @@ def main(apri_browser=True):
             _ptt.tasto, _ptt.azioni = imp["ptt_tasto"], dict(imp["tasti_azioni"])
         _ptt.avvia()
         _tastiera.avvia()
+        _scorciatoie.avvia()
 
         def _aggiorna_gioco():
             while True:

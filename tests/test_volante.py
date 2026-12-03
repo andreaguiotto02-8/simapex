@@ -1,7 +1,7 @@
 import unittest
 
 from simapex import mappa_volante as m
-from simapex import ptt, server
+from simapex import ptt, scorciatoie, server
 
 
 class Volante(unittest.TestCase):
@@ -26,3 +26,39 @@ class Volante(unittest.TestCase):
         for _ in range(3):
             p.passo()
         self.assertEqual(p.azioni, {"avanti": 22})
+
+
+class Scorciatoie(unittest.TestCase):
+    def test_solo_con_ctrl_alt_e_una_volta_per_pressione(self):
+        giu, finestra = set(), []
+        s = scorciatoie.Scorciatoie(giu=lambda vk: vk in giu, finestra=finestra.append)
+        giu.add(0x53)                                    # la sola S non fa niente
+        s.passo()
+        self.assertEqual((s.conta["mostra"], finestra), (0, []))
+        giu.update({0x11, 0x12})
+        s.passo()
+        s.passo()
+        self.assertEqual((s.conta["mostra"], finestra), (1, ["alterna"]))
+
+    def test_radio_da_tastiera_e_dal_cerchio(self):
+        giu, volante = {0x11, 0x12, 0x50}, set()
+        s = scorciatoie.Scorciatoie(giu=lambda vk: vk in giu)
+        p = ptt.Ptt(m.RADIO, pulsanti=lambda: set(volante))
+        p.extra = lambda: s.parla
+        s.passo()
+        p.passo()
+        self.assertTrue(p.premuto)
+        giu.clear()
+        s.passo()
+        p.passo()
+        self.assertFalse(p.premuto)
+        volante.add(3)
+        p.passo()
+        self.assertTrue(p.premuto)
+
+    def test_manopola_una_volta_senza_togliere_scelte(self):
+        imp = {"tasti_azioni": {"voce": 22}}
+        self.assertTrue(server.applica_manopola(imp))
+        self.assertEqual(imp["tasti_azioni"], {"voce": 22, "indietro": 23})
+        self.assertFalse(server.applica_manopola(imp))
+        self.assertFalse(set(scorciatoie.MANOPOLA.values()) & m.OCCUPATI)
