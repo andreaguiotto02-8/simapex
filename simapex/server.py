@@ -13,7 +13,7 @@ from . import aggiorna, assistente, assistente_f1, claude_api, invio
 from . import circuito, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import calendario, comandi, community, programma, telefono
+from . import calendario, comandi, community, mappa_volante, programma, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from .versione import VERSIONE
@@ -522,7 +522,20 @@ def programma_sessione(path):
 _tastiera = ptt.Tastiera()
 ptt.NUMERI_AUTO["f"] = lambda: bool(gioco_aperto())   # numeri 1-9 per le schermate: attivi da soli con un gioco aperto
 _tastiera.blocca = lambda: _proc.get("v") == "F1 25"   # solo con F1 25 aperto i tasti non arrivano al gioco
-_ptt = ptt.Ptt(carica_impostazioni().get("ptt_tasto", 1120), azioni=carica_impostazioni().get("tasti_azioni", {}))
+
+
+def applica_mappa_volante(imp):
+    """Una volta sola: la radio va sul tasto della mappa approvata e si liberano i tasti che la mappa dà ai giochi. True se ha cambiato."""
+    if imp.get("mappa_volante") == 1:
+        return False
+    imp["ptt_tasto"] = mappa_volante.RADIO
+    imp["tasti_azioni"] = {a: n for a, n in (imp.get("tasti_azioni") or {}).items() if n not in mappa_volante.OCCUPATI}
+    imp["mappa_volante"] = 1
+    return True
+
+
+_ptt = ptt.Ptt(carica_impostazioni().get("ptt_tasto", mappa_volante.RADIO), azioni=carica_impostazioni().get("tasti_azioni", {}),
+               riservati=mappa_volante.OCCUPATI)
 
 
 FUNZIONI_OK_DI_PARTENZA = ("apre", "setup", "acc", "giri", "mappa", "base", "carica", "guida1", "blocchi", "gomme", "delta", "carburante", "sessioni", "dettaglio", "confronto", "esito")
@@ -803,7 +816,7 @@ class Gestore(BaseHTTPRequestHandler):
         try:
             if self.path in ("/", "/index.html"):
                 with open(percorso_web("index.html"), "r", encoding="utf-8") as fh:
-                    self._invia(200, fh.read().replace("__VERSIONE__", VERSIONE), "text/html")
+                    self._invia(200, fh.read().replace("__VERSIONE__", VERSIONE).replace("__VOLANTE_TABELLA__", mappa_volante.tabella_html()).replace("__VOLANTE__", mappa_volante.scheda_html()), "text/html")
             elif self.path == "/manifest.webmanifest":
                 self._invia(200, json.dumps(MANIFEST), "application/manifest+json")
             elif self.path == "/sw.js":
@@ -1466,6 +1479,13 @@ def main(apri_browser=True):
     except Exception as e:
         scrivi_log("F1 25: avvio non riuscito (%s)" % e)
     try:
+        imp = carica_impostazioni()
+        if applica_mappa_volante(imp):
+            try:
+                salva_impostazioni(imp)
+            except OSError:
+                pass
+            _ptt.tasto, _ptt.azioni = imp["ptt_tasto"], dict(imp["tasti_azioni"])
         _ptt.avvia()
         _tastiera.avvia()
 

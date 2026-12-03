@@ -97,11 +97,15 @@ def analizza(d, tasti_simapex=None):
     for v in voci:
         if v["numero"]:
             usati.setdefault(v["numero"], []).append(v["nome"])
+    gara = {}
+    for v in voci:
+        if v["numero"] and not v.get("menu"):
+            gara.setdefault(v["numero"], v["nome"])
     liberi = [n for n in range(1, NUM_TASTI_VOLANTE + 1) if n not in usati]
     conflitti = []
     for az, n in (tasti_simapex or {}).items():
-        if n and 0 < n < 1000 and n in usati:
-            conflitti.append({"azione": az, "tasto": n, "con": usati[n][0]})
+        if n and 0 < n < 1000 and n in gara:          # i comandi dei soli menu del gioco non danno fastidio
+            conflitti.append({"azione": az, "tasto": n, "con": gara[n]})
     assegnati = {v["codice"] for v in voci}
     idee = [{"codice": c, "nome": _etichetta(c)[1], "perche": p} for c, p in IDEE if c not in assegnati]
     return {"voci": voci, "liberi": liberi, "conflitti": conflitti, "idee": idee}

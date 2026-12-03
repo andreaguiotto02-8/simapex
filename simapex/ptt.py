@@ -70,7 +70,8 @@ def _lettore_windows(tasto_attuale=None):
 class Ptt:
     AZIONI = ("avanti", "indietro", "ripeti", "voce", "ok")
 
-    def __init__(self, tasto=0, pulsanti=None, azioni=None):
+    def __init__(self, tasto=0, pulsanti=None, azioni=None, riservati=()):
+        self.riservati = frozenset(riservati)      # tasti che la mappa del volante dà ai giochi: mai alle azioni di Simapex
         self.azioni = {a: int(n) for a, n in (azioni or {}).items() if a in self.AZIONI and n}
         self.conta = {a: 0 for a in self.AZIONI}   # quante volte è stato premuto il tasto dell'azione
         self.assegna = None                          # azione in attesa del prossimo tasto premuto
@@ -115,6 +116,8 @@ class Ptt:
         self._prima = set(p)
         for n in sorted(nuovi):
             if self.assegna:
+                if n in self.riservati:
+                    continue
                 self.azioni = {a: t for a, t in self.azioni.items() if t != n and a != self.assegna}
                 self.azioni[self.assegna] = n
                 self.assegnato = (self.assegna, n)
