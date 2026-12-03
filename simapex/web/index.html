@@ -7,7 +7,7 @@
 <header id="top">
  <button id="menuBtn" class="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="nav" title="Apri il menu con tutte le sezioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span id="menuNome">Guida</span></button>
  <b class="logo">SIMAPEX</b><span class="v" id="ver">v__VERSIONE__</span><span class="v" id="costoApi" title="Costo stimato dell'API di Claude da inizio mese">API: $0.00</span>
- <span class="pill" id="acc">Gioco non collegato</span><span class="pill on" id="teleP" hidden>Telecomando acceso</span>
+ <span class="pill" id="acc">Gioco non collegato</span><span class="pill on" id="teleP" hidden>Telecomando acceso</span><span class="pill" id="tastiP" title="F9 accende e spegne i tasti di Simapex">Tasti (F9)</span>
  <button id="giocoBtn" class="giocoBtn" title="Cambia gioco">Scegli il gioco</button>
  <nav id="nav">
   <button data-s="guida" class="act princ">Guida</button>
@@ -200,13 +200,13 @@
    <p class="mu">Le voci «Natural» (per esempio Elsa o Isabella) suonano molto più umane: servono la connessione a internet e il browser Edge. Se non le vedi, prova ad aggiornare Windows.</p>
    <div class="row"><label>Frequenza radio <select id="ingFreq"><option value="minima" selected>Minima</option><option value="normale">Normale</option><option value="alta">Alta</option></select></label>
     <label>Tasto «parla» sul volante (numero) <input id="pttN" type="number" min="0" max="32" title="Numero letto da Windows: il tasto 5 della figura (Cerchio) è il 3" style="width:5em;flex:none"></label><button id="pttSalva">Salva</button>
-    <label>oppure tasto della tastiera <select id="pttTast"><option value="0">—</option><option value="1019">Pausa</option><option value="1145">Bloc Scorr</option><option value="1120">F9</option><option value="1121">F10</option><option value="1122">F11</option><option value="1123">F12</option><option value="1163">Ctrl destro</option><option value="1096">Tastierino 0</option><option value="1107">Tastierino +</option><option value="1045">Ins</option></select></label></div>
+    <label>oppure tasto della tastiera <select id="pttTast"><option value="0">—</option><option value="1019">Pausa</option><option value="1145">Bloc Scorr</option><option value="1121">F10</option><option value="1122">F11</option><option value="1123">F12</option><option value="1163">Ctrl destro</option><option value="1096">Tastierino 0</option><option value="1107">Tastierino +</option><option value="1045">Ins</option></select></label></div>
    <p class="mu" id="pttSt"></p>
    <div class="w" style="margin:.5em 0"><b>Comandi di Simapex sul volante</b>
     <p class="mu">Per cambiare schermata senza mouse (la manopola rossa girata è già pronta per avanti e indietro). Premi «Assegna», poi premi sul volante il tasto che vuoi usare. I tasti della mappa (schermata «Volante») sono già dei giochi e non si possono dare a queste funzioni.</p>
     <div id="tastiAz"></div></div>
    <div class="w" style="margin:.5em 0"><b>Telecomando con la tastiera</b>
-    <p class="mu">Si accende con il tasto <b>Bloc Maiusc</b> (quello per le maiuscole: la lucina deve essere accesa), oppure con <b>Ctrl + Alt + K</b>: in alto compare «Telecomando acceso». Funziona anche con il gioco in primo piano. <b>Frecce</b> = ti muovi tra i tasti e le liste, <b>Invio</b> = clic (su un menu a tendina o un numero, Invio per entrare, frecce su/giù per cambiare, Invio per uscire), <b>Cancella</b> = torna al menu in alto. Il contorno arancione ti mostra dove sei. Con il telecomando acceso, le frecce valgono anche per i menu del gioco: spegnilo quando non ti serve.</p></div>
+    <p class="mu">Funziona solo con i tasti di Simapex accesi (F9). Si accende con il tasto <b>Bloc Maiusc</b> (quello per le maiuscole: la lucina deve essere accesa): in alto compare «Telecomando acceso». Funziona anche con il gioco in primo piano. <b>Frecce</b> = ti muovi tra i tasti e le liste, <b>Invio</b> = clic (su un menu a tendina o un numero, Invio per entrare, frecce su/giù per cambiare, Invio per uscire), <b>Cancella</b> = torna al menu in alto. Il contorno arancione ti mostra dove sei. Con il telecomando acceso, le frecce valgono anche per i menu del gioco: spegnilo quando non ti serve.</p></div>
    <p class="mu">Tieni premuto il tasto sul volante, parla nel microfono delle cuffie e rilascia: l'ingegnere risponde nelle cuffie. Premi un pulsante per vedere il suo numero qui sopra.</p>
    <div id="ingMsgs" class="mu">Nessun messaggio ancora: entra in pista.</div></div>
   <div class="card"><h2>Situazione in pista</h2><div id="boxLinee" class="mu">Entra in pista: ti dico carburante, gomme e quando rientrare.</div></div>

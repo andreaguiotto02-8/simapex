@@ -536,7 +536,8 @@ def applica_mappa_volante(imp):
 
 _ptt = ptt.Ptt(carica_impostazioni().get("ptt_tasto", mappa_volante.RADIO), azioni=carica_impostazioni().get("tasti_azioni", {}),
                riservati=mappa_volante.OCCUPATI)
-_scorciatoie = scorciatoie.Scorciatoie()
+_scorciatoie = scorciatoie.Scorciatoie(gioco=lambda: bool(_proc.get("v") or _proc.get("lmu")))   # _proc: aggiornato ogni 3 s
+ptt.ATTIVA["f"] = lambda: _scorciatoie.attiva
 _ptt.extra = lambda: _scorciatoie.parla
 
 
@@ -889,6 +890,7 @@ class Gestore(BaseHTTPRequestHandler):
                     d["richieste_aperte"] = 0
                     d["f1_problema"] = None
                 d["scorciatoie"] = dict(_scorciatoie.conta)
+                d["tastiera_attiva"] = _scorciatoie.attiva
                 d["tele"] = dict(_tastiera.conta)
                 d["tele_acceso"] = _tastiera.acceso()
                 d["tasti"] = dict(_ptt.azioni)

@@ -60,29 +60,64 @@ def _etichetta(foto):
     return " / ".join("%d %s" % (f, TASTI[f][0]) for f in foto)
 
 
-def svg():
-    """Figura schematica del volante con i numeri della mappa."""
-    def num(n, x, y, colore="#ff5a1f"):
-        return ('<circle cx="%d" cy="%d" r="19" fill="%s"/><text x="%d" y="%d" fill="#fff" font-size="19" font-weight="700" '
-                'text-anchor="middle">%d</text>' % (x, y, colore, x, y + 7, n))
+def funzione(foto, gioco):
+    """Cosa fa un singolo tasto della figura nel gioco numero «gioco» (0 ACC, 1 Le Mans Ultimate, 2 F1 25)."""
+    for tasti, *valori in RIGHE:
+        if foto in tasti:
+            v = valori[gioco]
+            if tasti == (1, 2):
+                return "Marcia giù" if foto == 1 else "Marcia su"
+            if v.endswith(" + / −"):
+                return v[:-6] + (" +" if foto == tasti[0] else " −")
+            return "Libero (per ora)" if v.startswith("Liberi") else v
+    return ""
 
-    def nome(t, x, y):
-        return '<text x="%d" y="%d" fill="#c6cedb" font-size="13" text-anchor="middle">%s</text>' % (x, y, t)
-    s = ['<svg viewBox="0 0 700 540" style="width:100%;max-width:700px;height:auto;display:block;margin:auto" role="img" '
-         'aria-label="Volante G29 con i tasti numerati">',
-         '<circle cx="350" cy="270" r="245" fill="none" stroke="#2a3140" stroke-width="40"/>',
-         '<path d="M125 180 Q230 115 350 115 Q470 115 575 180 L575 345 Q470 440 350 440 Q230 440 125 345 Z" fill="#1a212d" stroke="#39414f"/>',
-         '<rect x="40" y="130" width="46" height="130" rx="12" fill="#39414f"/><rect x="614" y="130" width="46" height="130" rx="12" fill="#39414f"/>']
-    for n, x, y, ty in ((1, 63, 180, 284), (2, 637, 180, 284)):
-        s += [num(n, x, y), nome("Paletta", x, ty)]
-    for n, x, y in ((3, 215, 195), (4, 485, 160), (5, 530, 200), (6, 440, 200), (7, 485, 240), (8, 170, 295), (10, 235, 315),
-                    (11, 465, 315), (9, 530, 295), (15, 300, 185), (16, 400, 185), (17, 270, 378), (12, 390, 340), (13, 390, 385),
-                    (14, 450, 380)):
-        s.append(num(n, x, y, "#c0392b" if n == 14 else "#ff5a1f"))
-        s.append(nome({3: "Croce", 4: "△", 5: "○ radio", 6: "□", 7: "✕", 12: "+", 13: "−", 14: "Invio"}.get(n, TASTI[n][0]),
-                      x - 36 if n in (12, 13) else x, y + 5 if n in (12, 13) else y + 35))
+
+# Posizioni come sul G29 visto da davanti: foto -> (x, y, segno sul tasto)
+POSIZIONI = {
+    1: (62, 150, "−"), 2: (638, 150, "+"), 3: (178, 188, ""), 4: (522, 143, "△"), 5: (567, 188, "○"), 6: (477, 188, "□"),
+    7: (522, 233, "✕"), 8: (208, 285, "L2"), 9: (492, 285, "R2"), 10: (230, 345, "L3"), 11: (470, 345, "R3"),
+    12: (166, 372, "+"), 13: (166, 427, "−"), 14: (520, 405, "Invio"), 15: (350, 330, "SHARE"), 16: (350, 385, "OPTIONS"),
+    17: (350, 440, "PS"),
+}
+
+
+def svg():
+    """Il G29 visto da davanti, con i numeri della mappa su ogni tasto."""
+    s = ['<svg class="g29" viewBox="0 0 700 600" role="group" aria-label="Volante G29 visto da davanti, con i tasti numerati">',
+         '<circle cx="350" cy="300" r="268" fill="none" stroke="#2a3140" stroke-width="42"/>',
+         '<rect x="343" y="12" width="14" height="42" rx="3" fill="#2f6bd8"/>',
+         '<path d="M92 205 Q100 105 195 108 Q255 135 350 135 Q445 135 505 108 Q600 105 608 205 L590 262 Q540 300 560 420 '
+         'Q555 470 500 470 L425 455 Q405 500 350 500 Q295 500 275 455 L200 470 Q145 470 140 420 Q160 300 110 262 Z" fill="#1a212d" stroke="#4a5467" stroke-width="2"/>',
+         '<circle cx="350" cy="228" r="46" fill="#10151d" stroke="#4a5467"/><text x="350" y="245" fill="#c6cedb" font-size="46" font-weight="800" text-anchor="middle">G</text>']
+    for n, (x, y, segno) in POSIZIONI.items():
+        s.append('<g class="vt" data-f="%d"><title>%d %s</title>' % (n, n, TASTI[n][0]))
+        if n in (1, 2):
+            s.append('<rect class="vf" x="%d" y="%d" width="52" height="130" rx="16" fill="#566074"/>' % (x - 26, y - 55))
+        elif n == 3:
+            s.append('<path class="vf" d="M%d %dh32v28h28v32h-28v28h-32v-28h-28v-32h28z" fill="#39414f"/>' % (x - 16, y - 44))
+        elif n == 14:
+            s.append('<circle class="vf" cx="%d" cy="%d" r="46" fill="#c0392b" stroke="#7d251b" stroke-width="8" stroke-dasharray="7 4"/>' % (x, y))
+        else:
+            s.append('<circle class="vf" cx="%d" cy="%d" r="%d" fill="#39414f"/>' % (x, y, 24 if n in (15, 16, 17) else 25))
+        dy = {1: 52, 2: 52, 3: 0, 14: 24}.get(n, 15)
+        if segno:
+            s.append('<text x="%d" y="%d" fill="#fff" font-size="%d" font-weight="700" text-anchor="middle">%s</text>'
+                     % (x, y + dy, 8 if n in (15, 16) else (24 if n in (1, 2) else 14), segno))
+        ny = {3: y, 14: y - 11}.get(n, y - 7)
+        s.append('<circle cx="%d" cy="%d" r="12" fill="#ff5a1f"/><text x="%d" y="%d" fill="#fff" font-size="14" font-weight="700" '
+                 'text-anchor="middle">%d</text></g>' % (x, ny, x, ny + 5, n))
     s.append("</svg>")
     return "".join(s)
+
+
+def figura_html():
+    """Figura + scelta del gioco + elenco «numero → cosa fa» (i pulsanti si usano anche da tastiera)."""
+    scelta = "".join('<button type="button" class="vg" data-g="%d">%s</button>' % (i, g) for i, g in enumerate(GIOCHI))
+    voci = "".join('<button type="button" class="vv" data-f="%d" data-g0="%s" data-g1="%s" data-g2="%s"><b>%d %s</b><span>%s</span></button>'
+                   % (n, funzione(n, 0), funzione(n, 1), funzione(n, 2), n, TASTI[n][0], funzione(n, 0)) for n in TASTI)
+    return ('<div id="volanteFig"><div class="row">%s</div><p id="volanteScelto" class="st">Tocca un tasto per vedere cosa fa.</p>'
+            '<div class="volanteDue">%s<div class="volanteLista">%s</div></div></div>' % (scelta, svg(), voci))
 
 
 def tabella_html():
@@ -100,7 +135,7 @@ def scheda_html():
             '<div class="card"><h2>Tasto per tasto</h2><p class="mu">Nelle coppie il tasto in alto (il primo) aumenta, quello in basso diminuisce.</p>%s</div>'
             '<div class="card"><h2>Senza tasto</h2><p>Solo dal menu MFD con la croce (3): %s</p></div>%s'
             '<div class="card"><p>%s Nel programma Logitech non dare funzioni ai tasti.</p></div>'
-            % (svg(), tabella_html(), SENZA_TASTO, giochi, VERIFICA))
+            % (figura_html(), tabella_html(), SENZA_TASTO, giochi, VERIFICA))
 
 
 def documento_md():

@@ -233,3 +233,14 @@ nav.barra .tab[aria-current="page"] svg{stroke-width:2.4}
  nav.barra{display:flex}
  .schermo{padding-bottom:calc(var(--barra-h) + 28px + env(safe-area-inset-bottom))}
 }
+
+/* Volante G29: figura e elenco affiancati, sotto su schermo stretto */
+.volanteDue{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start}
+.g29{flex:1 1 360px;min-width:0;width:100%;max-width:640px;height:auto}
+.g29 .vt{cursor:pointer}
+.g29 .vt.scelto .vf{stroke:#ffd21f;stroke-width:6;stroke-dasharray:none}
+.volanteLista{flex:1 1 240px;display:flex;flex-direction:column;gap:4px}
+.volanteLista .vv{display:flex;justify-content:space-between;gap:10px;text-align:left;padding:6px 10px}
+.volanteLista .vv span{text-align:right}
+.volanteLista .vv.scelto,#volanteFig .vg.act{outline:2px solid #ffd21f}
+.pill[hidden]{display:none}

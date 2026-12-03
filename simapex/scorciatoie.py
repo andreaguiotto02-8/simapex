@@ -1,34 +1,34 @@
 # -*- coding: utf-8 -*-
-"""Scorciatoie valide anche a gioco aperto. Si leggono soltanto (nessun gancio, nessun tasto bloccato, il fuoco resta al gioco):
-senza Ctrl+Alt premuti il controllo costa due letture ogni 30 ms. È l'unica fonte dell'elenco mostrato nell'app."""
+"""Tasti singoli della tastiera, validi anche a gioco aperto. Si leggono soltanto (nessun gancio, nessun tasto bloccato, il fuoco resta
+al gioco): a tastiera spenta si guarda un tasto solo, quello che la riaccende. È l'unica fonte dell'elenco mostrato nell'app."""
 import sys
 import threading
 import time
 
-# azione -> (codice Windows della lettera, lettera, cosa fa)
+# azione -> (codice Windows, nome del tasto, cosa fa). Scartati: F1-F5 (menu di F1 25), F12 (foto dello schermo), Ins (menu di ACC).
+INTERRUTTORE = (0x78, "F9", "Accende e spegne i tasti di Simapex (funziona sempre, anche a gioco aperto)")
 TASTI = {
-    "parla": (0x50, "P", "Radio: tieni premuto, parla, rilascia (come il Cerchio del volante)"),
-    "mostra": (0x53, "S", "Apre Simapex sopra il gioco; premuto di nuovo lo chiude"),
-    "avanti": (0x4E, "N", "Schermata successiva"),
-    "indietro": (0x42, "B", "Schermata precedente"),
-    "conferma": (0x4F, "O", "Conferma: «Ok» o «Sì» a schermo; in Richieste segna «Fatto»"),
-    "ignora": (0x49, "I", "Ignora: chiude l'avviso o zittisce il consiglio; in Richieste «Salta»"),
-    "richieste": (0x52, "R", "Apre Simapex su «Richieste»"),
+    "mostra": (0x75, "F6", "Apre Simapex sopra il gioco; premuto di nuovo lo chiude"),
+    "indietro": (0x76, "F7", "Schermata precedente"),
+    "avanti": (0x77, "F8", "Schermata successiva"),
+    "richieste": (0x79, "F10", "Apre Simapex su «Richieste»"),
+    "parla": (0x7A, "F11", "Radio Simapex: tieni premuto, parla, rilascia (come il Cerchio del volante)"),
+    "conferma": (0x21, "Pag Su", "Conferma il consiglio: «Ok» o «Sì» a schermo; in Richieste segna «Fatto»"),
+    "ignora": (0x22, "Pag Giù", "Ignora il consiglio: chiude l'avviso o zittisce; in Richieste «Salta»"),
 }
 MANOPOLA = {"avanti": 22, "indietro": 23}   # rotazione della manopola rossa (numeri Windows): non usata dalla mappa dei giochi
-NOTA = ("Valgono anche con il gioco in primo piano. Il gioco deve essere in finestra senza bordi: a schermo intero esclusivo "
-        "Simapex non può comparire sopra. Il gioco riceve comunque i tasti: se una scorciatoia fa qualcosa anche nel gioco, "
-        "dillo e la cambio. Manopola del volante e conflitti sono da controllare al primo uso.")
+NOTA = ("Un tasto solo per volta, mai combinazioni. I tasti sono spenti da soli quando è aperto un gioco (F9 li accende, con un suono) "
+        "e accesi quando non c'è nessun gioco. In alto vedi sempre se sono accesi o spenti. Il gioco deve essere in finestra senza bordi. "
+        "Il gioco riceve comunque i tasti: i tasti scelti vanno controllati al primo uso nei tre giochi.")
 
 
 def righe():
-    return [("Cerchio (tasto 5 del volante)", "Radio: parla con Simapex")] + \
-           [("Ctrl + Alt + " + l, cosa) for _, l, cosa in TASTI.values()] + \
-           [("Manopola rossa girata a destra / sinistra", "Schermata successiva / precedente")]
+    return [(INTERRUTTORE[1], INTERRUTTORE[2])] + [(n, cosa) for _, n, cosa in TASTI.values()]
 
 
 def html():
-    return ('<div class="card"><h2>Senza mouse: tastiera e volante</h2><table>%s</table><p class="mu">%s</p></div>'
+    return ('<div class="card"><h2>Tasti della tastiera</h2><table>%s</table><p class="mu">%s</p>'
+            '<p class="mu">Volante: Cerchio (tasto 5) = radio; manopola rossa girata = schermata successiva / precedente.</p></div>'
             % ("".join("<tr><td><b>%s</b></td><td>%s</td></tr>" % r for r in righe()), NOTA))
 
 
@@ -41,23 +41,41 @@ def _tasto_giu():
 
 
 class Scorciatoie:
-    def __init__(self, giu=None, finestra=None):
+    def __init__(self, giu=None, finestra=None, gioco=None):
         self._giu = giu
         self.finestra = finestra or (lambda modo: mostra_finestra(modo))
-        self.conta = {a: 0 for a in TASTI}
+        self.gioco = gioco or (lambda: False)
+        self.conta = {a: 0 for a in list(TASTI) + ["tastiera"]}
         self._prima = set()
+        self._scelta = None            # scelta fatta con F9; vale finché non si apre o chiude un gioco
+        self._c_era_gioco = False
         self.parla = False
+
+    @property
+    def attiva(self):
+        gioco = bool(self.gioco())
+        if gioco != self._c_era_gioco:
+            self._c_era_gioco, self._scelta = gioco, None
+        return (not gioco) if self._scelta is None else self._scelta
 
     def passo(self):
         p = set()
-        if self._giu and self._giu(0x11) and self._giu(0x12):      # Ctrl + Alt
-            p = {a for a, (vk, _, _) in TASTI.items() if self._giu(vk)}
+        if self._giu:
+            attiva = self.attiva
+            if self._giu(INTERRUTTORE[0]):
+                p.add("tastiera")
+            if attiva:
+                p |= {a for a, (vk, _, _) in TASTI.items() if self._giu(vk)}
+            if p and (self._giu(0x11) or self._giu(0x12)):      # con Ctrl o Alt è un'altra scorciatoia: non è per Simapex
+                p = set()
         for a in p - self._prima:
             self.conta[a] += 1
-            if a in ("mostra", "richieste"):
+            if a == "tastiera":
+                self._scelta = not self.attiva
+            elif a in ("mostra", "richieste"):
                 self.finestra("alterna" if a == "mostra" else "apri")
         self._prima = p
-        self.parla = "parla" in p
+        self.parla = "parla" in p and self.attiva
 
     def avvia(self):
         if self._giu is None:

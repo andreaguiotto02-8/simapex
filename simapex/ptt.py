@@ -58,7 +58,7 @@ def _lettore_windows(tasto_attuale=None):
             diag["trovati"] = trovati
         try:
             t = int(tasto_attuale()) if tasto_attuale else 0
-            if t >= 1000 and u.GetAsyncKeyState(t - 1000) & 0x8000:
+            if t >= 1000 and ATTIVA["f"]() and u.GetAsyncKeyState(t - 1000) & 0x8000:
                 premuti.add(t)
         except Exception:
             pass
@@ -131,9 +131,10 @@ class Ptt:
 
 
 
-# Telecomando: frecce, Invio e Cancella letti anche quando Simapex non è la finestra attiva. Si accende con Bloc Maiusc (Caps Lock) o con Ctrl+Alt+K.
+# Telecomando: frecce, Invio e Cancella letti anche quando Simapex non è la finestra attiva. Si accende con Bloc Maiusc (Caps Lock).
 # Nome -> codice virtuale di Windows. 
 TASTI_TELECOMANDO = {"su": 0x26, "giu": 0x28, "sx": 0x25, "dx": 0x27, "invio": 0x0D, "indietro": 0x08, "canc": 0x2E}
+ATTIVA = {"f": lambda: True}   # il server lo imposta: falso = comandi da tastiera spenti (F9), non si legge e non si blocca niente
 # Numeri 1-9 (riga in alto "n1".. e tastierino "p1.."): aprono direttamente la schermata con quel numero. Restano attivi da soli
 # quando un gioco è aperto (SOLO i numeri; frecce e Invio solo con il telecomando acceso) e non vengono mai bloccati al gioco.
 for _i in range(1, 10):
@@ -152,25 +153,16 @@ def _lettore_tastiera():
     u.GetKeyState.argtypes = [ctypes.c_int]
     u.GetKeyState.restype = ctypes.c_short
 
-    stato = {"on": False, "prima": False}
-
     def solo_cifre():
         try:
-            return bool(NUMERI_AUTO["f"]())
+            return bool(ATTIVA["f"]() and NUMERI_AUTO["f"]())
         except Exception:
             return False
 
-    def combinazione():
-        return all(u.GetAsyncKeyState(vk) & 0x8000 for vk in (0x11, 0x12, 0x4B))   # Ctrl + Alt + K
-
     def acceso():
-        return stato["on"] or bool(u.GetKeyState(VK_BLOC_MAIUSC) & 1)
+        return bool(ATTIVA["f"]() and u.GetKeyState(VK_BLOC_MAIUSC) & 1)
 
     def premuti():
-        c = combinazione()
-        if c and not stato["prima"]:      # Ctrl+Alt+K accende e spegne il telecomando (anche sui portatili senza Bloc Scorr)
-            stato["on"] = not stato["on"]
-        stato["prima"] = c
         if not acceso():
             if solo_cifre():
                 return {n for n in CIFRE if u.GetAsyncKeyState(TASTI_TELECOMANDO[n]) & 0x8000}
@@ -266,17 +258,7 @@ class Tastiera:
                 self.gancio = False
         if not self.gancio:   # senza gancio si leggono i tasti a intervalli (il gioco li riceve comunque)
             threading.Thread(target=self._ciclo, daemon=True).start()
-        else:                 # il gancio conta i tasti; questo ciclo serve solo per Ctrl+Alt+K
-            threading.Thread(target=self._ciclo_solo_interruttore, daemon=True).start()
         return True
-
-    def _ciclo_solo_interruttore(self):
-        while self._attivo:
-            try:
-                self._premuti()
-            except Exception:
-                pass
-            time.sleep(0.05)
 
     def _ciclo(self):
         while self._attivo:
