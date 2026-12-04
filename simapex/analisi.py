@@ -151,7 +151,12 @@ class Analisi:
         except Exception:
             self.giri = []
         self.msg = None          # ultimo consiglio da dire alla radio
-        self.fine = None         # riepilogo di 3 punti dell'ultima sessione
+        self.file_fine = os.path.join(cartella, "riepilogo.json")
+        try:
+            with open(self.file_fine, "r", encoding="utf-8") as f:
+                self.fine = json.load(f)      # riepilogo di 3 punti dell'ultima sessione
+        except Exception:
+            self.fine = None
         self.sessione = []       # giri della sessione in corso
         self._detti = {}
         self._azzera({})
@@ -174,10 +179,22 @@ class Analisi:
         if r:
             g = self.sessione[-1]
             self.fine = {"id": g["ts"], "punti": r, "auto": g["auto"], "pista": g["pista"]}
+            try:
+                with open(self.file_fine, "w", encoding="utf-8") as f:
+                    json.dump(self.fine, f)
+            except OSError:
+                pass
 
     def chiudi_sessione(self):
         self.riepiloga()
         self.sessione, self._detti, self.msg = [], {}, None
+
+    def staccate(self, auto, pista):
+        """Dove si frena (posizioni) e quanto è lunga la pista: la radio tace quando una staccata è vicina."""
+        for g in reversed(self.giri[-60:]):
+            if g.get("auto") == auto and g.get("pista") == pista and g.get("lung"):
+                return {"pos": [f["pos"] for f in g.get("frenate") or []], "lung": g["lung"]}
+        return None
 
     def alimenta(self, d, lunghezza=None):
         if not d.get("collegato"):

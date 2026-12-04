@@ -13,7 +13,7 @@ function disegnaCorsoDati(){const A=AD;if(!A)return;const c=A.corso,l=c.finito?n
  metti($("adCosa"),h);
  const P=c.lezioni.slice(c.indice+1,c.indice+4);
  metti($("adProssimi"),P.length?"<h3>Poi</h3><ol>"+P.map(x=>`<li value="${x.n}">${esc(x.titolo)}</li>`).join("")+"</ol>":"");
- const f=$("adFine");f.hidden=!A.fine;if(A.fine)metti(f,"<h3>Ultima sessione: 3 cose da correggere</h3><ul>"+A.fine.punti.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>");
+ const f=$("adFine");f.hidden=!A.fine;if(A.fine)metti(f,"<h3>Ultima sessione: da correggere</h3><ul>"+A.fine.punti.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>");
  metti($("corsoLista"),barraCorso(c)+c.lezioni.map((x,i)=>`<div class="card lez ${i===c.indice?"ora":i<c.indice?"fatta":""}"><h3>${x.n}. ${esc(x.titolo)}</h3><p><b>Obiettivo:</b> ${esc(x.obiettivo)}</p>${i===c.indice?`<p><b>In pista:</b> ${esc(x.fare)}</p><p><b>Hai finito quando:</b> ${esc(x.criterio)}</p><p class="misura ${c.superata?"si":""}">${esc(c.misura)}</p>`:""}${x.esito?`<p class="mu">${esc(esitoTesto(x.esito))}</p>`:""}${i===c.indice-1?`<button data-corso="indietro">Rifai questa lezione</button>`:""}</div>`).join(""));}
 async function disegnaAdesso(forza){if(!forza&&(inPista()||Date.now()-adT<4000))return;adT=Date.now();/* in pista non si chiede niente: il gioco ha la precedenza */
  try{AD=await api("/api/adesso?g="+encodeURIComponent(GSEL));disegnaCorsoDati();if(window.dopoAdesso)window.dopoAdesso()}catch(e){if(!AD)$("adCosa").textContent="Il programma non risponde."}}

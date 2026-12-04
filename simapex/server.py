@@ -943,6 +943,7 @@ class Gestore(BaseHTTPRequestHandler):
                     except Exception:
                         d["box_info"] = None
                 d["radio_coach"] = misure().msg
+                d["staccate"] = misure().staccate(d.get("auto"), d.get("pista")) if d.get("collegato") else None
                 d["radio_fine"] = misure().fine
                 d["funzioni"] = funzioni()
                 d["ptt"] = _ptt.premuto
