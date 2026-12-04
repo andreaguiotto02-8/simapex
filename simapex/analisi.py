@@ -1,0 +1,242 @@
+# -*- coding: utf-8 -*-
+"""Misure di ogni giro (staccate, centro curva, uscita) per il corso e per la radio dell'ingegnere.
+Durante il giro si tengono solo pochi numeri in memoria; i conti si fanno una volta, a fine giro."""
+import json
+import os
+import time
+
+from .stile import ruota_bloccata
+
+TENUTI = 300
+RUOTE = ["anteriore sinistra", "anteriore destra", "posteriore sinistra", "posteriore destra"]
+
+
+def _mediana(v):
+    s = sorted(v)
+    return s[len(s) // 2] if s else None
+
+
+def _dietro_su_davanti(w):
+    if not w or len(w) != 4:
+        return None
+    try:
+        a, p = abs(w[0]) + abs(w[1]), abs(w[2]) + abs(w[3])
+    except TypeError:
+        return None
+    return p / a if a > 20 else None
+
+
+def frenate(campioni):
+    """campioni: (posizione 0..1, velocità, freno, gas, rapporto ruote dietro/davanti o None, ruota bloccata o None).
+    Una voce per ogni staccata vera: dove inizia, velocità minima, dove si torna a tutto gas, pattinamento, blocco."""
+    rapporti = [c[4] for c in campioni if c[4] and c[2] < 0.05 and c[3] < 0.4 and c[1] > 80]
+    base = _mediana(rapporti) or _mediana([c[4] for c in campioni if c[4]])
+    inizi, premuto = [], False
+    for i, c in enumerate(campioni):
+        if not premuto and c[2] > 0.25 and c[1] > 80:
+            premuto = True
+            if not inizi or (c[0] - campioni[inizi[-1]][0]) > 0.012:
+                inizi.append(i)
+        elif premuto and c[2] < 0.08:
+            premuto = False
+    out = []
+    for n, i in enumerate(inizi):
+        fine = inizi[n + 1] if n + 1 < len(inizi) else len(campioni)
+        tratto = campioni[i:fine]
+        # centro curva: velocità minima prima di tornare a tutto gas
+        m, vmin = 0, tratto[0][1]
+        for k, c in enumerate(tratto):
+            if c[1] < vmin:
+                m, vmin = k, c[1]
+            if k > m and c[3] > 0.9 and c[2] < 0.05:
+                break
+        if tratto[0][1] - vmin < 25:      # un tocco di freno non è una staccata
+            continue
+        pieno, pattina, blocco = None, 0, None
+        for k in range(m, len(tratto)):
+            c = tratto[k]
+            if pieno is None and c[3] >= 0.9:
+                pieno = c[0]
+            if base and c[4] and c[3] > 0.5 and c[1] > 40 and c[4] > base * 1.08:
+                pattina += 1
+            if c[0] - tratto[m][0] > 0.04:
+                break
+        for c in tratto[:m + 1]:
+            if c[5] is not None:
+                blocco = c[5]
+                break
+        out.append({"pos": round(tratto[0][0], 4), "vin": round(tratto[0][1]), "vmin": round(vmin),
+                    "gas": None if pieno is None else round(pieno, 4), "pattina": pattina >= 3, "blocco": blocco})
+    return out
+
+
+def stessa(a, giro, lung):
+    """La staccata del giro nello stesso punto di a (entro 150 m), o None."""
+    vicine = [(abs(b["pos"] - a["pos"]) * lung, b) for b in giro.get("frenate") or []]
+    vicine = [x for x in vicine if x[0] <= 150]
+    return min(vicine, key=lambda x: x[0])[1] if vicine else None
+
+
+def _m(metri):
+    return int(5 * round(metri / 5.0))
+
+
+def problemi(giro, rif):
+    """Cose concrete da correggere in questo giro rispetto al giro di riferimento. Ordinate dalla più importante.
+    Senza lunghezza della pista o senza riferimento si dicono solo blocchi e pattinamenti (misurati nel giro)."""
+    lung = giro.get("lung")
+    out = []
+    mie = giro.get("frenate") or []
+    base = (rif or {}).get("frenate") or []
+    for i, f in enumerate(mie):
+        r, n = None, i + 1
+        if rif and lung and rif is not giro:
+            r = stessa(f, rif, lung)
+            if r is not None:
+                n = base.index(r) + 1      # la numerazione è quella del giro di riferimento: resta uguale giro dopo giro
+        if f.get("blocco") is not None:
+            out.append({"k": "blocco%d" % n, "n": n, "peso": 60,
+                        "testo": "Frenata %d: blocchi la %s. Premi un po' meno sul finale." % (n, RUOTE[f["blocco"]])})
+        if f.get("pattina"):
+            out.append({"k": "pattina%d" % n, "n": n, "peso": 55,
+                        "testo": "Uscita curva %d: le ruote dietro pattinano. Apri il gas più piano." % n})
+        if r is None:
+            continue
+        prima = (r["pos"] - f["pos"]) * lung            # positivo: freni prima del riferimento
+        lento = r["vmin"] - f["vmin"]                   # positivo: più piano a centro curva
+        if prima >= 12:
+            out.append({"k": "presto%d" % n, "n": n, "peso": 20 + prima,
+                        "testo": "Frenata %d: %d metri troppo presto. Frena %d metri più tardi." % (n, _m(prima), max(5, _m(prima * 0.6)))})
+        elif prima <= -12 and lento >= 4:
+            out.append({"k": "tardi%d" % n, "n": n, "peso": 25 - prima,
+                        "testo": "Frenata %d: %d metri troppo tardi, perdi %d all'ora in curva. Anticipa di %d metri." % (n, _m(-prima), lento, max(5, _m(-prima)))})
+        elif lento >= 7:
+            out.append({"k": "lento%d" % n, "n": n, "peso": 20 + lento * 3,
+                        "testo": "Curva %d: %d all'ora più piano del tuo migliore. Rilascia il freno più dolcemente." % (n, lento)})
+        if f.get("gas") is not None and r.get("gas") is not None:
+            dopo = (f["gas"] - r["gas"]) * lung
+            if dopo >= 20:
+                out.append({"k": "gas%d" % n, "n": n, "peso": 15 + dopo * 0.8,
+                            "testo": "Uscita curva %d: tutto gas %d metri in ritardo. Raddrizza prima e apri." % (n, _m(dopo))})
+    out.sort(key=lambda p: -p["peso"])
+    return out
+
+
+def riassunto(giri):
+    """Tre punti dopo la sessione: i problemi che si ripetono di più."""
+    if len(giri) < 2:
+        return []
+    puliti = [g for g in giri if g.get("tempo_ms")]
+    if not puliti:
+        return []
+    rif = min(puliti, key=lambda g: g["tempo_ms"])
+    conta = {}
+    for g in giri:
+        for p in problemi(g, rif):
+            v = conta.setdefault(p["k"], [0, 0.0, p["testo"], p["peso"]])
+            v[0] += 1
+            v[1] += p["peso"]
+            if p["peso"] >= v[3]:
+                v[2], v[3] = p["testo"], p["peso"]
+    ordine = sorted((v for v in conta.values() if v[0] >= 2), key=lambda v: -v[1])
+    return ["%s (%d giri su %d)" % (v[2], v[0], len(giri)) for v in ordine[:3]]
+
+
+class Analisi:
+    def __init__(self, cartella):
+        self.file = os.path.join(cartella, "giri_coach.json")
+        try:
+            with open(self.file, "r", encoding="utf-8") as f:
+                self.giri = json.load(f)
+        except Exception:
+            self.giri = []
+        self.msg = None          # ultimo consiglio da dire alla radio
+        self.fine = None         # riepilogo di 3 punti dell'ultima sessione
+        self.sessione = []       # giri della sessione in corso
+        self._detti = {}
+        self._azzera({})
+
+    def _azzera(self, d):
+        self.chiave = (d.get("auto"), d.get("pista"), d.get("sessione"))
+        self.giro = d.get("giri_completati")
+        self.camp, self.sporco, self.prec, self.temp, self.nt = [], False, 0.0, [0.0] * 4, 0
+
+    def _salva(self):
+        try:
+            with open(self.file + ".tmp", "w", encoding="utf-8") as f:
+                json.dump(self.giri[-TENUTI:], f)
+            os.replace(self.file + ".tmp", self.file)
+        except OSError:
+            pass
+
+    def riepiloga(self):
+        r = riassunto(self.sessione)
+        if r:
+            g = self.sessione[-1]
+            self.fine = {"id": g["ts"], "punti": r, "auto": g["auto"], "pista": g["pista"]}
+
+    def chiudi_sessione(self):
+        self.riepiloga()
+        self.sessione, self._detti, self.msg = [], {}, None
+
+    def alimenta(self, d, lunghezza=None):
+        if not d.get("collegato"):
+            if self.sessione:
+                self.chiudi_sessione()
+                self._azzera({})
+            return
+        gc = d.get("giri_completati")
+        if gc is None or not d.get("pista"):
+            return
+        k = (d.get("auto"), d.get("pista"), d.get("sessione"))
+        if k != self.chiave or self.giro is None or gc < self.giro:
+            if self.sessione:
+                self.chiudi_sessione()
+            self._azzera(d)
+            self.sporco = True        # il giro in corso quando ci si collega non è intero
+            return
+        if gc > self.giro:
+            if gc == self.giro + 1 and not self.sporco:
+                self._chiudi_giro(d, d.get("lunghezza_m") or lunghezza)
+            self._azzera(d)
+            return
+        pos = d.get("pos_norm")
+        if d.get("in_box"):
+            self.sporco = True
+            if self.sessione and (self.fine or {}).get("id") != self.sessione[-1]["ts"]:
+                self.riepiloga()      # il riepilogo è pronto appena rientri
+            return
+        if pos is None or (d.get("stato_codice") not in (None, 2)) or len(self.camp) > 12000:
+            return
+        if pos < self.prec - 0.2 and self.prec < 0.9:
+            self.sporco = True
+        self.prec = pos
+        self.camp.append((pos, d.get("velocita") or 0, d.get("freno") or 0, d.get("acceleratore") or 0,
+                          _dietro_su_davanti(d.get("vel_ruote")), ruota_bloccata(d)))
+        t = d.get("temp_gomme") or []
+        if len(t) == 4 and (d.get("velocita") or 0) > 60 and all(x and x > 0 for x in t):
+            self.temp = [a + b for a, b in zip(self.temp, t)]
+            self.nt += 1
+
+    def _chiudi_giro(self, d, lung):
+        tempo = d.get("ultimo_giro_ms") or 0
+        if len(self.camp) < 200 or tempo <= 0:
+            return
+        g = {"ts": int(time.time()), "auto": d.get("auto"), "pista": d.get("pista"), "sess": d.get("sessione"),
+             "gioco": d.get("gioco") or "ACC", "classe": d.get("classe"), "tempo_ms": tempo, "lung": lung,
+             "nome_auto": d.get("nome_auto"), "nome_pista": d.get("nome_pista"), "valido": d.get("giro_valido") is not False, "carburante": d.get("carburante"),
+             "temp": [round(x / self.nt) for x in self.temp] if self.nt >= 20 else None,
+             "frenate": frenate(self.camp)}
+        prima = [x for x in self.giri if x.get("auto") == g["auto"] and x.get("pista") == g["pista"] and x.get("valido", True)]
+        rif = min(prima, key=lambda x: x["tempo_ms"]) if prima else None
+        self.giri = (self.giri + [g])[-TENUTI:]
+        self.sessione.append(g)
+        self._salva()
+        self.msg = None
+        if rif:
+            # lo stesso consiglio non si ripete al giro dopo: lasciamo il tempo di provarlo
+            for p in problemi(g, rif):
+                if g["ts"] - self._detti.get(p["k"], 0) > 240:
+                    self._detti[p["k"]] = g["ts"]
+                    self.msg = {"id": "%d-%s" % (g["ts"], p["k"]), "testo": p["testo"]}
+                    break

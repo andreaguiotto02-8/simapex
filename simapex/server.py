@@ -9,7 +9,7 @@ import subprocess
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import aggiorna, assistente, assistente_f1, claude_api, invio
+from . import aggiorna, analisi, assistente, assistente_f1, claude_api, corso, invio
 from . import circuito, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
@@ -456,6 +456,45 @@ def tracce_giri():
 
 _blocco = {"t": 0.0, "ruota": None}
 
+_analisi = [None]
+_lunghezze = {}
+
+
+def misure():
+    if _analisi[0] is None:
+        _analisi[0] = analisi.Analisi(cartella_dati())
+    return _analisi[0]
+
+
+def lunghezza_pista(pista):
+    """Metri del giro dal disegno della pista (LMU li dà da solo)."""
+    if pista and pista not in _lunghezze:
+        t = circuito.carica_tracciato(pista, os.path.join(cartella_dati(), "piste"))
+        if not (t or {}).get("lunghezza_m"):
+            return None
+        _lunghezze[pista] = t["lunghezza_m"]
+    return _lunghezze.get(pista)
+
+
+def adesso():
+    """«Cosa fare adesso», corso e titolo della sessione. Solo calcoli sui giri già salvati."""
+    cart = cartella_dati()
+    st = _lettore.stato()
+    a = misure()
+    c = corso.stato(cart, list(a.giri))
+    live = bool(st.get("collegato"))
+    ultimo = a.giri[-1] if a.giri else {}
+    base = st if live else ultimo
+    gioco = (st.get("gioco") or "ACC") if live else (ultimo.get("gioco") or corso.GIOCO)
+    n = corso.conta_sessioni([g for g in a.giri if g.get("gioco") == gioco])
+    if not (live and a.sessione):
+        n += 1
+    lez = "finito" if c["finito"] else "%d di %d: %s" % (c["indice"] + 1, c["totale"], c["lezioni"][c["indice"]]["titolo"])
+    titolo = {"gioco": gioco, "auto": base.get("nome_auto") or base.get("auto") or "", "pista": base.get("nome_pista") or base.get("pista") or "",
+              "setup": corso.nome_setup(cart, gioco), "sessione": str(n), "lezione": lez, "in_corso": live}
+    return {"corso": c, "titolo": titolo, "fine": a.fine, "commenti": list(reversed(corso.commenti(cart)[-15:]))}
+
+
 
 def consumo_per_giro(auto, pista):
     g = [x for x in registro_stile().giri if x["auto"] == auto and x["pista"] == pista and x.get("carburante") is not None][-4:]
@@ -677,6 +716,10 @@ def _campionatore():
             registratore().alimenta(d)
             box_corsia().alimenta(d)
             tracce_giri().alimenta(d)
+            try:
+                misure().alimenta(d, lunghezza_pista(d.get("pista")) if tick % 50 == 0 or d.get("pista") in _lunghezze else None)
+            except Exception:
+                pass
             r = ruota_bloccata(d)
             if r is not None:
                 _blocco.update(t=time.time(), ruota=r)
@@ -898,6 +941,8 @@ class Gestore(BaseHTTPRequestHandler):
                         d["box_info"] = _cache_box.get("v")
                     except Exception:
                         d["box_info"] = None
+                d["radio_coach"] = misure().msg
+                d["radio_fine"] = misure().fine
                 d["funzioni"] = funzioni()
                 d["ptt"] = _ptt.premuto
                 d["ptt_n"] = _radio.n
@@ -931,7 +976,9 @@ class Gestore(BaseHTTPRequestHandler):
                     salva_impostazioni(imp)
                     _ptt.assegnato = None
                 self._invia(200, json.dumps(d), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js"):
+            elif self.path.startswith("/api/adesso"):
+                self._invia(200, json.dumps(adesso()), "application/json")
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -1391,6 +1438,19 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False, "errore": "Errore imprevisto nell'assistente."}), "application/json")
+        elif self.path in ("/api/corso", "/api/setup-nome", "/api/commento"):
+            try:
+                x = self._corpo_json()
+                if self.path == "/api/corso":
+                    corso.muovi(cartella_dati(), list(misure().giri), x.get("verso"), x.get("lezione"))
+                elif self.path == "/api/setup-nome":
+                    corso.salva_setup(cartella_dati(), x.get("gioco"), x.get("nome") or "")
+                else:
+                    corso.aggiungi_commento(cartella_dati(), x.get("testo"), x.get("contesto"))
+                self._invia(200, json.dumps(dict(adesso(), ok=True)), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/funzione":
             try:
                 d = self._corpo_json()

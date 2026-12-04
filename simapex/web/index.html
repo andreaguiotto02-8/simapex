@@ -5,21 +5,24 @@
 <link rel="stylesheet" href="/app.css">
 </head><body>
 <header id="top">
- <button id="menuBtn" class="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="nav" title="Apri il menu con tutte le sezioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span id="menuNome">Guida</span></button>
+ <button id="menuBtn" class="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="nav" title="Apri il menu con tutte le sezioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span id="menuNome">Adesso</span></button>
  <b class="logo">SIMAPEX</b><span class="v" id="ver">v__VERSIONE__</span><span class="v" id="costoApi" title="Costo stimato dell'API di Claude da inizio mese">API: $0.00</span>
  <span class="pill" id="acc">Gioco non collegato</span><span class="pill on" id="teleP" hidden>Telecomando acceso</span><span class="pill" id="tastiP" title="Un tocco di Maiusc (o F9) accende e spegne i tasti di Simapex">Tasti (F9)</span>
  <button id="giocoBtn" class="giocoBtn" title="Cambia gioco">Scegli il gioco</button>
  <nav id="nav">
-  <button data-s="guida" class="act princ">Guida</button>
+  <button data-s="adesso" class="act princ">Adesso</button>
+  <button data-s="corso" class="princ">Corso</button>
   <button data-s="setup" class="princ">Box</button>
-  <button data-s="brief" class="princ">Prossima sessione</button>
-  <button data-s="sessioni" class="princ">Confronto giri</button>
-  <span class="navsep"></span>
+  <span class="navsep">Altro</span>
+  <button data-s="guida">Guida</button>
+  <button data-s="brief">Prossima sessione</button>
+  <button data-s="sessioni">Confronto giri</button>
+  <button data-s="giochi">Scegli il gioco</button>
   <button data-s="pronto">Controllo</button>
   <button data-s="comandi" class="solo-acc">Comandi</button>
   <button data-s="volante">Volante</button>
   <button data-s="pista" class="solo-dev">Pista</button>
-  <button data-s="prove" class="solo-dev">Percorso</button>
+  <button data-s="prove" class="solo-dev">Prove funzioni</button>
   <button data-s="community" class="solo-dev">Community</button>
   <button data-s="lmu" class="solo-dev">LMU</button>
   <button data-s="richieste" id="navRich">Richieste<i class="badge" id="richN" hidden>0</i></button>
@@ -33,10 +36,10 @@
 </header>
 <div id="menuVelo" hidden></div>
 <nav class="barra" id="barra" aria-label="Sezioni principali">
- <button class="tab" data-s="guida" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4"/><path d="M10 2h4"/></svg>Guida</button>
+ <button class="tab" data-s="adesso" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Adesso</button>
+ <button class="tab" data-s="corso"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>Corso</button>
  <button class="tab" data-s="setup"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Box</button>
- <button class="tab" data-s="brief"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>Sessione</button>
- <button class="tab" data-s="sessioni"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Giri</button>
+ <button class="tab" id="tabAltro"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Altro</button>
 </nav>
 <div id="agg" class="banner" hidden><b>Versione nuova: <span id="aggv"></span></b> <button class="pri" id="aggb">Scarica</button></div>
 
@@ -45,6 +48,17 @@
 <div id="micBadge" hidden></div>
 <div id="novita" class="velo" hidden><div class="card"><h2>Novità <span id="novV"></span></h2><ul id="novL"></ul><button class="pri grande" id="novOk">Ok, ho capito</button></div></div>
 <main>
+<!-- ADESSO: la prima schermata, una sola cosa da fare -->
+<section id="s-adesso" class="schermo" hidden>
+ <div class="imp">
+  <div class="card adCosa" id="adCosa">Un attimo...</div>
+  <div class="card" id="adProssimi"></div>
+  <div class="card" id="adFine" hidden></div>
+ </div>
+</section>
+<section id="s-corso" class="schermo" hidden>
+ <div class="imp"><h2>Corso hypercar Le Mans Ultimate</h2><div id="corsoLista"></div></div>
+</section>
 <!-- GUIDA: schermata da tenere aperta mentre guidi -->
 <section id="s-pronto" class="schermo" hidden>
  <div class="card"><h2>Tasti ricevuti</h2>
@@ -309,4 +323,5 @@
 </main>
 <script src="/voce.js"></script>
 <script src="/app.js"></script>
+<script src="/corso.js"></script>
 </body></html>

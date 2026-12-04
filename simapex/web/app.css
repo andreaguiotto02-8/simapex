@@ -201,7 +201,7 @@ nav#nav.aperto{display:flex}
 nav#nav button,nav#nav button:not(.princ){width:100%;text-align:left;font-size:1em;padding:.7em .9em;min-height:2.9em;border-radius:8px;color:var(--tx);white-space:normal}
 nav#nav button.princ{font-size:1.1em;font-weight:700}
 nav#nav button:hover{background:var(--btn)}nav#nav button.act{background:var(--ac);color:#fff}
-nav#nav .navsep{width:auto;height:1px;margin:.35em .2em;flex:0 0 auto}
+nav#nav .navsep{width:auto;height:auto;margin:.5em .2em .2em;padding:.4em .7em 0;border-top:1px solid var(--line);background:transparent;color:var(--mu);font-size:.8em;text-transform:uppercase;letter-spacing:.06em;flex:0 0 auto}
 nav#nav .badge{float:right}
 #menuVelo{position:fixed;inset:0;z-index:25;background:var(--velo)}
 #menuVelo[hidden]{display:none}.badge[hidden]{display:none}
@@ -262,3 +262,11 @@ nav.barra .tab[aria-current="page"] svg{stroke-width:2.4}
 .legenda{display:flex;flex-wrap:wrap;gap:10px;font-size:15px}
 .daLeg::before{content:"";display:inline-block;width:13px;height:13px;border-radius:50%;background:var(--gr);margin-right:5px}
 .pill[hidden]{display:none}
+
+/* Adesso e Corso */
+.adCosa .fai{font-size:1.5em;font-weight:700;margin:.2em 0 .6em}
+.avanti{width:100%;min-height:64px;font-size:1.35em;font-weight:700}
+.avanz{margin-bottom:.8em}.prog{height:8px;border-radius:4px;background:var(--track);overflow:hidden;margin-top:4px}.prog i{display:block;height:100%;background:var(--ac)}
+.misura{color:var(--mu)}.misura.si{color:var(--ok);font-weight:700}
+.lez.ora{border-color:var(--ac)}.lez.fatta h3::before{content:"✓ ";color:var(--ok)}.lez p{margin:.3em 0}
+#adProssimi:empty{display:none}

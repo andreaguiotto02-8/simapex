@@ -264,7 +264,7 @@ def comune(d):
         "pressioni_kpa": [x.get("pressione") for x in g],
         "temp_gomme": [x.get("temp") or 0.0 for x in g], "temp_freni": [x.get("freno") or 0 for x in g],
         "usura_gomme": [x.get("usura") for x in g], "mescola": d.get("mescola"),
-        "vel_ruote": d.get("rot_ruote"), "tc": d.get("tc"), "abs_livello": d.get("abs"), "mappa_motore": d.get("mappa"),
+        "vel_ruote": [abs(x) for x in d["rot_ruote"]] if d.get("rot_ruote") and None not in d["rot_ruote"] else None, "tc": d.get("tc"), "abs_livello": d.get("abs"), "mappa_motore": d.get("mappa"),
         "ripartizione_freno": d.get("ripartizione_freno"),
         "giri_completati": d.get("giri_fatti") or 0, "posizione": d.get("posizione") or 0,
         "giro_corrente_ms": _ms(d.get("tempo_giro_s") if (d.get("tempo_giro_s") or 0) > 0 else 0),
@@ -275,6 +275,8 @@ def comune(d):
     }
     out["ultimo_giro"] = formatta_tempo(out["ultimo_giro_ms"])
     out["miglior_giro"] = formatta_tempo(out["miglior_giro_ms"])
+    if lung and lung > 100:
+        out["lunghezza_m"] = round(lung)
     if lung and dist is not None and lung > 100:
         out["pos_norm"] = round(min(1.0, max(0.0, dist / lung)), 5)
     p = d.get("pos")
