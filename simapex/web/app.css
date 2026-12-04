@@ -270,3 +270,9 @@ nav.barra .tab[aria-current="page"] svg{stroke-width:2.4}
 .misura{color:var(--mu)}.misura.si{color:var(--ok);font-weight:700}
 .lez.ora{border-color:var(--ac)}.lez.fatta h3::before{content:"✓ ";color:var(--ok)}.lez p{margin:.3em 0}
 #adProssimi:empty{display:none}
+
+/* titolo della sessione e Box guidato */
+#titoloSes{display:flex;gap:.3em 1.2em;flex-wrap:wrap;padding:.35em .8em;border-bottom:1px solid var(--line);background:var(--pan2);font-size:.9em;flex:0 0 auto}
+#titoloSes[hidden]{display:none}#titoloSes span{color:var(--mu)}
+.per{background:var(--ac-bg);border:1px solid var(--ac);border-radius:10px;padding:.4em .6em;margin:.4em 0;font-size:.9em}
+#guidato p{margin:.5em 0 .2em}#libero summary{cursor:pointer;padding:.6em 0;min-height:44px}

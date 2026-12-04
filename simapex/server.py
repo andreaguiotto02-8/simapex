@@ -476,16 +476,17 @@ def lunghezza_pista(pista):
     return _lunghezze.get(pista)
 
 
-def adesso():
+def adesso(scelto=""):
     """«Cosa fare adesso», corso e titolo della sessione. Solo calcoli sui giri già salvati."""
     cart = cartella_dati()
     st = _lettore.stato()
     a = misure()
     c = corso.stato(cart, list(a.giri))
     live = bool(st.get("collegato"))
-    ultimo = a.giri[-1] if a.giri else {}
+    miei = [g for g in a.giri if not scelto or g.get("gioco") == scelto]
+    ultimo = miei[-1] if miei else {}
     base = st if live else ultimo
-    gioco = (st.get("gioco") or "ACC") if live else (ultimo.get("gioco") or corso.GIOCO)
+    gioco = (st.get("gioco") or "ACC") if live else (scelto or ultimo.get("gioco") or corso.GIOCO)
     n = corso.conta_sessioni([g for g in a.giri if g.get("gioco") == gioco])
     if not (live and a.sessione):
         n += 1
@@ -977,7 +978,8 @@ class Gestore(BaseHTTPRequestHandler):
                     _ptt.assegnato = None
                 self._invia(200, json.dumps(d), "application/json")
             elif self.path.startswith("/api/adesso"):
-                self._invia(200, json.dumps(adesso()), "application/json")
+                from urllib.parse import parse_qs, urlparse
+                self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
             elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
@@ -1447,7 +1449,7 @@ class Gestore(BaseHTTPRequestHandler):
                     corso.salva_setup(cartella_dati(), x.get("gioco"), x.get("nome") or "")
                 else:
                     corso.aggiungi_commento(cartella_dati(), x.get("testo"), x.get("contesto"))
-                self._invia(200, json.dumps(dict(adesso(), ok=True)), "application/json")
+                self._invia(200, json.dumps(dict(adesso(str(x.get("g") or "")[:40]), ok=True)), "application/json")
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False}), "application/json")

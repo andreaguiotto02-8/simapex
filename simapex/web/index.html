@@ -34,6 +34,7 @@
  <button id="intero" title="Schermo intero">⛶</button>
  <button id="chiudi">Chiudi</button>
 </header>
+<div id="titoloSes" hidden></div>
 <div id="menuVelo" hidden></div>
 <nav class="barra" id="barra" aria-label="Sezioni principali">
  <button class="tab" data-s="adesso" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Adesso</button>
@@ -169,20 +170,28 @@
  <div class="setup">
   <div class="w sc1" data-f="base" data-t="Setup con l'assistente">
    <h3>Setup</h3>
+   <div class="commentoPer per"></div>
+   <div class="row" id="setupNomeRiga"><input id="setupNome" maxlength="60" placeholder="Nome del setup che hai caricato (es. Base Le Mans)"><button id="setupNomeSalva">Salva nome</button></div>
+   <div id="guidato"></div>
+   <div class="st ok" id="guidaMsg"></div>
    <div id="lmuNota" class="card solo-lmu" style="margin:.4em 0"><b>Setup di Le Mans Ultimate</b>
-    <p class="mu">In Le Mans Ultimate il setup si cambia nel garage del gioco: Simapex non tocca niente. Scrivi qui sotto come va la macchina e tocca «Chiedi un consiglio»: la squadra ti dice cosa cambiare (una cosa alla volta) leggendo pressioni e temperature vere delle gomme.</p>
+    <p class="mu">In Le Mans Ultimate il setup si cambia nel garage del gioco: Simapex non tocca niente. Rispondi alle domande qui sopra (o scrivi come va) e tocca «Chiedi un consiglio»: la squadra ti dice cosa cambiare (una cosa alla volta) leggendo pressioni e temperature vere delle gomme.</p>
     <div class="row"><button class="pri" id="lmuChiedi">Chiedi un consiglio</button></div><div id="lmuGomme" class="mu"></div></div>
    <div id="f1Nota" hidden class="card" style="margin:.4em 0"><b>Setup di F1 25</b>
     <p class="mu">In F1 il setup non è un file: Simapex legge i valori che hai nel gioco e ti scrive la lista di quelli da cambiare, con il numero preciso e il motivo. Li cambi tu a mano nel gioco; quando i valori coincidono lo capisce da solo e poi giudica meglio, uguale o peggio dai tuoi giri. Racconta come va la macchina nella casella qui sotto.</p>
     <div class="row"><button class="pri" id="f1Base">Crea il mio setup base</button><button id="f1Vai">Migliora (una modifica alla volta)</button></div></div>
   <p class="mu" id="accNota">Scegli un setup salvato in ACC e racconta come va la macchina. Il programma crea un setup NUOVO nella lista di ACC: l'originale non viene toccato.</p>
    <select id="assFile"></select>
+   <details id="libero"><summary>Preferisco scrivere o parlare</summary>
+   <div class="commentoPer per"></div>
    <textarea id="assSens" rows="4" placeholder="Come va la macchina? Per esempio: sottosterza in ingresso curva, le gomme dietro scaldano troppo..."></textarea>
-   <div class="row"><button id="assMic" data-f="mic">🎤 Parla</button><button class="pri" id="assBase">Crea il mio setup base</button><button id="assVai" data-f="migliora1">Migliora (una modifica alla volta)</button><button id="assPress" data-f="pressioni" title="Sistema le pressioni a caldo con i dati dei tuoi giri, senza Claude">Correggi le pressioni</button></div>
+   <div class="row"><button id="commentoSalva">Salva commento</button></div></details>
+   <div class="row"><button id="assMic" data-f="mic" onclick="document.getElementById('libero').open=true">🎤 Parla</button><button class="pri" id="assBase">Crea il mio setup base</button><button id="assVai" data-f="migliora1">Migliora (una modifica alla volta)</button><button id="assPress" data-f="pressioni" title="Sistema le pressioni a caldo con i dati dei tuoi giri, senza Claude">Correggi le pressioni</button></div>
    <p class="mu" id="assStile"></p>
    <div class="st" id="assMsg"></div><div id="assRis"></div>
   </div>
   <div class="sc2">
+   <div class="w"><h3>Commenti</h3><div id="commentiLista"></div></div>
    <div class="w" data-f="esito" data-t="Esito automatico del setup"><h3>Setup provati</h3><div id="quad" class="mu">Ancora nessun setup creato.</div></div>
    <div class="w solo-acc" data-f="setup" data-t="Setup trovati in ACC"><h3>Setup trovati in ACC</h3><div id="setupLista" class="mu">Apri ACC e salva un setup.</div></div>
   </div>
