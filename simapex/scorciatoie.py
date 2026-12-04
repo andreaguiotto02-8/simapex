@@ -7,6 +7,10 @@ import time
 
 # azione -> (codice Windows, nome del tasto, cosa fa). Scartati: F1-F5 (menu di F1 25), F12 (foto dello schermo), Ins (menu di ACC).
 INTERRUTTORE = (0x78, "F9", "Accende e spegne i tasti di Simapex (funziona sempre, anche a gioco aperto)")
+MAIUSC = ("Maiusc", "Un tocco da solo accende e spegne i tasti di Simapex, come F9. Se lo usi insieme a un altro tasto, o lo tieni premuto, non conta")
+VK_MAIUSC = 0x10
+TOCCO_MAX = 0.6                                                # secondi: oltre, è un Maiusc tenuto premuto
+ALTRI = [v for v in range(1, 255) if v not in (VK_MAIUSC, 0xA0, 0xA1)]   # tutti gli altri tasti e pulsanti del mouse
 TASTI = {
     "mostra": (0x75, "F6", "Apre Simapex sopra il gioco; premuto di nuovo lo chiude"),
     "indietro": (0x76, "F7", "Schermata precedente"),
@@ -17,13 +21,13 @@ TASTI = {
     "ignora": (0x22, "Pag Giù", "Ignora il consiglio: chiude l'avviso o zittisce; in Richieste «Salta»"),
 }
 MANOPOLA = {"avanti": 22, "indietro": 23}   # rotazione della manopola rossa (numeri Windows): non usata dalla mappa dei giochi
-NOTA = ("Un tasto solo per volta, mai combinazioni. I tasti sono spenti da soli quando è aperto un gioco (F9 li accende, con un suono) "
+NOTA = ("Un tasto solo per volta, mai combinazioni. I tasti sono spenti da soli quando è aperto un gioco (un tocco di Maiusc o F9 li accende, con un suono) "
         "e accesi quando non c'è nessun gioco. In alto vedi sempre se sono accesi o spenti. Il gioco deve essere in finestra senza bordi. "
         "Il gioco riceve comunque i tasti: i tasti scelti vanno controllati al primo uso nei tre giochi.")
 
 
 def righe():
-    return [(INTERRUTTORE[1], INTERRUTTORE[2])] + [(n, cosa) for _, n, cosa in TASTI.values()]
+    return [MAIUSC, (INTERRUTTORE[1], INTERRUTTORE[2])] + [(n, cosa) for _, n, cosa in TASTI.values()]
 
 
 def html():
@@ -41,7 +45,7 @@ def _tasto_giu():
 
 
 class Scorciatoie:
-    def __init__(self, giu=None, finestra=None, gioco=None):
+    def __init__(self, giu=None, finestra=None, gioco=None, ora=time.monotonic):
         self._giu = giu
         self.finestra = finestra or (lambda modo: mostra_finestra(modo))
         self.gioco = gioco or (lambda: False)
@@ -50,6 +54,20 @@ class Scorciatoie:
         self._scelta = None            # scelta fatta con F9; vale finché non si apre o chiude un gioco
         self._c_era_gioco = False
         self.parla = False
+        self._ora = ora
+        self._maiusc = None            # (quando è stato premuto, ancora «da solo») finché resta giù
+        self._f11_spenta = False
+        self.parla_spenta = lambda: None   # il server lo usa per dire a voce che i tasti sono spenti
+
+    def _tocco_maiusc(self):
+        """Vero al rilascio di un Maiusc premuto e lasciato in fretta senza nessun altro tasto in mezzo."""
+        giu = self._giu(VK_MAIUSC)
+        if giu:
+            quando, solo = self._maiusc or (self._ora(), True)
+            self._maiusc = (quando, solo and not any(self._giu(v) for v in ALTRI))
+            return False
+        prima, self._maiusc = self._maiusc, None
+        return bool(prima and prima[1] and self._ora() - prima[0] <= TOCCO_MAX)
 
     @property
     def attiva(self):
@@ -68,6 +86,13 @@ class Scorciatoie:
                 p |= {a for a, (vk, _, _) in TASTI.items() if self._giu(vk)}
             if p and (self._giu(0x11) or self._giu(0x12)):      # con Ctrl o Alt è un'altra scorciatoia: non è per Simapex
                 p = set()
+            if self._tocco_maiusc():
+                self._scelta = not self.attiva
+                self.conta["tastiera"] += 1
+            f11 = not attiva and bool(self.gioco()) and self._giu(TASTI["parla"][0])
+            if f11 and not self._f11_spenta:
+                self.parla_spenta()
+            self._f11_spenta = f11
         for a in p - self._prima:
             self.conta[a] += 1
             if a == "tastiera":
@@ -89,7 +114,7 @@ class Scorciatoie:
                     self.passo()
                 except Exception:
                     pass
-                time.sleep(0.03)
+                time.sleep(0.01 if self._maiusc else 0.03)   # più fitto solo mentre Maiusc è giù
         threading.Thread(target=ciclo, daemon=True).start()
         return True
 

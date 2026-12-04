@@ -13,7 +13,7 @@ from . import aggiorna, assistente, assistente_f1, claude_api, invio
 from . import circuito, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import calendario, comandi, community, mappa_volante, programma, scorciatoie, telefono
+from . import calendario, comandi, community, mappa_volante, programma, radio, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from .versione import VERSIONE
@@ -539,6 +539,10 @@ _ptt = ptt.Ptt(carica_impostazioni().get("ptt_tasto", mappa_volante.RADIO), azio
 _scorciatoie = scorciatoie.Scorciatoie(gioco=lambda: bool(_proc.get("v") or _proc.get("lmu")))   # _proc: aggiornato ogni 3 s
 ptt.ATTIVA["f"] = lambda: _scorciatoie.attiva
 _ptt.extra = lambda: _scorciatoie.parla
+_radio = radio.Radio(log=lambda m: scrivi_log(m), voce=lambda t: sintetizza_voce(t),
+                     finestra_viva=lambda: time.time() - _ultima_richiesta[0] < 3)
+_ptt.alla_pressione = _radio.premuto
+_scorciatoie.parla_spenta = lambda: _radio.subito(lambda: _radio.avvisa("spenti"))
 
 
 def applica_manopola(imp):
@@ -731,6 +735,8 @@ def apri_finestra(url):
                     prof = os.path.join(loc or os.path.expanduser("~"), "Simapex", "browser")
                     os.makedirs(prof, exist_ok=True)
                     subprocess.Popen([c, "--app=" + url, "--window-size=1100,900", "--use-fake-ui-for-media-stream",
+                                      # dietro al gioco la finestra deve restare pronta e poter fare i suoni
+                                      "--disable-background-timer-throttling", "--autoplay-policy=no-user-gesture-required",
                                       "--user-data-dir=" + prof, "--no-first-run", "--no-default-browser-check"])
                     return
                 except Exception:
@@ -873,6 +879,7 @@ class Gestore(BaseHTTPRequestHandler):
                         d["box_info"] = None
                 d["funzioni"] = funzioni()
                 d["ptt"] = _ptt.premuto
+                d["ptt_n"] = _radio.n
                 d["ptt_tasto"] = _ptt.tasto
                 d["ptt_visti"] = _ptt.ultimi
                 d["ptt_diag"] = _ptt.diagnostica()
@@ -1133,6 +1140,12 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": True}), "application/json")
             except Exception:
                 self._invia(200, json.dumps({"ok": False, "errore": "Numero non valido."}), "application/json")
+        elif self.path == "/api/micro":
+            try:
+                _radio.esito(self._corpo_json().get("esito"))
+                self._invia(200, json.dumps({"ok": True}), "application/json")
+            except Exception:
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/tasti":
             try:
                 c = self._corpo_json()
@@ -1413,7 +1426,7 @@ class Gestore(BaseHTTPRequestHandler):
                 except Exception:
                     pass
                 diag = {"versione": VERSIONE, "ora": time.strftime("%Y-%m-%d %H:%M:%S"),
-                        "stato_attuale": _lettore.stato(), "f1": getattr(getattr(_lettore, "f1", None), "diag", lambda: None)(), "setup": elenco_setup(), "setup_contenuto": contenuti_setup(), "stile": registro_stile().profilo(), "giri_registrati": len(registro_stile().giri), "funzioni": funzioni(), "mappe": mappe.leggi(cartella_dati(), _lettore.stato().get("auto") or ""), "report": crea_report(registro_stile().giri, None, registro_stile().profilo()), "sessioni": elenco_sessioni(registro_stile().giri)[:20], "dettaglio_sessioni": [dettaglio_sessione(registro_stile().giri, x["id"], None) for x in elenco_sessioni(registro_stile().giri)[:3]], "log": coda_log()}
+                        "stato_attuale": _lettore.stato(), "f1": getattr(getattr(_lettore, "f1", None), "diag", lambda: None)(), "setup": elenco_setup(), "setup_contenuto": contenuti_setup(), "stile": registro_stile().profilo(), "giri_registrati": len(registro_stile().giri), "funzioni": funzioni(), "mappe": mappe.leggi(cartella_dati(), _lettore.stato().get("auto") or ""), "report": crea_report(registro_stile().giri, None, registro_stile().profilo()), "sessioni": elenco_sessioni(registro_stile().giri)[:20], "dettaglio_sessioni": [dettaglio_sessione(registro_stile().giri, x["id"], None) for x in elenco_sessioni(registro_stile().giri)[:3]], "log": coda_log(), "radio": {"tasto": _ptt.tasto, "ultimi_premuti": _ptt.ultimi, "volante": _ptt.diagnostica(), "microfono": _radio.info}}
                 ora = invio.invia_risultati(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], pacchetto, diag, automatico)
                 self._invia(200, json.dumps({"ok": True, "ora": ora}), "application/json")
             except RuntimeError as e:

@@ -7,7 +7,7 @@
 <header id="top">
  <button id="menuBtn" class="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="nav" title="Apri il menu con tutte le sezioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span id="menuNome">Guida</span></button>
  <b class="logo">SIMAPEX</b><span class="v" id="ver">v__VERSIONE__</span><span class="v" id="costoApi" title="Costo stimato dell'API di Claude da inizio mese">API: $0.00</span>
- <span class="pill" id="acc">Gioco non collegato</span><span class="pill on" id="teleP" hidden>Telecomando acceso</span><span class="pill" id="tastiP" title="F9 accende e spegne i tasti di Simapex">Tasti (F9)</span>
+ <span class="pill" id="acc">Gioco non collegato</span><span class="pill on" id="teleP" hidden>Telecomando acceso</span><span class="pill" id="tastiP" title="Un tocco di Maiusc (o F9) accende e spegne i tasti di Simapex">Tasti (F9)</span>
  <button id="giocoBtn" class="giocoBtn" title="Cambia gioco">Scegli il gioco</button>
  <nav id="nav">
   <button data-s="guida" class="act princ">Guida</button>
@@ -206,7 +206,7 @@
     <p class="mu">Per cambiare schermata senza mouse (la manopola rossa girata è già pronta per avanti e indietro). Premi «Assegna», poi premi sul volante il tasto che vuoi usare. I tasti della mappa (schermata «Volante») sono già dei giochi e non si possono dare a queste funzioni.</p>
     <div id="tastiAz"></div></div>
    <div class="w" style="margin:.5em 0"><b>Telecomando con la tastiera</b>
-    <p class="mu">Funziona solo con i tasti di Simapex accesi (F9). Si accende con il tasto <b>Bloc Maiusc</b> (quello per le maiuscole: la lucina deve essere accesa): in alto compare «Telecomando acceso». Funziona anche con il gioco in primo piano. <b>Frecce</b> = ti muovi tra i tasti e le liste, <b>Invio</b> = clic (su un menu a tendina o un numero, Invio per entrare, frecce su/giù per cambiare, Invio per uscire), <b>Cancella</b> = torna al menu in alto. Il contorno arancione ti mostra dove sei. Con il telecomando acceso, le frecce valgono anche per i menu del gioco: spegnilo quando non ti serve.</p></div>
+    <p class="mu">Funziona solo con i tasti di Simapex accesi (un tocco di Maiusc, o F9). Si accende con il tasto <b>Bloc Maiusc</b> (quello per le maiuscole: la lucina deve essere accesa): in alto compare «Telecomando acceso». Funziona anche con il gioco in primo piano. <b>Frecce</b> = ti muovi tra i tasti e le liste, <b>Invio</b> = clic (su un menu a tendina o un numero, Invio per entrare, frecce su/giù per cambiare, Invio per uscire), <b>Cancella</b> = torna al menu in alto. Il contorno arancione ti mostra dove sei. Con il telecomando acceso, le frecce valgono anche per i menu del gioco: spegnilo quando non ti serve.</p></div>
    <p class="mu">Tieni premuto il tasto sul volante, parla nel microfono delle cuffie e rilascia: l'ingegnere risponde nelle cuffie. Premi un pulsante per vedere il suo numero qui sopra.</p>
    <div id="ingMsgs" class="mu">Nessun messaggio ancora: entra in pista.</div></div>
   <div class="card"><h2>Situazione in pista</h2><div id="boxLinee" class="mu">Entra in pista: ti dico carburante, gomme e quando rientrare.</div></div>
@@ -253,7 +253,7 @@
   <div class="card"><h2>Microfono (radio con l'ingegnere)</h2>
    <table>
     <tr><td><b>1. Prepara</b></td><td>Collega le cuffie prima di aprire Simapex. In Windows (Impostazioni → Sistema → Audio) le cuffie devono essere il microfono predefinito.</td></tr>
-    <tr><td><b>2. Parla</b></td><td>Tieni premuto il tasto radio (Pista → numero del volante o tasto della tastiera): suona un bip e compare «TI ASCOLTO». Dì una cosa breve, per esempio «benzina», «giri», «gomme», «posizione», «meteo», «ultimo giro», e rilascia.</td></tr>
+    <tr><td><b>2. Parla</b></td><td>Tieni premuto il tasto radio (Cerchio del volante, o F11 con i tasti accesi: un tocco di Maiusc): suona un bip e compare «SIMAPEX TI ASCOLTA», anche sopra il gioco. Se il microfono non va, una voce ti dice perché. Dì una cosa breve, per esempio «benzina», «giri», «gomme», «posizione», «meteo», «ultimo giro», e rilascia.</td></tr>
     <tr><td><b>3. Risposta</b></td><td>L'ingegnere risponde a voce in poche parole. Se c'è solo rumore o silenzio non dice niente.</td></tr>
    </table></div>
 
