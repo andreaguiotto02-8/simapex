@@ -239,8 +239,26 @@ nav.barra .tab[aria-current="page"] svg{stroke-width:2.4}
 .g29{flex:1 1 360px;min-width:0;width:100%;max-width:640px;height:auto}
 .g29 .vt{cursor:pointer}
 .g29 .vt.scelto .vf{stroke:#ffd21f;stroke-width:6;stroke-dasharray:none}
-.volanteLista{flex:1 1 240px;display:flex;flex-direction:column;gap:4px}
-.volanteLista .vv{display:flex;justify-content:space-between;gap:10px;text-align:left;padding:6px 10px}
-.volanteLista .vv span{text-align:right}
-.volanteLista .vv.scelto,#volanteFig .vg.act{outline:2px solid #ffd21f}
+.volanteSx{flex:1 1 260px;min-width:0;max-width:420px}
+.volanteSx .g29{display:block}
+.volanteDx{flex:1 1 360px;min-width:0}
+#volanteFig .vg.act{outline:2px solid #ffd21f}
+.daConta{font-size:22px;font-weight:700;margin:10px 0}
+#daLista{max-height:392px;overflow-y:auto;scroll-snap-type:y proximity}
+.daRiga{display:flex;gap:6px;height:92px;margin-bottom:8px;scroll-snap-align:start}
+.daRiga .daVedi{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;padding:6px 10px;border-left:8px solid var(--gr)}
+.daNum{flex:0 0 60px;height:60px;border-radius:12px;background:var(--gr);color:#10151d;font-size:34px;display:flex;align-items:center;justify-content:center}
+.daVedi span{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.daVedi span b{font-size:21px}
+.daVedi small{font-size:16px;opacity:.8}
+.daRiga .daSpunta{flex:0 0 72px;font-size:42px;border:3px solid #8b95a7}
+.daRiga.fatto .daSpunta{background:#1f8f4e;border-color:#1f8f4e;color:#fff}
+.daRiga.fatto .daVedi{opacity:.5}
+.daRiga.scelto .daVedi{outline:3px solid #ffd21f;outline-offset:-3px}
+#daFatto,#daSalta{font-size:20px;min-height:56px;flex:1}
+.gr-marce{--gr:#5aa9ff}.gr-mfd{--gr:#c79bff}.gr-radio{--gr:#ff7a5a}.gr-regola{--gr:#ffc44d}.gr-altro{--gr:#c6cedb}
+.g29 .vn{fill:var(--gr,#c6cedb)}
+.g29 .vn+text{fill:#10151d}
+.legenda{display:flex;flex-wrap:wrap;gap:10px;font-size:15px}
+.daLeg::before{content:"";display:inline-block;width:13px;height:13px;border-radius:50%;background:var(--gr);margin-right:5px}
 .pill[hidden]{display:none}

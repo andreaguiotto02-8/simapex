@@ -73,6 +73,60 @@ def funzione(foto, gioco):
     return ""
 
 
+# Lista «da assegnare». Il numero del tasto viene dalla mappa approvata qui sopra. L'ordine NON è quello dei menu dei giochi (non
+# verificato): è per importanza (marce, MFD, radio, pausa, poi il resto). I nomi sono quelli inglesi dei giochi, da controllare.
+GRUPPI = {"marce": "Marce", "mfd": "MFD", "radio": "Radio", "regola": "Su / giù", "altro": "Altro"}
+
+
+def _coppia(chiave, nome_su, nome_giu, su, giu, cosa):
+    return ((chiave + "_su", nome_su, su, "regola", cosa + ": aumenta"), (chiave + "_giu", nome_giu, giu, "regola", cosa + ": diminuisce"))
+
+
+_MARCE = (("marcia_su", "Gear Up", 2, "marce", "Sali di marcia"), ("marcia_giu", "Gear Down", 1, "marce", "Scala marcia"))
+_CROCE = tuple(("mfd_" + k, "MFD " + n, 3, "mfd", c) for k, n, c in
+               (("alto", "Up", "In alto"), ("basso", "Down", "In basso"), ("sinistra", "Left", "A sinistra"), ("destra", "Right", "A destra")))
+_RADIO = ("radio_simapex", "Nessun comando", 5, "radio", "È la radio di Simapex: nel gioco lascialo vuoto")
+_PAUSA = ("pausa", "Pause", 17, "altro", "Ferma il gioco")
+
+
+def _pit(nome):
+    return ("pit", nome, 14, "altro", "Limitatore ai box")
+
+
+DA_ASSEGNARE = (
+    _MARCE + (("mfd_avanti", "Cycle MFD", 6, "mfd", "Pagina dopo"), ("mfd_indietro", "Previous MFD", 7, "mfd", "Pagina prima"))
+    + _CROCE + (_RADIO, _PAUSA, _pit("Pit Limiter"), ("fari", "Cycle Lights", 4, "altro", "Accendi i fari"))
+    + _coppia("freni", "Increase Brake Bias", "Decrease Brake Bias", 8, 10, "Freni più avanti o indietro")
+    + _coppia("tc", "Increase TC", "Decrease TC", 9, 11, "Controllo trazione")
+    + _coppia("mappa", "Increase Engine Map", "Decrease Engine Map", 12, 13, "Mappa motore")
+    + _coppia("abs", "Increase ABS", "Decrease ABS", 15, 16, "ABS"),
+    _MARCE + (("mfd_avanti", "Next MFD", 6, "mfd", "Pagina dopo"), ("mfd_indietro", "Previous MFD", 7, "mfd", "Pagina prima"))
+    + _CROCE + (_RADIO, _PAUSA, _pit("Speed Limiter"), ("fari", "Headlights", 4, "altro", "Accendi i fari"))
+    + _coppia("freni", "Brake Bias Forward", "Brake Bias Rearward", 8, 10, "Ripartizione freni")
+    + _coppia("tc", "Increase TC", "Decrease TC", 9, 11, "Controllo trazione")
+    + _coppia("mappa", "Increase Motor Map", "Decrease Motor Map", 12, 13, "Mappa motore")
+    + _coppia("migrazione", "Increase Brake Migration", "Decrease Brake Migration", 15, 16, "Migrazione frenata"),
+    _MARCE + (("mfd", "MFD Menu", 6, "mfd", "Apri e cambia pagina"),) + _CROCE
+    + (_RADIO, ("radio_gioco", "Radio", 7, "radio", "Parla con l'ingegnere del gioco"), _PAUSA, _pit("Pit Limiter"),
+       ("sorpasso", "Overtake", 4, "altro", "Spinta per sorpassare"), ("drs", "DRS", 4, "altro", "Apri l'ala"))
+    + _coppia("freni", "Increase Brake Bias", "Decrease Brake Bias", 8, 10, "Freni più avanti o indietro")
+    + _coppia("diff", "Increase Differential", "Decrease Differential", 9, 11, "Differenziale")
+    + _coppia("ers", "Next ERS Mode", "Previous ERS Mode", 12, 13, "Energia elettrica (ERS)"),
+)
+
+
+def segna_assegnato(assegnati, gioco, chiave, fatto):
+    """Nuovo stato delle spunte {gioco: [chiavi]}; ValueError se gioco o comando non esistono."""
+    if gioco not in GIOCHI or chiave not in {r[0] for r in DA_ASSEGNARE[GIOCHI.index(gioco)]}:
+        raise ValueError("comando sconosciuto")
+    nuovo = dict(assegnati or {})
+    voci = set(nuovo.get(gioco, [])) - {chiave}
+    if fatto:
+        voci.add(chiave)
+    nuovo[gioco] = sorted(voci)
+    return nuovo
+
+
 # Posizioni come sul G29 visto da davanti: foto -> (x, y, segno sul tasto)
 POSIZIONI = {
     1: (62, 150, "−"), 2: (638, 150, "+"), 3: (178, 188, ""), 4: (522, 143, "△"), 5: (567, 188, "○"), 6: (477, 188, "□"),
@@ -105,19 +159,31 @@ def svg():
             s.append('<text x="%d" y="%d" fill="#fff" font-size="%d" font-weight="700" text-anchor="middle">%s</text>'
                      % (x, y + dy, 8 if n in (15, 16) else (24 if n in (1, 2) else 14), segno))
         ny = {3: y, 14: y - 11}.get(n, y - 7)
-        s.append('<circle cx="%d" cy="%d" r="12" fill="#ff5a1f"/><text x="%d" y="%d" fill="#fff" font-size="14" font-weight="700" '
+        s.append('<circle class="vn" cx="%d" cy="%d" r="12" fill="#ff5a1f"/><text x="%d" y="%d" fill="#fff" font-size="14" font-weight="700" '
                  'text-anchor="middle">%d</text></g>' % (x, ny, x, ny + 5, n))
     s.append("</svg>")
     return "".join(s)
 
 
 def figura_html():
-    """Figura + scelta del gioco + elenco «numero → cosa fa» (i pulsanti si usano anche da tastiera)."""
-    scelta = "".join('<button type="button" class="vg" data-g="%d">%s</button>' % (i, g) for i, g in enumerate(GIOCHI))
-    voci = "".join('<button type="button" class="vv" data-f="%d" data-g0="%s" data-g1="%s" data-g2="%s"><b>%d %s</b><span>%s</span></button>'
-                   % (n, funzione(n, 0), funzione(n, 1), funzione(n, 2), n, TASTI[n][0], funzione(n, 0)) for n in TASTI)
-    return ('<div id="volanteFig"><div class="row">%s</div><p id="volanteScelto" class="st">Tocca un tasto per vedere cosa fa.</p>'
-            '<div class="volanteDue">%s<div class="volanteLista">%s</div></div></div>' % (scelta, svg(), voci))
+    """Scelta del gioco, figura e lista «da assegnare» con le caselle (usabile con un tocco, con Pag Su / Pag Giù o col telecomando)."""
+    scelta = "".join('<button type="button" class="vg" data-g="%d" data-nome="%s">%s</button>' % (i, g, g) for i, g in enumerate(GIOCHI))
+    legenda = "".join('<span class="daLeg gr-%s">%s</span>' % g for g in GRUPPI.items())
+    liste = "".join(
+        '<div class="daGioco" data-g="%d" hidden>%s</div>' % (i, "".join(
+            '<div class="daRiga gr-%s" data-k="%s" data-n="%d"><button type="button" class="daVedi"><b class="daNum">%d</b>'
+            '<span><b>%s</b><small>%s · %s</small></span></button>'
+            '<button type="button" class="daSpunta" aria-pressed="false" aria-label="Assegnato nel gioco: %s"></button></div>'
+            % (gr, k, n, n, nome, TASTI[n][0], cosa, nome) for k, nome, n, gr, cosa in righe))
+        for i, righe in enumerate(DA_ASSEGNARE))
+    testi = "".join('<i data-f="%d" data-t="%d %s" data-g0="%s" data-g1="%s" data-g2="%s"></i>'
+                    % (n, n, TASTI[n][0], funzione(n, 0), funzione(n, 1), funzione(n, 2)) for n in TASTI)
+    return ('<div id="volanteFig"><div class="row">%s</div><p id="daConta" class="daConta" aria-live="polite"></p>'
+            '<div class="volanteDue"><div class="volanteSx">%s<p id="volanteScelto" class="st">Tocca una riga per vedere il tasto.</p>'
+            '<p class="legenda">%s</p></div><div class="volanteDx"><div id="daLista">%s</div>'
+            '<div class="row"><button type="button" id="daFatto" class="pri">Fatto, avanti (Pag Su)</button>'
+            '<button type="button" id="daSalta">Salta (Pag Giù)</button></div></div></div><div id="volanteTesti" hidden>%s</div></div>'
+            % (scelta, svg(), legenda, liste, testi))
 
 
 def tabella_html():
@@ -126,16 +192,17 @@ def tabella_html():
             % ("".join("<th>%s</th>" % g for g in GIOCHI), r))
 
 
-def scheda_html():
+def scheda_html(tastiera=""):
     """Contenuto della schermata «Volante»."""
     giochi = "".join('<div class="card"><h2>%s</h2><ol>%s</ol></div>' % (g, "".join("<li>%s</li>" % p for p in ISTRUZIONI[g]))
                      for g in GIOCHI)
-    return ('<div class="card"><h2>Volante G29</h2><p>La stessa disposizione in tutti e 3 i giochi. Si imposta nel gioco, a gioco fermo: '
-            'Simapex non cambia i comandi dei giochi.</p>%s</div>'
-            '<div class="card"><h2>Tasto per tasto</h2><p class="mu">Nelle coppie il tasto in alto (il primo) aumenta, quello in basso diminuisce.</p>%s</div>'
+    return ('<div class="card"><h2>Da assegnare nel gioco</h2>%s<p class="mu">Quando il gioco ha preso il tasto, tocca il quadrato a destra '
+            '(o Pag Su, a tasti accesi). L\'ordine è per importanza, non quello del menu del gioco. I nomi sono in inglese e vanno '
+            'controllati nel gioco. Simapex non cambia i comandi dei giochi.</p></div>'
+            '%s<div class="card"><h2>Tasto per tasto</h2><p class="mu">Nelle coppie il tasto in alto (il primo) aumenta, quello in basso diminuisce.</p>%s</div>'
             '<div class="card"><h2>Senza tasto</h2><p>Solo dal menu MFD con la croce (3): %s</p></div>%s'
             '<div class="card"><p>%s Nel programma Logitech non dare funzioni ai tasti.</p></div>'
-            % (figura_html(), tabella_html(), SENZA_TASTO, giochi, VERIFICA))
+            % (figura_html(), tastiera, tabella_html(), SENZA_TASTO, giochi, VERIFICA))
 
 
 def documento_md():

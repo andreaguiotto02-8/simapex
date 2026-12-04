@@ -28,6 +28,22 @@ class Volante(unittest.TestCase):
         self.assertEqual(p.azioni, {"avanti": 22})
 
 
+class DaAssegnare(unittest.TestCase):
+    def test_numeri_uguali_alla_mappa(self):
+        for g, righe in enumerate(m.DA_ASSEGNARE):
+            self.assertEqual(len({r[0] for r in righe}), len(righe))
+            attesi = {f for tasti, *v in m.RIGHE if not v[g].startswith("Liberi") for f in tasti}
+            self.assertEqual({r[2] for r in righe}, attesi)
+
+    def test_spunte_separate_per_gioco(self):
+        a = m.segna_assegnato(None, "ACC", "marcia_su", True)
+        a = m.segna_assegnato(a, "F1 25", "drs", True)
+        self.assertEqual(a, {"ACC": ["marcia_su"], "F1 25": ["drs"]})
+        self.assertEqual(m.segna_assegnato(a, "ACC", "marcia_su", False)["ACC"], [])
+        with self.assertRaises(ValueError):
+            m.segna_assegnato(a, "ACC", "drs", True)
+
+
 class Scorciatoie(unittest.TestCase):
     def test_tasto_singolo_una_volta_e_mai_con_ctrl(self):
         giu, finestra = set(), []

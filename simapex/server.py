@@ -94,6 +94,7 @@ def salva_impostazioni(d):
 
 # ---- Richieste: poche cose piccole da provare, scritte da Claude nel deposito dati ----
 _rich_lock = threading.Lock()
+_assegnati_lock = threading.Lock()   # spunte «assegnato nel gioco» della schermata Volante
 
 
 def _file_richieste():
@@ -837,7 +838,7 @@ class Gestore(BaseHTTPRequestHandler):
         try:
             if self.path in ("/", "/index.html"):
                 with open(percorso_web("index.html"), "r", encoding="utf-8") as fh:
-                    self._invia(200, fh.read().replace("__VERSIONE__", VERSIONE).replace("__VOLANTE_TABELLA__", mappa_volante.tabella_html()).replace("__VOLANTE__", scorciatoie.html() + mappa_volante.scheda_html()), "text/html")
+                    self._invia(200, fh.read().replace("__VERSIONE__", VERSIONE).replace("__VOLANTE_TABELLA__", mappa_volante.tabella_html()).replace("__VOLANTE__", mappa_volante.scheda_html(scorciatoie.html())), "text/html")
             elif self.path == "/manifest.webmanifest":
                 self._invia(200, json.dumps(MANIFEST), "application/manifest+json")
             elif self.path == "/sw.js":
@@ -1018,6 +1019,8 @@ class Gestore(BaseHTTPRequestHandler):
                     self._invia(200, json.dumps({"ok": False, "coach": None}), "application/json")
             elif self.path.startswith("/api/programma"):
                 self._invia(200, json.dumps(programma_sessione(self.path)), "application/json")
+            elif self.path.startswith("/api/assegnati"):
+                self._invia(200, json.dumps({"ok": True, "assegnati": carica_impostazioni().get("assegnati", {})}), "application/json")
             elif self.path.startswith("/api/richieste"):
                 d = carica_richieste()
                 ap = richieste_aperte(d)
@@ -1397,6 +1400,16 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": True}), "application/json")
             except Exception:
                 self._invia(200, json.dumps({"ok": False, "errore": "Non sono riuscito a salvare."}), "application/json")
+        elif self.path == "/api/assegnati":
+            try:
+                x = self._corpo_json()
+                with _assegnati_lock:
+                    imp = carica_impostazioni()
+                    imp["assegnati"] = mappa_volante.segna_assegnato(imp.get("assegnati"), x.get("gioco"), x.get("comando"), bool(x.get("fatto")))
+                    salva_impostazioni(imp)
+                self._invia(200, json.dumps({"ok": True, "assegnati": imp["assegnati"]}), "application/json")
+            except Exception:
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/richieste/risposta":
             try:
                 x = self._corpo_json()
