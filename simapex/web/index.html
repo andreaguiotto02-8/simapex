@@ -15,7 +15,7 @@
   <button data-s="brief" class="princ">Prossima sessione</button>
   <button data-s="sessioni" class="princ">Confronto giri</button>
   <span class="navsep"></span>
-  <button data-s="pronto">Pronto</button>
+  <button data-s="pronto">Controllo</button>
   <button data-s="comandi" class="solo-acc">Comandi</button>
   <button data-s="volante">Volante</button>
   <button data-s="pista" class="solo-dev">Pista</button>
@@ -47,7 +47,11 @@
 <main>
 <!-- GUIDA: schermata da tenere aperta mentre guidi -->
 <section id="s-pronto" class="schermo" hidden>
- <div class="card"><h2>Pronto a guidare?</h2>
+ <div class="card"><h2>Tasti ricevuti</h2>
+  <div id="tastiUltimo" class="prontoEsito">Ultimo tasto: nessuno</div>
+  <p id="tastiDettaglio" class="mu"></p>
+  <p class="mu">Prova: apri un gioco, premi 3 tasti del volante e 3 della tastiera (F6, F7, F8), poi guarda qui.</p></div>
+ <div class="card"><h2>Controllo: pronto a guidare?</h2>
   <div id="prontoEsito" class="prontoEsito">Controllo...</div>
   <div id="prontoLista"></div>
   <div class="row"><button class="pri grande" id="prontoRiprova">Controlla di nuovo</button></div>

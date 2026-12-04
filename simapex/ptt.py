@@ -6,8 +6,12 @@ import time
 
 
 def _lettore_windows(tasto_attuale=None):
-    """Pulsanti premuti. I tasti della tastiera hanno numero 1000 + codice Windows (es. F9 = 1120) e si leggono solo se scelti come tasto radio."""
+    """Pulsanti premuti. I tasti della tastiera hanno numero 1000 + codice Windows (es. F9 = 1120) e si leggono solo se scelti come tasto radio.
+    Il tasto radio scelto vale sempre, anche a tasti spenti: è un «tieni premuto e parla» voluto."""
     import ctypes
+
+    from . import volante_raw
+    grezzo = volante_raw.avvia()
 
     class JOYINFOEX(ctypes.Structure):
         _fields_ = [(n, ctypes.c_uint32) for n in ("dwSize", "dwFlags", "dwXpos", "dwYpos", "dwZpos", "dwRpos", "dwUpos", "dwVpos",
@@ -56,21 +60,25 @@ def _lettore_windows(tasto_attuale=None):
         if scansione:
             stato["ids"], stato["t"] = trovati, ora
             diag["trovati"] = trovati
+        premuti.update(grezzo.premuti())          # secondo modo di leggere il volante: i numeri sono gli stessi
         try:
             t = int(tasto_attuale()) if tasto_attuale else 0
-            if t >= 1000 and ATTIVA["f"]() and u.GetAsyncKeyState(t - 1000) & 0x8000:
+            if t >= 1000 and u.GetAsyncKeyState(t - 1000) & 0x8000:
                 premuti.add(t)
         except Exception:
             pass
         return premuti
     pulsanti.diag = diag
+    pulsanti.grezzo = grezzo
     return pulsanti
 
 
 class Ptt:
     AZIONI = ("avanti", "indietro", "ripeti", "voce", "ok")
 
-    def __init__(self, tasto=0, pulsanti=None, azioni=None, riservati=()):
+    def __init__(self, tasto=0, pulsanti=None, azioni=None, riservati=(), fisso=0):
+        self.fisso = fisso                           # tasto del volante che fa sempre da radio (il Cerchio della mappa)
+        self.visto = lambda n: None                  # chiamata a ogni nuovo tasto premuto (registro)
         self.riservati = frozenset(riservati)      # tasti che la mappa del volante dà ai giochi: mai alle azioni di Simapex
         self.azioni = {a: int(n) for a, n in (azioni or {}).items() if a in self.AZIONI and n}
         self.conta = {a: 0 for a in self.AZIONI}   # quante volte è stato premuto il tasto dell'azione
@@ -100,7 +108,11 @@ class Ptt:
     def diagnostica(self):
         """Cosa vede Windows dei controller (serve a capire perché un tasto del volante non viene letto)."""
         d = getattr(self._pulsanti, "diag", None)
-        return dict(d) if d else {}
+        d = dict(d) if d else {}
+        g = getattr(self._pulsanti, "grezzo", None)
+        if g:
+            d["grezzo"] = g.diag()
+        return d
 
     def _ciclo(self):
         while self._attivo:
@@ -117,6 +129,11 @@ class Ptt:
         nuovi = p - self._prima
         self._prima = set(p)
         for n in sorted(nuovi):
+            try:
+                self.visto(n)
+            except Exception:
+                pass
+        for n in sorted(nuovi):
             if self.assegna:
                 if n in self.riservati:
                     continue
@@ -129,7 +146,7 @@ class Ptt:
                 if t == n:
                     self.conta[a] += 1
         prima = self.premuto
-        self.premuto = bool(self.tasto and self.tasto in p) or bool(self.extra())
+        self.premuto = bool(self.tasto and self.tasto in p) or bool(self.fisso and self.fisso in p) or bool(self.extra())
         if self.premuto and not prima:
             self.alla_pressione()
 

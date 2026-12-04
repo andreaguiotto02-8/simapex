@@ -13,7 +13,7 @@ from . import aggiorna, assistente, assistente_f1, claude_api, invio
 from . import circuito, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import calendario, comandi, community, mappa_volante, programma, radio, scorciatoie, telefono
+from . import calendario, comandi, community, mappa_volante, programma, radio, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from .versione import VERSIONE
@@ -536,14 +536,34 @@ def applica_mappa_volante(imp):
 
 
 _ptt = ptt.Ptt(carica_impostazioni().get("ptt_tasto", mappa_volante.RADIO), azioni=carica_impostazioni().get("tasti_azioni", {}),
-               riservati=mappa_volante.OCCUPATI)
+               riservati=mappa_volante.OCCUPATI, fisso=mappa_volante.RADIO)
 _scorciatoie = scorciatoie.Scorciatoie(gioco=lambda: bool(_proc.get("v") or _proc.get("lmu")))   # _proc: aggiornato ogni 3 s
 ptt.ATTIVA["f"] = lambda: _scorciatoie.attiva
 _ptt.extra = lambda: _scorciatoie.parla
 _radio = radio.Radio(log=lambda m: scrivi_log(m), voce=lambda t: sintetizza_voce(t),
                      finestra_viva=lambda: time.time() - _ultima_richiesta[0] < 3)
 _ptt.alla_pressione = _radio.premuto
-_scorciatoie.parla_spenta = lambda: _radio.subito(lambda: _radio.avvisa("spenti"))
+# se F11 è anche il tasto radio scelto vale sempre: niente avviso «tasti spenti»
+_scorciatoie.parla_spenta = lambda: _ptt.tasto != 1000 + scorciatoie.TASTI["parla"][0] and _radio.subito(lambda: _radio.avvisa("spenti"))
+
+
+def _gioco_ora():
+    return _proc.get("v") or ("Le Mans Ultimate" if _proc.get("lmu") else "")
+
+
+_tasti = registro_tasti.Registro(lambda: os.path.join(cartella_dati(), "tasti.log"), gioco=_gioco_ora)
+_GIOCHI_EXE = {"f1_25.exe", "ac2-win64-shipping.exe"} | {p.lower() for p in _lmu_mod.PROCESSI}
+
+
+def _visto_ptt(n):
+    if n < 1000:
+        _tasti.tasto("volante", n, registro_tasti.nome_volante(n))
+    elif n - 1000 not in [vk for vk, _, _ in scorciatoie.TASTI.values()] + [scorciatoie.INTERRUTTORE[0]]:   # quelli li annota già la tastiera
+        _tasti.tasto("tastiera", n - 1000, "radio (codice %d)" % (n - 1000))
+
+
+_ptt.visto = _visto_ptt
+_scorciatoie.visto = lambda vk, nome, acceso: _tasti.tasto("tastiera", vk, nome, acceso or _ptt.tasto == 1000 + vk)
 
 
 def applica_manopola(imp):
@@ -899,6 +919,7 @@ class Gestore(BaseHTTPRequestHandler):
                     d["f1_problema"] = None
                 d["scorciatoie"] = dict(_scorciatoie.conta)
                 d["tastiera_attiva"] = _scorciatoie.attiva
+                d["ultimi_tasti"] = _tasti.riepilogo()
                 d["tele"] = dict(_tastiera.conta)
                 d["tele_acceso"] = _tastiera.acceso()
                 d["tasti"] = dict(_ptt.azioni)
@@ -1439,7 +1460,7 @@ class Gestore(BaseHTTPRequestHandler):
                 except Exception:
                     pass
                 diag = {"versione": VERSIONE, "ora": time.strftime("%Y-%m-%d %H:%M:%S"),
-                        "stato_attuale": _lettore.stato(), "f1": getattr(getattr(_lettore, "f1", None), "diag", lambda: None)(), "setup": elenco_setup(), "setup_contenuto": contenuti_setup(), "stile": registro_stile().profilo(), "giri_registrati": len(registro_stile().giri), "funzioni": funzioni(), "mappe": mappe.leggi(cartella_dati(), _lettore.stato().get("auto") or ""), "report": crea_report(registro_stile().giri, None, registro_stile().profilo()), "sessioni": elenco_sessioni(registro_stile().giri)[:20], "dettaglio_sessioni": [dettaglio_sessione(registro_stile().giri, x["id"], None) for x in elenco_sessioni(registro_stile().giri)[:3]], "log": coda_log(), "radio": {"tasto": _ptt.tasto, "ultimi_premuti": _ptt.ultimi, "volante": _ptt.diagnostica(), "microfono": _radio.info}}
+                        "stato_attuale": _lettore.stato(), "f1": getattr(getattr(_lettore, "f1", None), "diag", lambda: None)(), "setup": elenco_setup(), "setup_contenuto": contenuti_setup(), "stile": registro_stile().profilo(), "giri_registrati": len(registro_stile().giri), "funzioni": funzioni(), "mappe": mappe.leggi(cartella_dati(), _lettore.stato().get("auto") or ""), "report": crea_report(registro_stile().giri, None, registro_stile().profilo()), "sessioni": elenco_sessioni(registro_stile().giri)[:20], "dettaglio_sessioni": [dettaglio_sessione(registro_stile().giri, x["id"], None) for x in elenco_sessioni(registro_stile().giri)[:3]], "log": coda_log(), "radio": {"tasto": _ptt.tasto, "ultimi_premuti": _ptt.ultimi, "volante": _ptt.diagnostica(), "microfono": _radio.info}, "tasti_registro": _tasti.coda(), "simapex_amministratore": registro_tasti.simapex_amministratore()}
                 ora = invio.invia_risultati(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], pacchetto, diag, automatico)
                 self._invia(200, json.dumps({"ok": True, "ora": ora}), "application/json")
             except RuntimeError as e:
@@ -1535,7 +1556,12 @@ def main(apri_browser=True):
         _scorciatoie.avvia()
 
         def _aggiorna_gioco():
+            io_alto = registro_tasti.simapex_amministratore()
             while True:
+                try:
+                    _tasti.controlla_primo_piano(_GIOCHI_EXE, io_alto)
+                except Exception:
+                    pass
                 try:
                     _proc["t"] = 0
                     gioco_aperto()

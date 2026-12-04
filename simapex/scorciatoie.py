@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Tasti singoli della tastiera, validi anche a gioco aperto. Si leggono soltanto (nessun gancio, nessun tasto bloccato, il fuoco resta
-al gioco): a tastiera spenta si guarda un tasto solo, quello che la riaccende. È l'unica fonte dell'elenco mostrato nell'app."""
+al gioco): a tastiera spenta i tasti di Simapex non fanno nulla (si annotano soltanto nel registro), tranne quelli che la riaccendono. È l'unica fonte dell'elenco mostrato nell'app."""
 import sys
 import threading
 import time
@@ -22,7 +22,8 @@ TASTI = {
 }
 MANOPOLA = {"avanti": 22, "indietro": 23}   # rotazione della manopola rossa (numeri Windows): non usata dalla mappa dei giochi
 NOTA = ("Un tasto solo per volta, mai combinazioni. I tasti sono spenti da soli quando è aperto un gioco (un tocco di Maiusc o F9 li accende, con un suono) "
-        "e accesi quando non c'è nessun gioco. In alto vedi sempre se sono accesi o spenti. Il gioco deve essere in finestra senza bordi. "
+        "e accesi quando non c'è nessun gioco. Il tasto radio scelto in «Pista» e il Cerchio del volante valgono sempre. "
+        "In alto vedi sempre se sono accesi o spenti. Il gioco deve essere in finestra senza bordi. "
         "Il gioco riceve comunque i tasti: i tasti scelti vanno controllati al primo uso nei tre giochi.")
 
 
@@ -58,6 +59,8 @@ class Scorciatoie:
         self._maiusc = None            # (quando è stato premuto, ancora «da solo») finché resta giù
         self._f11_spenta = False
         self.parla_spenta = lambda: None   # il server lo usa per dire a voce che i tasti sono spenti
+        self.visto = lambda vk, nome, acceso: None   # registro: solo i tasti di Simapex
+        self._giu_prima = set()
 
     def _tocco_maiusc(self):
         """Vero al rilascio di un Maiusc premuto e lasciato in fretta senza nessun altro tasto in mezzo."""
@@ -80,6 +83,12 @@ class Scorciatoie:
         p = set()
         if self._giu:
             attiva = self.attiva
+            ctrl = self._giu(0x11) or self._giu(0x12)
+            giu = {(vk, nome) for vk, nome, _ in [INTERRUTTORE] + list(TASTI.values()) if self._giu(vk)}
+            if not ctrl:
+                for vk, nome in sorted(giu - self._giu_prima):
+                    self._annota(vk, nome, attiva or vk == INTERRUTTORE[0])
+            self._giu_prima = giu
             if self._giu(INTERRUTTORE[0]):
                 p.add("tastiera")
             if attiva:
@@ -87,6 +96,7 @@ class Scorciatoie:
             if p and (self._giu(0x11) or self._giu(0x12)):      # con Ctrl o Alt è un'altra scorciatoia: non è per Simapex
                 p = set()
             if self._tocco_maiusc():
+                self._annota(VK_MAIUSC, "Maiusc", True)
                 self._scelta = not self.attiva
                 self.conta["tastiera"] += 1
             f11 = not attiva and bool(self.gioco()) and self._giu(TASTI["parla"][0])
@@ -101,6 +111,12 @@ class Scorciatoie:
                 self.finestra("alterna" if a == "mostra" else "apri")
         self._prima = p
         self.parla = "parla" in p and self.attiva
+
+    def _annota(self, vk, nome, acceso):
+        try:
+            self.visto(vk, nome, acceso)
+        except Exception:
+            pass
 
     def avvia(self):
         if self._giu is None:
