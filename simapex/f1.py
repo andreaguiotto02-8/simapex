@@ -237,6 +237,8 @@ class LettoreF1:
         elif pid == MOTO_EX and len(b) >= 77 + 16:
             w = struct.unpack_from("<4f", b, 77)
             self.d["vel_ruote"] = [round(x / RAGGIO_RUOTA_M, 2) for x in _ruote(w)]
+            if len(b) >= 181:
+                self.d["imbardata"] = round(struct.unpack_from("<f", b, 177)[0], 4)
 
     def _telemetria(self, b, o):
         vel, acc, ster, fre = struct.unpack_from("<Hfff", b, o)

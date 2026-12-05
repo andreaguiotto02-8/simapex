@@ -182,6 +182,8 @@ def decodifica(leggi, riga_nota=None):
         "velocita": vel, "marcia": t.mGear, "giri_motore": _num(t.mEngineRPM, 0), "giri_max": _num(t.mEngineMaxRPM, 0),
         "giro": t.mLapNumber, "benzina": _num(t.mFuel, 2), "serbatoio": _num(t.mFuelCapacity, 1),
         "energia_virtuale": _num(t.mVirtualEnergy * 100 if t.mVirtualEnergy == t.mVirtualEnergy else None, 1),
+        "imbardata": _num(t.mLocalRot.y, 4), "alt_terra": [_num(t.mFrontRideHeight, 4), _num(t.mRearRideHeight, 4)],
+        "cartella_utente": _txt(leggi(Memoria.paths.offset, MAX_PERCORSO)),
         "gas": _num(t.mFilteredThrottle, 2), "freno": _num(t.mFilteredBrake, 2),
         "tc": t.mTC, "abs": t.mABS, "mappa": t.mMotorMap, "ripartizione_freno": _num((1 - t.mRearBrakeBias) * 100, 1),
         "giro_annullato": bool(t.mLapInvalidated), "delta_migliore": _num(t.mDeltaBest),
@@ -272,6 +274,7 @@ def comune(d):
         "in_box": bool(d.get("ai_box")), "giro_valido": not d.get("giro_annullato"),
         "temp_aria": d.get("temp_aria"), "temp_asfalto": d.get("temp_pista"), "pioggia": d.get("pioggia"),
         "auto_in_pista": d.get("auto_in_pista"), "classe": d.get("classe"),
+        "imbardata": d.get("imbardata"), "alt_terra": d.get("alt_terra"), "cartella_utente": d.get("cartella_utente"),
     }
     out["ultimo_giro"] = formatta_tempo(out["ultimo_giro_ms"])
     out["miglior_giro"] = formatta_tempo(out["miglior_giro_ms"])

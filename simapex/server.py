@@ -9,7 +9,7 @@ import subprocess
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import aggiorna, analisi, assistente, assistente_f1, claude_api, corso, invio
+from . import squadra, aggiorna, analisi, assistente, assistente_f1, claude_api, corso, invio
 from . import circuito, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
@@ -291,7 +291,7 @@ def giri_dopo_correzione(sess, auto, pista):
 
 
 def auto_pressioni(forza=False):
-    """Ai box (nessun giro da >60 s) corregge da solo le pressioni nello stesso setup e prepara un avviso breve.
+    """Su richiesta corregge le pressioni in un setup NUOVO e prepara un avviso breve.
     Una sola correzione per sessione: mai due volte gli stessi click sullo stesso file."""
     with _PRESSIONI_LOCK:
         return _auto_pressioni(forza)
@@ -330,20 +330,17 @@ def _auto_pressioni(forza=False):
     mod, _ = assistente.valida_modifiche(setup, prop["modifiche"], True)
     if not mod:
         return
-    with open(percorso + ".bak", "w", encoding="utf-8") as fh:
-        json.dump(setup, fh, indent=4)
-    tmp = percorso + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(assistente.applica(setup, mod), fh, indent=4)
-    os.replace(tmp, percorso)
+    nuovo_file = assistente.nome_nuovo_file(os.path.dirname(percorso), f["nome"])
+    with open(os.path.join(os.path.dirname(percorso), nuovo_file), "x", encoding="utf-8") as fh:
+        json.dump(assistente.applica(setup, mod), fh, indent=4)      # file NUOVO: quelli che ci sono non si toccano
     _segna_corretto(chiave)
-    nome = f["nome"][:-5] if f["nome"].lower().endswith(".json") else f["nome"]
+    nome = nuovo_file[:-5]
     _AVVISO_SETUP["id"] = int(time.time())
     _AVVISO_SETUP["testo"] = "Ho corretto le pressioni. Prima di uscire carica il setup " + nome + "."
     scrivi_log("auto pressioni: %s (%d modifiche)" % (f["nome"], len(mod)))
     qq = carica_quaderno()
     qq.append({"id": int(time.time()), "ora": time.strftime("%Y-%m-%d %H:%M"), "auto": f["auto"], "pista": f["pista"],
-               "da": f["nome"], "nuovo": f["nome"], "sensazioni": "", "problema": "Correzione automatica pressioni",
+               "da": f["nome"], "nuovo": nuovo_file, "sensazioni": "", "problema": "Correzione automatica pressioni",
                "modifiche": [{"parametro": assistente.nome_leggibile(m["percorso"]), "click": m["click"], "motivo": m["motivo"]} for m in mod], "esito": None})
     salva_quaderno(qq[-200:])
     return "fatto" if forza else None
@@ -457,6 +454,20 @@ def tracce_giri():
 _blocco = {"t": 0.0, "ruota": None}
 
 _analisi = [None]
+_squadra = [None]
+
+
+def box_squadra():
+    if _squadra[0] is None:
+        _squadra[0] = squadra.Squadra(cartella_dati())
+    return _squadra[0]
+
+
+def vista_squadra():
+    st = _lettore.stato()
+    return box_squadra().vista(st if st.get("collegato") else None)
+
+
 _lunghezze = {}
 
 
@@ -723,6 +734,10 @@ def _campionatore():
             registratore().alimenta(d)
             box_corsia().alimenta(d)
             tracce_giri().alimenta(d)
+            try:
+                box_squadra().alimenta(d)
+            except Exception:
+                scrivi_log(traceback.format_exc())
             try:
                 misure().alimenta(d, lunghezza_pista(d.get("pista")) if tick % 50 == 0 or d.get("pista") in _lunghezze else None)
             except Exception:
@@ -1183,10 +1198,12 @@ class Gestore(BaseHTTPRequestHandler):
                 while _ptt.premuto and time.time() < fine:
                     time.sleep(0.01)
                 self._invia(200, json.dumps({"premuto": _ptt.premuto}), "application/json")
+            elif self.path.startswith("/api/dafare"):
+                self._invia(200, json.dumps(vista_squadra()), "application/json")
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/carriera.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/carriera.js", "/dafare.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -1655,6 +1672,24 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False, "errore": "Errore imprevisto nell'assistente."}), "application/json")
+        elif self.path == "/api/dafare":
+            try:
+                x = self._corpo_json()
+                azione = x.get("azione")
+                sq = box_squadra()
+                v = vista_squadra()
+                if azione == "partenza" and not v.get("vuoto"):
+                    sq.partenza(v["info"])
+                elif azione == "analizza":
+                    sq.analizza_adesso()
+                elif azione in ("fatto", "salta"):
+                    r = sq.conferma(azione == "fatto")
+                    if r:
+                        corso.salva_setup(cartella_dati(), r["gioco"], r["nome"])
+                self._invia(200, json.dumps(dict(vista_squadra(), ok=True)), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/carriera":
             try:
                 x = self._corpo_json()
@@ -1868,7 +1903,6 @@ def main(apri_browser=True):
         time.sleep(5)
         while True:
             try:
-                auto_pressioni()
                 if gioco_aperto() != "ACC":      # con ACC aperto non serve cercare F1 (niente controlli inutili durante la guida)
                     _lettore.f1.riprova()
                     # F1 25 aperto ma la porta e' tenuta da TrackTitan (resta attivo anche a finestra chiusa): lo chiude da solo, al massimo una volta al minuto

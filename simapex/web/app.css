@@ -277,3 +277,11 @@ nav.barra .tab[aria-current="page"] svg{stroke-width:2.4}
 .per{background:var(--ac-bg);border:1px solid var(--ac);border-radius:10px;padding:.4em .6em;margin:.4em 0;font-size:.9em}
 #guidato p{margin:.5em 0 .2em}#libero summary{cursor:pointer;padding:.6em 0;min-height:44px}
 .adCosa details,#carLista details{margin:.6em 0}.adCosa summary,#carLista summary{cursor:pointer;font-weight:700;min-height:44px;line-height:44px}
+/* Setup da fare: si legge da lontano, con il gioco aperto */
+.daFare h2{font-size:30px;margin:0 0 var(--s-4)}
+.daFare .passo{background:var(--pan);border:1px solid var(--line);border-radius:var(--r-xl);padding:var(--s-5);margin-bottom:var(--s-3);font-size:24px;line-height:1.35}
+.daFare .passo b{font-size:30px}
+.daFare .passo.ora{border:3px solid var(--ac)}
+.daFare .passo.fatta{opacity:.45}
+.daFare .passo small{display:block;color:var(--mu);font-size:18px}
+.daFare button.grande{font-size:24px}

@@ -88,6 +88,8 @@ def decodifica_physics(b):
         out["vel_ruote"] = [round(x, 2) for x in _4f(b, 104)]   # rad/s
         out["vettore_vel"] = [round(_f(b, 32), 2), round(_f(b, 40), 2)]   # velocità nel mondo (x, z) in m/s
         out["abs"] = round(_f(b, 252), 2)
+        out["alt_terra"] = [round(_f(b, 268), 4), round(_f(b, 272), 4)]   # metri: davanti, dietro
+        out["imbardata"] = round(_f(b, 300), 4)    # rotazione dell'auto, rad/s
         out["temp_aria"] = round(_f(b, 288), 1)
         out["temp_asfalto"] = round(_f(b, 292), 1)
         out["temp_freni"] = [round(x, 0) for x in _4f(b, 348)]
