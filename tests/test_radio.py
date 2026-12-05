@@ -57,7 +57,7 @@ class Radio(unittest.TestCase):
         self.assertEqual(r.n, 1)
         r.esito("ascolto")
         self.dopo.pop()()
-        self.assertEqual((self.suoni, self.scritte), (["ascolto"], ["SIMAPEX TI ASCOLTA"]))
+        self.assertEqual((self.suoni, self.scritte), (["ascolto"], [""]))
 
     def test_microfono_assente(self):
         r = self.nuova("nessuno")

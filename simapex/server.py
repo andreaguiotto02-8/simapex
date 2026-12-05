@@ -13,7 +13,7 @@ from . import aggiorna, analisi, assistente, assistente_f1, claude_api, corso, i
 from . import circuito, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import carriera, calendario, comandi, community, mappa_volante, programma, radio, registro_tasti, scorciatoie, telefono
+from . import carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from .versione import VERSIONE
@@ -588,7 +588,7 @@ ptt.ATTIVA["f"] = lambda: _scorciatoie.attiva
 _ptt.extra = lambda: _scorciatoie.parla
 _radio = radio.Radio(log=lambda m: scrivi_log(m), voce=lambda t: sintetizza_voce(t),
                      finestra_viva=lambda: time.time() - _ultima_richiesta[0] < 3)
-_ptt.alla_pressione = _radio.premuto
+_ptt.alla_pressione = lambda: (_radio.premuto(), radio_scalda())
 # se F11 è anche il tasto radio scelto vale sempre: niente avviso «tasti spenti»
 _scorciatoie.parla_spenta = lambda: _ptt.tasto != 1000 + scorciatoie.TASTI["parla"][0] and _radio.subito(lambda: _radio.avvisa("spenti"))
 
@@ -830,6 +830,57 @@ $s.Dispose()
 """
 
 
+_VOCE_SERVIZIO_PS = _VOCE_PS.split("$s.SetOutputToWaveFile")[0] + r"""
+[Console]::Out.WriteLine('pronto')
+while ($null -ne ($riga = [Console]::In.ReadLine())) {
+  try {
+    $p = $riga.Split('|')
+    $s.SetOutputToWaveFile([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p[0])))
+    $s.Speak([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p[1])))
+    $s.SetOutputToNull()
+    [Console]::Out.WriteLine('ok')
+  } catch { [Console]::Out.WriteLine('no') }
+}
+"""
+_voce_proc = [None]
+_voce_lock = threading.Lock()
+
+
+def _voce_servizio(percorso=None, testo=None):
+    """Voce di Windows tenuta pronta (la prima volta si avvia): da mezzo secondo a pochi centesimi per frase.
+    Senza argomenti la avvia soltanto. True se il file audio è stato scritto."""
+    import base64
+    import queue
+    if sys.platform != "win32":
+        return False
+    b64 = lambda t: base64.b64encode(t.encode("utf-8")).decode("ascii")
+    with _voce_lock:
+        p, righe = _voce_proc[0] or (None, None)
+        try:
+            if p is None or p.poll() is not None:
+                p = subprocess.Popen(["powershell", "-NoProfile", "-NonInteractive", "-Command", _VOCE_SERVIZIO_PS],
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=0x08000000 | 0x00004000)
+                righe = queue.Queue()
+
+                def leggi(f=p.stdout, q=righe):
+                    for riga in iter(f.readline, b""):
+                        q.put(riga.strip())
+                threading.Thread(target=leggi, daemon=True).start()
+                _voce_proc[0] = (p, righe)
+                if righe.get(timeout=15) != b"pronto":
+                    raise OSError("voce non pronta")
+            if percorso is None:
+                return True
+            p.stdin.write(("%s|%s\n" % (b64(percorso), b64(testo))).encode("ascii"))
+            p.stdin.flush()
+            return righe.get(timeout=8) == b"ok"
+        except Exception:
+            if p:
+                p.kill()
+            _voce_proc[0] = None
+            return False
+
+
 def sintetizza_voce(testo):
     """Voce di Windows (SAPI) salvata in un file audio: il browser può poi amplificarla oltre il 100%. None se non riesce."""
     import hashlib
@@ -843,8 +894,9 @@ def sintetizza_voce(testo):
     if not os.path.exists(wav):
         env = dict(os.environ, SIMAPEX_WAV=wav + ".tmp", SIMAPEX_TXT=testo)
         try:
-            subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _VOCE_PS], env=env, timeout=20,
-                           creationflags=0x08000000, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if not _voce_servizio(wav + ".tmp", testo):
+                subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _VOCE_PS], env=env, timeout=20,
+                               creationflags=0x08000000, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             os.replace(wav + ".tmp", wav)
         except Exception:
             return None
@@ -853,6 +905,119 @@ def sintetizza_voce(testo):
             return f.read()
     except OSError:
         return None
+
+
+# ---- Radio con l'ingegnere AI ----
+_radio_ai_attesa = {}     # id -> dati della risposta, finché la finestra non dice di averla fatta sentire
+_radio_ai_lock = threading.Lock()
+
+
+def chiave_radio():
+    """La radio usa Gemini (gratis) se la chiave c'è, qualunque sia il motore scelto per i setup."""
+    return carica_impostazioni().get("gemini_key")
+
+
+def _file_radio(nome):
+    return os.path.join(cartella_dati(), nome)
+
+
+def radio_scalda():
+    """Alla pressione del tasto: collegamento e voce pronti mentre il pilota parla."""
+    def f():
+        k = chiave_radio()
+        if k:
+            radio_ai.scalda(k)
+            _voce_servizio()
+    threading.Thread(target=f, daemon=True).start()
+
+
+def _contesto_radio():
+    st = dict(_lettore.stato())
+    cart = cartella_dati()
+    auto, pista, gioco = st.get("auto"), st.get("pista"), st.get("gioco") or "ACC"
+    giri, setup, nome, file_setup = [], None, "", ""
+    try:
+        giri = [g for g in misure().giri if g.get("auto") == auto and g.get("pista") == pista][-30:]
+        if st.get("collegato"):
+            cons = consumo_per_giro(auto, pista)
+            st["consumo_giro"] = cons
+            st["giri_stimati"] = round((st.get("carburante") or 0) / cons, 1) if cons else None
+            st["consiglio_guida"] = tracce_giri().consiglio
+        nome = corso.nome_setup(cart, gioco)
+        if gioco == "ACC" and auto and pista:
+            el = elenco_setup()
+            miei = [f for f in el["file"] if f["auto"] == auto and f["pista"].lower() == str(pista).lower() and f["valido"]]
+            if miei:
+                f = max(miei, key=lambda x: x["modificato"])
+                file_setup = f["nome"][:-5]
+                with open(os.path.join(el["cartella"], f["auto"], f["pista"], f["nome"]), "r", encoding="utf-8-sig") as fh:
+                    d = json.load(fh)
+                setup = json.dumps({k: d.get(k) for k in ("basicSetup", "advancedSetup")}, separators=(",", ":"))
+    except Exception:
+        scrivi_log("radio AI: contesto incompleto: " + traceback.format_exc().splitlines()[-1])
+    nome = nome or file_setup
+    titolo = radio_ai.titolo_memoria(nome, st.get("nome_pista") or pista, st.get("nome_auto") or auto)
+    memoria = radio_ai.Memoria(_file_radio("radio_memoria.json"))
+    testo, in_pista = radio_ai.contesto(st if st.get("collegato") else {"gioco": gioco}, giri, setup, nome, memoria.turni(titolo))
+    return testo, in_pista, titolo, st
+
+
+def radio_ai_eventi(wav, info):
+    """Eventi (dizionari) per la finestra; alla fine una riga nel registro."""
+    t0 = time.time()
+    ident = int(t0 * 1000)
+    testo, in_pista, titolo, st = _contesto_radio()
+    voce = {"id": ident, "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "gioco": st.get("gioco"), "in_pista": in_pista,
+            "s_audio": round(max(0, len(wav) - 44) / 32000.0, 1), "microfono": str(info.get("mic") or "")[:60]}
+    yield {"id": ident}
+    try:
+        for tipo, v in radio_ai.chiedi(chiave_radio(), wav, testo, in_pista):
+            if tipo == "capito":
+                voce["capito"] = v[:300]
+                yield {"capito": v}
+            elif tipo == "frase":
+                yield {"frase": v}
+            else:
+                voce.update(tipo=v["tipo"], radio=v["radio"][:300], capito=v["capito"][:300], modello=v["modello"],
+                            ms_primo=v["ms_primo"], ms_frase=v["ms_frase"], ms_totale=v["ms_totale"])
+                with _radio_ai_lock:
+                    _radio_ai_attesa[ident] = {"titolo": titolo, "capito": v["capito"], "radio": v["radio"], "tipo": v["tipo"]}
+                    for k in sorted(_radio_ai_attesa)[:-10]:
+                        del _radio_ai_attesa[k]
+                    radio_ai.registra(_file_radio("radio_ai.jsonl"), voce)
+                yield {"fine": {"box": v["box"], "tipo": v["tipo"]}}
+    except radio_ai.Errore as e:
+        voce.update(tipo="errore", errore=e.codice, ms_totale=int((time.time() - t0) * 1000))
+        with _radio_ai_lock:
+            radio_ai.registra(_file_radio("radio_ai.jsonl"), voce)
+        scrivi_log("radio AI: errore %s" % e.codice)
+        yield {"errore": e.codice}
+
+
+def radio_ai_misura(d):
+    """La finestra dice quando si è sentita la risposta (o che era un comando): registro e memoria."""
+    ident = int(d.get("id") or 0)
+    with _radio_ai_lock:
+        attesa = _radio_ai_attesa.pop(ident, None)
+        righe = radio_ai.leggi_registro(_file_radio("radio_ai.jsonl"), radio_ai.REGISTRO_MAX)
+        riga = next((r for r in righe if r.get("id") == ident), None)
+        if riga is None:
+            riga = {"id": ident, "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "capito": str(d.get("capito") or "")[:300]}
+            righe.append(riga)
+        if d.get("comando"):
+            riga["tipo"] = "comando"
+        else:
+            dal_tasto = time.time() - _ptt.rilasciato_t
+            ms = int(dal_tasto * 1000) if d.get("tasto") and 0 < dal_tasto < 30 else int(d.get("ms") or 0)
+            riga["ms_voce"] = ms        # rilascio del tasto -> la voce comincia
+            riga["ricevuto"] = bool(d.get("ricevuto"))
+        try:
+            with open(_file_radio("radio_ai.jsonl"), "w", encoding="utf-8") as f:
+                f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in righe[-radio_ai.REGISTRO_MAX:]))
+        except OSError:
+            pass
+    if attesa and not d.get("comando") and attesa["tipo"] != "non_capito":
+        radio_ai.Memoria(_file_radio("radio_memoria.json")).aggiungi(attesa["titolo"], attesa["capito"], attesa["radio"])
 
 
 class Gestore(BaseHTTPRequestHandler):
@@ -896,6 +1061,34 @@ class Gestore(BaseHTTPRequestHandler):
         if n <= 0 or n > 2000000:
             return {}
         return json.loads(self.rfile.read(n).decode("utf-8"))
+
+    def _radio_ai(self):
+        """Riceve l'audio e risponde una riga JSON alla volta, man mano che l'ingegnere parla."""
+        import base64
+        try:
+            c = self._corpo_json()
+            wav = base64.b64decode(str(c.get("audio") or ""))
+        except Exception:
+            c, wav = {}, b""
+        if not chiave_radio() or len(wav) < 1000:
+            self._invia(200, json.dumps({"errore": "chiave" if not chiave_radio() else "niente"}) + "\n", "application/x-ndjson")
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        eventi = radio_ai_eventi(wav, c)
+        try:
+            for ev in eventi:
+                try:
+                    self.wfile.write((json.dumps(ev, ensure_ascii=False) + "\n").encode("utf-8"))
+                    self.wfile.flush()
+                except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+                    break      # era un comando: la finestra non aspetta altro
+        except Exception:
+            scrivi_log(traceback.format_exc())
+        finally:
+            eventi.close()
 
     def do_GET(self):
         if _aggiornando[0]:
@@ -952,6 +1145,7 @@ class Gestore(BaseHTTPRequestHandler):
                 d["staccate"] = misure().staccate(d.get("auto"), d.get("pista")) if d.get("collegato") else None
                 d["radio_fine"] = misure().fine
                 d["funzioni"] = funzioni()
+                d["radio_ai"] = bool(chiave_radio())
                 d["ptt"] = _ptt.premuto
                 d["ptt_n"] = _radio.n
                 d["ptt_tasto"] = _ptt.tasto
@@ -984,6 +1178,11 @@ class Gestore(BaseHTTPRequestHandler):
                     salva_impostazioni(imp)
                     _ptt.assegnato = None
                 self._invia(200, json.dumps(d), "application/json")
+            elif self.path.startswith("/api/ptt-rilascio"):
+                fine = time.time() + 15      # risponde appena il tasto viene lasciato, senza aspettare il giro successivo
+                while _ptt.premuto and time.time() < fine:
+                    time.sleep(0.01)
+                self._invia(200, json.dumps({"premuto": _ptt.premuto}), "application/json")
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
@@ -1220,6 +1419,15 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": True}), "application/json")
             except Exception:
                 self._invia(200, json.dumps({"ok": False, "errore": "Numero non valido."}), "application/json")
+        elif self.path == "/api/radio-ai":
+            self._radio_ai()
+        elif self.path == "/api/radio-ai-misura":
+            try:
+                radio_ai_misura(self._corpo_json())
+                self._invia(200, json.dumps({"ok": True}), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/micro":
             try:
                 _radio.esito(self._corpo_json().get("esito"))
@@ -1543,7 +1751,7 @@ class Gestore(BaseHTTPRequestHandler):
                 except Exception:
                     pass
                 diag = {"versione": VERSIONE, "ora": time.strftime("%Y-%m-%d %H:%M:%S"),
-                        "stato_attuale": _lettore.stato(), "f1": getattr(getattr(_lettore, "f1", None), "diag", lambda: None)(), "setup": elenco_setup(), "setup_contenuto": contenuti_setup(), "stile": registro_stile().profilo(), "giri_registrati": len(registro_stile().giri), "funzioni": funzioni(), "mappe": mappe.leggi(cartella_dati(), _lettore.stato().get("auto") or ""), "report": crea_report(registro_stile().giri, None, registro_stile().profilo()), "sessioni": elenco_sessioni(registro_stile().giri)[:20], "dettaglio_sessioni": [dettaglio_sessione(registro_stile().giri, x["id"], None) for x in elenco_sessioni(registro_stile().giri)[:3]], "log": coda_log(), "radio": {"tasto": _ptt.tasto, "ultimi_premuti": _ptt.ultimi, "volante": _ptt.diagnostica(), "microfono": _radio.info}, "tasti_registro": _tasti.coda(), "simapex_amministratore": registro_tasti.simapex_amministratore(), "carriera": carriera.carica(cartella_dati()), "giri_coach": [dict(x, frenate=len(x.get("frenate") or [])) for x in misure().giri[-60:]]}
+                        "stato_attuale": _lettore.stato(), "f1": getattr(getattr(_lettore, "f1", None), "diag", lambda: None)(), "setup": elenco_setup(), "setup_contenuto": contenuti_setup(), "stile": registro_stile().profilo(), "giri_registrati": len(registro_stile().giri), "funzioni": funzioni(), "mappe": mappe.leggi(cartella_dati(), _lettore.stato().get("auto") or ""), "report": crea_report(registro_stile().giri, None, registro_stile().profilo()), "sessioni": elenco_sessioni(registro_stile().giri)[:20], "dettaglio_sessioni": [dettaglio_sessione(registro_stile().giri, x["id"], None) for x in elenco_sessioni(registro_stile().giri)[:3]], "log": coda_log(), "radio_ai": radio_ai.leggi_registro(_file_radio("radio_ai.jsonl"), 60), "gemini_configurato": bool(chiave_radio()), "radio": {"tasto": _ptt.tasto, "ultimi_premuti": _ptt.ultimi, "volante": _ptt.diagnostica(), "microfono": _radio.info}, "tasti_registro": _tasti.coda(), "simapex_amministratore": registro_tasti.simapex_amministratore(), "carriera": carriera.carica(cartella_dati()), "giri_coach": [dict(x, frenate=len(x.get("frenate") or [])) for x in misure().giri[-60:]]}
                 ora = invio.invia_risultati(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], pacchetto, diag, automatico)
                 self._invia(200, json.dumps({"ok": True, "ora": ora}), "application/json")
             except RuntimeError as e:

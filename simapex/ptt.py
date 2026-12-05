@@ -87,6 +87,7 @@ class Ptt:
         self._prima = set()
         self.tasto = int(tasto or 0)
         self.premuto = False
+        self.rilasciato_t = 0.0   # quando è stato lasciato il tasto radio (per misurare l'attesa della risposta)
         self.alla_pressione = lambda: None          # chiamata una volta a ogni pressione del tasto radio
         self.extra = lambda: False                  # secondo modo di parlare (scorciatoia da tastiera)
         self.ultimi = []           # ultimi pulsanti visti premuti (serve per scegliere il tasto)
@@ -149,6 +150,8 @@ class Ptt:
         self.premuto = bool(self.tasto and self.tasto in p) or bool(self.fisso and self.fisso in p) or bool(self.extra())
         if self.premuto and not prima:
             self.alla_pressione()
+        elif prima and not self.premuto:
+            self.rilasciato_t = time.time()
 
 
 

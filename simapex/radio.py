@@ -197,7 +197,7 @@ class Radio:
         self._da = time.time()
         if codice == "ascolto":
             self.log("radio: in ascolto")
-            self.scritta("SIMAPEX TI ASCOLTA", 12)
+            self.scritta("", 0)        # niente scritte sopra il gioco: bastano le due note in cuffia
             self.subito(lambda: self.suono("ascolto"))
             return
         self._fine = time.time()
