@@ -16,55 +16,67 @@ def serie(da, n, **k):
 
 
 class TestCarriera(unittest.TestCase):
-    def test_weekend_completo_e_promozione(self):
+    def test_scelta_libera_e_promozione(self):
         with tempfile.TemporaryDirectory() as d:
             ora, giri = 1000, []
             s = c.stato(d, c.LMU, giri, adesso=ora)
-            self.assertEqual((s["briefing"]["tappa"], s["briefing"]["livello_n"], s["briefing"]["pista"]), ("prove", 1, "Monza"))
+            self.assertEqual((s["briefing"]["tappa"], s["briefing"]["fonte"], s["briefing"]["pista"]), ("prove", "consiglio", "Monza"))
             self.assertEqual(s["domanda"]["id"], "auto")
-            for n in range(9):            # 3 gare in calendario x 3 tappe
+            for _ in range(2):
+                s = c.azione(d, c.LMU, giri, "scegli", {"pista": "Imola", "classe": "LMGT3", "tipo": "gara"}, adesso=ora)
                 b = s["briefing"]
-                giri = giri + serie(ora + 10, b["giri"], pista="lmu_" + c.CHIAVI_PISTA[b["pista"]][0])
+                self.assertEqual((b["fonte"], b["pista"], b["tappa"]), ("tua", "Imola", "gara"))
+                giri = giri + serie(ora + 10, b["giri"], pista="lmu_imola")
                 ora = giri[-1]["ts"] + 60
-                self.assertEqual(c.stato(d, c.LMU, giri, adesso=ora)["fatti"], b["giri"])
                 s = c.azione(d, c.LMU, giri, "chiudi", adesso=ora)
                 self.assertEqual(len(s["debrief"]["punti"]), 3)
-                self.assertEqual(s["fatti"], 0)
-            self.assertEqual(s["briefing"]["livello_n"], 2)
+            self.assertEqual((s["briefing"]["livello_n"], s["punti"], s["briefing"]["fonte"]), (2, 50, "consiglio"))
             self.assertIn("PROMOSSO", s["debrief"]["prossimo"])
-            self.assertEqual(s["punti"], 3 * (5 + 10 + 25))
 
-    def test_pochi_giri_la_tappa_resta(self):
+    def test_si_adatta_al_gioco(self):
+        with tempfile.TemporaryDirectory() as d:
+            live = {"collegato": True, "gioco": c.LMU, "pista": "lmu_sebring", "auto": "lmu_ferrari_499p",
+                    "nome_auto": "Ferrari 499P", "classe": "Hyper", "sessione": "Qualifica"}
+            b = c.stato(d, c.LMU, [], adesso=1000, live=live)["briefing"]
+            self.assertEqual((b["fonte"], b["pista"], b["auto"], b["tappa"]), ("gioco", "Sebring", "Ferrari 499P", "qualifica"))
+            self.assertIn("impegnativa", b["nota"])
+
+    def test_cambio_pista_chiude_la_sessione_di_prima(self):
+        with tempfile.TemporaryDirectory() as d:
+            n = c.stato(d, c.LMU, [], adesso=1000)["briefing"]["giri"]
+            giri = serie(1100, n) + serie(1100 + n * 120, 2, pista="lmu_imola")
+            for dopo in (10, 20):          # la seconda volta non deve fare doppioni
+                s = c.stato(d, c.LMU, giri, adesso=giri[-1]["ts"] + dopo)
+                self.assertEqual((s["briefing"]["pista"], s["fatti"], len(s["storico"])), ("Imola", 2, 1))
+
+    def test_pochi_giri_niente_punti(self):
         with tempfile.TemporaryDirectory() as d:
             c.stato(d, c.LMU, [], adesso=1000)
             s = c.azione(d, c.LMU, serie(1100, 2), "chiudi", adesso=1500)
-            self.assertEqual((s["briefing"]["tappa"], s["punti"]), ("prove", 0))
+            self.assertEqual((s["punti"], s["fatti"]), (0, 0))
             self.assertIn("ne servono", s["debrief"]["punti"][0])
 
-    def test_debrief_da_solo_e_auto_di_altra_classe(self):
+    def test_debrief_da_solo(self):
         with tempfile.TemporaryDirectory() as d:
             c.stato(d, c.LMU, [], adesso=1000)
-            hyper = serie(1100, 5, classe="Hyper", auto="lmu_ferrari_499p")
-            s = c.stato(d, c.LMU, hyper, adesso=1800)
-            self.assertEqual((s["fatti"], s["fuori"]), (0, 5))
-            s = c.stato(d, c.LMU, hyper + serie(2000, 14), adesso=2000 + 14 * 120 + 3600)
-            self.assertEqual(s["briefing"]["tappa"], "qualifica")
+            s = c.stato(d, c.LMU, serie(1100, 14), adesso=1100 + 14 * 120 + 3600)
             self.assertIsNotNone(s["debrief"])
+            self.assertEqual((s["fatti"], len(s["storico"])), (0, 1))
 
     def test_cambio_sessione_nel_gioco(self):
         with tempfile.TemporaryDirectory() as d:
             n = c.stato(d, c.LMU, [], adesso=1000)["briefing"]["giri"]
-            giri = serie(1100, n) + serie(1100 + n * 120, 2, sess=1)
+            giri = serie(1100, n, sess="Prove libere") + serie(1100 + n * 120, 2, sess="Qualifica")
             s = c.stato(d, c.LMU, giri, adesso=giri[-1]["ts"] + 10)
-            self.assertEqual((s["briefing"]["tappa"], s["fatti"]), ("qualifica", 2))
+            self.assertEqual((s["briefing"]["tappa"], s["fatti"], s["storico"][0]["tappa"]), ("qualifica", 2, "prove"))
 
-    def test_risposte_salto_e_modifica(self):
+    def test_risposte_altra_proposta_e_modifica(self):
         with tempfile.TemporaryDirectory() as d:
             s = c.azione(d, c.LMU, [], "risposta", {"id": "livello", "scelte": ["Guido già le hypercar"]}, adesso=1000)
             self.assertEqual(s["briefing"]["classe"], "Hyper")
-            c.azione(d, c.LMU, [], "salta", "prove", adesso=1001)
-            s = c.azione(d, c.LMU, [], "salta", "prove", adesso=1002)       # doppio tocco: non salta due tappe
-            self.assertEqual(s["briefing"]["tappa"], "qualifica")
+            prima = s["briefing"]["pista"]
+            s = c.azione(d, c.LMU, [], "altra", adesso=1001)
+            self.assertNotEqual(s["briefing"]["pista"], prima)
             s = c.azione(d, c.LMU, [], "modifica", "Barra davanti -1", adesso=1003)
             self.assertEqual(s["briefing"]["da_provare"], "Barra davanti -1")
             s = c.azione(d, c.LMU, [], "risposta", {"id": "piste", "scelte": ["Spa"]}, adesso=1004)

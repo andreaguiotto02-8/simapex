@@ -13,10 +13,14 @@ from . import analisi
 LMU, ACC, F1 = "Le Mans Ultimate", "ACC", "F1 25"
 GIOCHI = (LMU, ACC, F1)
 INATTIVO_S = 1200          # 20 minuti senza giri: la sessione è finita, il debrief si prepara da solo
-SCADUTA_S = 43200          # giri sparsi di mezza giornata fa che non bastano per una tappa: si ricomincia
+SCADUTA_S = 43200          # giri sparsi di mezza giornata fa che non bastano per una sessione: si ricomincia
 TAPPE = ["prove", "qualifica", "gara"]
 NOMI_TAPPA = {"prove": "Prove libere", "qualifica": "Qualifica", "gara": "Gara"}
 PUNTI = {"prove": (5, 2), "qualifica": (10, 4), "gara": (25, 10)}      # obiettivo centrato / non centrato
+RANGO = {"GT4": 0, "LMGT3": 1, "GTE": 1, "LMP3": 1, "GT3": 1, "F1": 1, "LMP2": 2, "Hyper": 3}
+CLASSI = {LMU: ["LMGT3", "LMP2", "Hyper"], ACC: ["GT3", "GT4"], F1: ["F1"]}
+AUTO_GENERICA = {"LMGT3": "Una LMGT3", "LMP2": "Oreca 07 LMP2", "Hyper": "Una hypercar", "GT3": "Una GT3",
+                 "GT4": "Una GT4", "F1": "La squadra che preferisci"}
 
 
 def _liv(nome, classe, auto, piste, costanza, validi, errori, scopo):
@@ -27,10 +31,10 @@ def _liv(nome, classe, auto, piste, costanza, validi, errori, scopo):
 # costanza = di quanto cambiano in media i tempi (%); validi = % di giri nei limiti; errori = blocchi e pattinamenti a giro
 SCALE = {
     LMU: [
-        _liv("Rookie GT3", "LMGT3", "Ferrari 296 LMGT3 (o la LMGT3 che hai)", ["Monza", "Portimão", "Bahrain"], 1.2, 70, 3.0, "Finire i giri puliti, nei limiti pista."),
+        _liv("Rookie GT3", "LMGT3", "Ferrari 296 LMGT3", ["Monza", "Portimão", "Bahrain"], 1.2, 70, 3.0, "Finire i giri puliti, nei limiti pista."),
         _liv("Pilota GT3", "LMGT3", "La stessa LMGT3 di prima", ["Spa", "Imola", "Fuji"], 1.0, 80, 2.0, "Passo costante in gara."),
         _liv("Prototipo LMP2", "LMP2", "Oreca 07 LMP2", ["Bahrain", "Spa", "Sebring"], 0.9, 85, 1.5, "Imparare il carico aerodinamico."),
-        _liv("Debutto Hypercar", "Hyper", "Ferrari 499P (o la hypercar che hai)", ["Monza", "Fuji", "Interlagos"], 0.8, 85, 1.5, "Gestire energia, gomme e frenata."),
+        _liv("Debutto Hypercar", "Hyper", "Ferrari 499P", ["Monza", "Fuji", "Interlagos"], 0.8, 85, 1.5, "Gestire energia, gomme e frenata."),
         _liv("Hypercar WEC", "Hyper", "La tua hypercar", ["Spa", "Bahrain", "Le Mans"], 0.6, 90, 1.0, "Gare lunghe fino a Le Mans."),
     ],
     ACC: [
@@ -61,7 +65,6 @@ DOMANDE = [
     {"id": "livello", "testo": "Da dove vuoi partire?", "multi": False,
      "scelte": ["Da zero", "Me la cavo con le GT3", "Guido già le hypercar"]},
     {"id": "minuti", "testo": "Quanti minuti giochi di solito per volta?", "multi": False, "scelte": ["30", "45", "60", "90"]},
-    {"id": "giorni", "testo": "Quanti giorni a settimana?", "multi": False, "scelte": ["1", "2-3", "4 o più"]},
     {"id": "obiettivo", "testo": "Cosa ti interessa di più?", "multi": False, "scelte": ["Gare vere online", "Fare tempi", "Divertirmi"]},
 ]
 LIVELLO_DA_RISPOSTA = {"Da zero": 0, "Me la cavo con le GT3": 1, "Guido già le hypercar": 3}
@@ -95,8 +98,9 @@ def carica(cartella, adesso=None):
 
 def _gioco(s, gioco, adesso):
     g = s["giochi"].setdefault(gioco, {})
-    for k, v in (("livello", 0), ("stagione", 1), ("gara_n", 0), ("tappa", 0), ("punti", 0), ("storico", []),
-                 ("dal", int(adesso)), ("modifica", ""), ("focus", ""), ("ultimo_debrief", None)):
+    for k, v in (("livello", 0), ("punti", 0), ("storico", []),
+                 ("dal", int(adesso)), ("modifica", ""), ("focus", ""), ("ultimo_debrief", None),
+                 ("scelta", None), ("tipo", ""), ("idea", 0)):
         g.setdefault(k, v)
     return g
 
@@ -131,13 +135,24 @@ def pista_e(nome_pista, giro):
     return False
 
 
-def calendario(s, gioco, liv):
-    """Le gare della stagione: le piste del livello che Otto possiede (se lo ha detto)."""
+def piste_livello(s, gioco, liv):
+    """Le piste consigliate al livello: solo quelle che Otto possiede (se lo ha detto)."""
     piste = SCALE[gioco][liv]["piste"]
     mie = s["profilo"].get("piste") if gioco == LMU else None
     if mie:
         piste = [p for p in piste if p in mie] or list(mie)[:3]
     return piste
+
+
+def piste_gioco(gioco):
+    if gioco == LMU:
+        return next(d["scelte"] for d in DOMANDE if d["id"] == "piste")
+    return list(dict.fromkeys(p for liv in SCALE[gioco] for p in liv["piste"]))
+
+
+def nome_corto(gioco, x):
+    """Il nome breve della pista guidata; se non la conosco, quello del gioco."""
+    return next((p for p in piste_gioco(gioco) if pista_e(p, x)), None) or x.get("nome_pista") or x.get("pista") or "?"
 
 
 def manca_auto(s, gioco, liv):
@@ -156,16 +171,43 @@ def _mediana(v):
     return s[len(s) // 2] if s else None
 
 
-def giri_tappa(s, g, gioco, giri):
-    """I giri che contano per la tappa: dopo l'ultimo debrief, con la classe d'auto del livello, sulla stessa pista e auto
-    (se si è cambiato, vale l'ultima combinazione guidata). Ritorna (giri, quanti_fuori_programma)."""
-    classe = SCALE[gioco][g["livello"]]["classe"]
-    nuovi = sorted((x for x in giri if x.get("gioco") == gioco and (x.get("ts") or 0) > g["dal"]), key=lambda x: x["ts"])
-    buoni = [x for x in nuovi if classe_di(x) == classe]
-    if buoni:
-        k = (buoni[-1].get("auto"), buoni[-1].get("pista"))
-        buoni = [x for x in buoni if (x.get("auto"), x.get("pista")) == k]
-    return buoni, len(nuovi) - len(buoni)
+def tipo_da(sessione):
+    """Il tipo di sessione detto dal gioco (None se non si capisce)."""
+    t = str(sessione or "").lower()
+    if "qualif" in t:
+        return "qualifica"
+    if "gara" in t or "race" in t or "sprint" in t:
+        return "gara"
+    return "prove" if "prov" in t or "practice" in t else None
+
+
+def _chiave(x):
+    return (x.get("auto"), x.get("pista"), x.get("sess"))
+
+
+def blocchi(g, gioco, giri):
+    """I giri non ancora guardati, divisi a ogni cambio di auto, pista o sessione."""
+    out = []
+    for x in sorted((x for x in giri if x.get("gioco") == gioco and (x.get("ts") or 0) > g["dal"]), key=lambda x: x["ts"]):
+        if out and _chiave(out[-1][-1]) == _chiave(x):
+            out[-1].append(x)
+        else:
+            out.append([x])
+    return out
+
+
+def in_corso(g, gioco, giri, live=None):
+    """I giri della sessione di adesso. Vuoto se nel gioco si è già su un'altra auto, pista o sessione."""
+    b = blocchi(g, gioco, giri)
+    if not b:
+        return []
+    if live:
+        x = b[-1][-1]
+        if (live.get("auto"), live.get("pista")) != (x.get("auto"), x.get("pista")):
+            return []
+        if live.get("sessione") not in (None, "") and live["sessione"] != x.get("sess"):
+            return []
+    return b[-1]
 
 
 def misura(giri):
@@ -219,23 +261,62 @@ def titolo_setup(setup, pista, auto):
     return "Setup: %s, %s, %s" % (setup or "Base", pista, auto)
 
 
-def briefing(s, gioco, giri, setup, adesso):
+def combinazione(s, g, gioco, giri, live=None):
+    """Su cosa si lavora: prima quello che si vede nel gioco, poi la scelta di Otto, altrimenti un consiglio."""
+    liv = SCALE[gioco][g["livello"]]
+    miei = in_corso(g, gioco, giri, live)
+    x = live or (miei[-1] if miei else None)
+    if x:
+        x = dict(x, gioco=gioco)
+        return {"fonte": "gioco", "pista": nome_corto(gioco, x), "classe": classe_di(x),
+                "auto": x.get("nome_auto") or x.get("auto") or liv["auto"], "auto_id": x.get("auto")}
+    if g["scelta"]:
+        pista, classe, fonte = g["scelta"]["pista"], g["scelta"]["classe"], "tua"
+    else:
+        # il consiglio: la pista del livello guidata da più tempo (o mai)
+        piste = piste_livello(s, gioco, g["livello"])
+        ultima = {p: max([v["ts"] for v in g["storico"] if v.get("corta") == p] or [0]) for p in piste}
+        ordine = sorted(piste, key=lambda p: ultima[p])
+        pista, classe, fonte = ordine[g["idea"] % len(ordine)], liv["classe"], "consiglio"
+    usata = next((y for y in reversed(giri) if y.get("gioco") == gioco and classe_di(y) == classe and pista_e(pista, y)), None)
+    auto = (usata or {}).get("nome_auto") or (liv["auto"] if classe == liv["classe"] else AUTO_GENERICA[classe])
+    return {"fonte": fonte, "pista": pista, "classe": classe, "auto": auto, "auto_id": (usata or {}).get("auto")}
+
+
+def soglie(liv, classe):
+    """Con un'auto più impegnativa del livello l'obiettivo della giornata è un po' più morbido."""
+    if RANGO.get(classe, 1) <= RANGO[liv["classe"]]:
+        return liv
+    return dict(liv, costanza=round(liv["costanza"] * 1.3, 1), validi=liv["validi"] - 10, errori=liv["errori"] + 0.5)
+
+
+def tipo_sessione(g, k, giri_ora, live=None):
+    """Comanda il gioco; se non lo dice, la scelta di Otto; altrimenti si segue il giro prove, qualifica, gara."""
+    dal_gioco = tipo_da(live.get("sessione")) if live else None
+    dal_gioco = dal_gioco or (tipo_da(giri_ora[-1].get("sess")) if giri_ora else None)
+    if dal_gioco or g["tipo"]:
+        return dal_gioco or g["tipo"]
+    qui = [v for v in g["storico"] if v.get("corta") == k["pista"] and v.get("completa")]
+    return TAPPE[(TAPPE.index(qui[-1]["tappa"]) + 1) % len(TAPPE)] if qui else TAPPE[0]
+
+
+def briefing(s, gioco, giri, setup, adesso, live=None):
     g = _gioco(s, gioco, adesso)
     liv = SCALE[gioco][g["livello"]]
-    cal = calendario(s, gioco, g["livello"])
-    pista = cal[g["gara_n"] % len(cal)]
-    tappa = TAPPE[g["tappa"]]
+    k = combinazione(s, g, gioco, giri, live)
+    tappa = tipo_sessione(g, k, in_corso(g, gioco, giri, live), live)
+    pista, auto = k["pista"], k["auto"]
+    obj = soglie(liv, k["classe"])
     try:
         minuti = int(s["profilo"].get("minuti") or 45)
     except ValueError:
         minuti = 45
-    qui = [x for x in giri if x.get("gioco") == gioco and classe_di(x) == liv["classe"] and pista_e(pista, x)]
-    ultimo = qui[-1] if qui else None
-    rec = _record(qui, ultimo.get("auto"), ultimo.get("pista"), g["dal"]) if ultimo else None
+    qui = [x for x in giri if x.get("gioco") == gioco and (x.get("ts") or 0) <= g["dal"] and classe_di(x) == k["classe"]
+           and nome_corto(gioco, x) == pista and (not k["auto_id"] or x.get("auto") == k["auto_id"])]
+    rec = _record(qui, qui[-1].get("auto"), qui[-1].get("pista")) if qui else None
     n = _giri_da_fare(tappa, minuti, rec)
-    auto = (ultimo or {}).get("nome_auto") or liv["auto"]
     if tappa == "prove":
-        obiettivo = "Fai %d giri con almeno il %d%% nei limiti pista." % (n, liv["validi"])
+        obiettivo = "Fai %d giri con almeno il %d%% nei limiti pista." % (n, obj["validi"])
         meta = n // 2
         passi = ["Nel gioco: Prove libere, da solo.", "Uscita 1: %d giri tranquilli con il setup di partenza. Impara i punti di frenata." % meta,
                  "Rientra ai box. Se la macchina non ti piace, apri «Box» e cambia UNA cosa.", "Uscita 2: %d giri per vedere se va meglio." % (n - meta)]
@@ -246,7 +327,7 @@ def briefing(s, gioco, giri, setup, adesso):
                  "3 giri al massimo, ma dentro la pista.", "Un giro di rientro."]
         guarda = "Il giro migliore valido e le gomme al primo giro lanciato."
     else:
-        obiettivo = "%d giri di fila: tempi che cambiano al massimo del %.1f%%, %d%% nei limiti." % (n, liv["costanza"], liv["validi"])
+        obiettivo = "%d giri di fila: tempi che cambiano al massimo del %.1f%%, %d%% nei limiti." % (n, obj["costanza"], obj["validi"])
         passi = ["Nel gioco: Gara contro il computer, difficoltà che ti lascia lottare.", "Carburante per %d giri più 2." % n,
                  "Primi 2 giri prudenti, poi il tuo ritmo.", "Meglio finire pulito che rischiare un sorpasso."]
         guarda = "Costanza, errori, consumo e usura gomme."
@@ -259,12 +340,18 @@ def briefing(s, gioco, giri, setup, adesso):
         base = "Setup bilanciato proposto dal gioco."
     else:
         base = "Setup di base del gioco: non toccare niente, chiamalo «Base»."
+    differenza = RANGO.get(k["classe"], 1) - RANGO[liv["classe"]]
+    nota = ""
+    if differenza > 0:
+        nota = "Auto più impegnativa del tuo livello: goditela, l'obiettivo è un po' più facile."
+    elif differenza < 0:
+        nota = "Auto più facile del tuo livello: fai punti e record, ma non conta per salire."
     return {"gioco": gioco, "livello": liv["nome"], "livello_n": g["livello"] + 1, "livelli": len(SCALE[gioco]),
-            "tappa": tappa, "nome_tappa": NOMI_TAPPA[tappa], "gara_n": g["gara_n"] % len(cal) + 1, "gare": len(cal),
+            "tappa": tappa, "nome_tappa": NOMI_TAPPA[tappa], "fonte": k["fonte"], "nota": nota,
             "pista": pista, "auto": auto, "giri": n, "minimo": minimo(tappa, n), "obiettivo": obiettivo, "passi": passi,
             "guarda": guarda, "coach": coach, "setup": titolo_setup(setup, pista, auto), "setup_testo": base,
-            "da_provare": g["modifica"], "manca_auto": manca_auto(s, gioco, g["livello"]), "classe": liv["classe"],
-            "rec_ms": rec}
+            "da_provare": g["modifica"], "manca_auto": k["fonte"] == "consiglio" and manca_auto(s, gioco, g["livello"]),
+            "classe": k["classe"], "rec_ms": rec}
 
 
 def esito_tappa(tappa, liv, m, rec_prima):
@@ -305,60 +392,51 @@ def _traguardo(s, testo, adesso):
 
 
 def criteri_livello(g, liv):
-    """Per salire servono 2 delle ultime 3 gare del livello dentro le soglie."""
-    gare = [x for x in g["storico"] if x["tappa"] == "gara" and x["livello"] == g["livello"]][-3:]
-    return {"fatte": len(gare), "buone": sum(1 for x in gare if x["centrato"]), "servono": 2,
-            "testo": "Per salire: 2 delle ultime 3 gare con costanza entro %.1f%%, almeno %d%% dei giri nei limiti, al massimo %.1f errori a giro."
-                     % (liv["costanza"], liv["validi"], liv["errori"])}
+    """Per salire servono 2 delle ultime 3 gare fatte a questo livello (auto del livello o superiore) dentro le soglie."""
+    gare = [x for x in g["storico"] if x["tappa"] == "gara" and x["livello"] == g["livello"] and x.get("conta")][-3:]
+    return {"fatte": len(gare), "buone": sum(1 for x in gare if x.get("da_livello")), "servono": 2,
+            "testo": "Per salire: 2 delle ultime 3 gare, con un'auto %s o superiore, con costanza entro %.1f%%, almeno %d%% dei giri nei limiti, al massimo %.1f errori a giro."
+                     % ("Hypercar" if liv["classe"] == "Hyper" else liv["classe"], liv["costanza"], liv["validi"], liv["errori"])}
 
 
-def _avanza(s, gioco, g, adesso):
-    """Passa alla tappa dopo; a fine calendario decide promozione o altra stagione. Ritorna la frase da dire."""
-    g["tappa"] += 1
-    if g["tappa"] < len(TAPPE):
-        return "Prossimo passo: %s sulla stessa pista." % NOMI_TAPPA[TAPPE[g["tappa"]]].lower()
-    g["tappa"] = 0
-    g["gara_n"] += 1
-    cal = calendario(s, gioco, g["livello"])
-    if g["gara_n"] < len(cal):
-        return "Weekend finito. Prossimo: %s." % cal[g["gara_n"]]
-    g["gara_n"] = 0
-    liv = SCALE[gioco][g["livello"]]
-    c = criteri_livello(g, liv)
-    if c["buone"] >= c["servono"]:
-        nuovo = g["livello"] + 1
-        while nuovo < len(SCALE[gioco]) and manca_auto(s, gioco, nuovo):
-            nuovo += 1
-        if nuovo < len(SCALE[gioco]):
-            g["livello"], g["stagione"], g["focus"] = nuovo, 1, ""
-            _traguardo(s, "%s: promosso a %s" % (gioco, SCALE[gioco][nuovo]["nome"]), adesso)
-            return "PROMOSSO! Ora sei al livello %s." % SCALE[gioco][nuovo]["nome"]
-        _traguardo(s, "%s: stagione vinta al livello più alto" % gioco, adesso)
-    g["stagione"] += 1
-    return "Stagione finita: gare buone %d (ne servono %d). Si rifà una stagione allo stesso livello." % (c["buone"], c["servono"])
+def _promozione(s, gioco, g, adesso):
+    """Dopo ogni gara: si sale appena ci sono i numeri, senza scadenze. Ritorna la frase da dire o None."""
+    c = criteri_livello(g, SCALE[gioco][g["livello"]])
+    if c["buone"] < c["servono"]:
+        return None
+    nuovo = g["livello"] + 1
+    while nuovo < len(SCALE[gioco]) and manca_auto(s, gioco, nuovo):
+        nuovo += 1
+    if nuovo >= len(SCALE[gioco]):
+        _traguardo(s, "%s: gare pulite al livello più alto" % gioco, adesso)
+        return None
+    g.update(livello=nuovo, focus="", idea=0)
+    _traguardo(s, "%s: promosso a %s" % (gioco, SCALE[gioco][nuovo]["nome"]), adesso)
+    return "PROMOSSO! Ora sei al livello %s." % SCALE[gioco][nuovo]["nome"]
 
 
 def chiudi_sessione(s, gioco, giri, setup, adesso):
-    """Debrief in 3 punti e passo successivo. Con troppo pochi giri la tappa resta."""
+    """Debrief in 3 punti dell'ultima sessione guidata. Con troppo pochi giri non dà punti."""
     g = _gioco(s, gioco, adesso)
-    miei, fuori = giri_tappa(s, g, gioco, giri)
-    if not miei:
+    tutti = blocchi(g, gioco, giri)
+    if not tutti:
         return None
+    miei = tutti[-1]
     b = briefing(s, gioco, giri, setup, adesso)
-    tappa, liv, liv_n = TAPPE[g["tappa"]], SCALE[gioco][g["livello"]], g["livello"]
+    tappa, liv, liv_n = b["tappa"], SCALE[gioco][g["livello"]], g["livello"]
     m = misura(miei)
     auto, pista = miei[-1].get("auto"), miei[-1].get("pista")
     nome_auto, nome_pista = miei[-1].get("nome_auto") or auto, miei[-1].get("nome_pista") or pista
     rec_prima = _record(giri, auto, pista, g["dal"])
     completa = len(miei) >= b["minimo"]
-    centrato, frase = esito_tappa(tappa, liv, m, rec_prima)
+    centrato, frase = esito_tappa(tappa, soglie(liv, b["classe"]), m, rec_prima)
     centrato = centrato and completa
+    conta = completa and RANGO.get(b["classe"], 1) >= RANGO[liv["classe"]]
+    da_livello = bool(conta and tappa == "gara" and esito_tappa(tappa, liv, m, rec_prima)[0])
     errori = analisi.riassunto(miei)
     punto1 = ("Obiettivo centrato. " if centrato else "Obiettivo non ancora raggiunto. ") + frase if completa else \
-        "Solo %d giri: ne servono almeno %d, la tappa resta aperta." % (len(miei), b["minimo"])
+        "Solo %d giri: per i punti ne servono almeno %d." % (len(miei), b["minimo"])
     punto2 = ("Da migliorare: " + errori[0] + ".") if errori else "Nessun errore ripetuto nelle staccate: bene."
-    if not pista_e(b["pista"], miei[-1]):
-        punto1 += " Hai girato a %s invece che a %s: vale lo stesso." % (nome_pista, b["pista"])
 
     # la modifica di setup provata: si confronta il passo con la sessione prima, stessa auto e pista
     verdetto = ""
@@ -369,73 +447,88 @@ def chiudi_sessione(s, gioco, giri, setup, adesso):
 
     punti = PUNTI[tappa][0 if centrato else 1] if completa else 0
     voce = {"ts": int(adesso), "quando": time.strftime("%d/%m %H:%M", time.localtime(adesso)), "tappa": tappa, "livello": liv_n,
-            "pista": nome_pista, "auto": nome_auto, "pista_id": pista, "auto_id": auto, "numeri": m, "centrato": centrato,
-            "punti": punti, "setup": titolo_setup(setup, nome_pista, nome_auto), "modifica": g["modifica"], "verdetto": verdetto,
-            "completa": completa}
+            "pista": nome_pista, "corta": b["pista"], "auto": nome_auto, "pista_id": pista, "auto_id": auto, "numeri": m,
+            "centrato": centrato, "punti": punti, "setup": titolo_setup(setup, nome_pista, nome_auto), "modifica": g["modifica"],
+            "verdetto": verdetto, "completa": completa, "conta": conta, "da_livello": da_livello}
     g["punti"] += punti
     g["storico"] = (g["storico"] + [voce])[-100:]
     g["focus"] = errori[0].split(" (")[0] if errori else ""
     punto3 = _tecnica(m, miei) + ((" Modifica «%s»: %s" % (g["modifica"], verdetto)) if verdetto else "")
-    g["modifica"] = ""
     _traguardo(s, "%s: primo debrief" % gioco, adesso)
-    if completa and tappa == "gara":
-        _traguardo(s, "%s: prima gara completata" % gioco, adesso)
-        if m["errori"] == 0 and m["validi"] == 100:
-            _traguardo(s, "%s: gara perfetta, nessun errore" % gioco, adesso)
+    if completa:
+        g.update(modifica="", scelta=None, tipo="", idea=0)
+        piste = {v.get("corta") for v in g["storico"] if v.get("completa")}
+        for n in (3, 6, 10):
+            if len(piste) >= n:
+                _traguardo(s, "%s: %d piste diverse" % (gioco, n), adesso)
+        if tappa == "gara":
+            _traguardo(s, "%s: prima gara completata" % gioco, adesso)
+            if m["errori"] == 0 and m["validi"] == 100:
+                _traguardo(s, "%s: gara perfetta, nessun errore" % gioco, adesso)
     if m.get("migliore") and rec_prima and m["migliore"] < rec_prima:
         _traguardo(s, "Nuovo record %s con %s: %s" % (nome_pista, nome_auto, _tempo(m["migliore"])), adesso)
-    prossimo = _avanza(s, gioco, g, adesso) if completa else "Ripeti questa tappa: bastano %d giri." % b["minimo"]
-    g["dal"] = int(miei[-1]["ts"])       # i giri fatti dopo contano per la tappa successiva
+    promosso = _promozione(s, gioco, g, adesso) if tappa == "gara" else None
+    dopo = NOMI_TAPPA[TAPPE[(TAPPE.index(tappa) + 1) % len(TAPPE)]].lower()
+    prossimo = promosso or ("Quando vuoi: %s a %s, oppure scegli altro." % (dopo, b["pista"]) if completa
+                            else "Nessun problema: riprova quando vuoi.")
+    g["dal"] = int(miei[-1]["ts"])       # i giri fatti dopo contano per la sessione successiva
     g["ultimo_debrief"] = {"id": voce["ts"], "titolo": "%s a %s" % (NOMI_TAPPA[tappa], nome_pista), "punti": [punto1, punto2, punto3],
                            "prossimo": prossimo, "guadagnati": punti, "numeri": m}
     return g["ultimo_debrief"]
 
 
-def stato(cartella, gioco, giri, setup="", adesso=None):
+def _chiudi_finite(s, gioco, giri, setup, adesso, live=None):
+    """Chiude da sole le sessioni lasciate indietro (cambio di auto, pista o sessione) o ferme da un po'."""
+    g = _gioco(s, gioco, adesso)
+    for blocco in blocchi(g, gioco, giri):
+        fine = blocco[-1]["ts"]
+        attuale = in_corso(g, gioco, giri, live)
+        e_attuale = bool(attuale) and attuale[-1] is blocco[-1]
+        if e_attuale and adesso - fine <= INATTIVO_S:
+            continue
+        fino = [x for x in giri if x.get("ts", 0) <= fine]
+        if len(blocco) >= briefing(s, gioco, fino, setup, adesso)["minimo"]:
+            chiudi_sessione(s, gioco, fino, setup, adesso)
+        elif not e_attuale or adesso - fine > SCADUTA_S:
+            g["dal"] = int(fine)
+
+
+def _live(gioco, st):
+    """Lo stato del gioco serve solo se è collegato, è quel gioco e si vede auto e pista."""
+    if st and st.get("collegato") and st.get("gioco") == gioco and st.get("pista") and st.get("auto"):
+        return st
+    return None
+
+
+def stato(cartella, gioco, giri, setup="", adesso=None, live=None):
     """Tutto quello che serve alle schermate «Adesso» e «La mia carriera»."""
     adesso = adesso or time.time()
     gioco = gioco if gioco in GIOCHI else LMU
+    live = _live(gioco, live)
     with _lucchetto:
         s = carica(cartella)
         prima = json.dumps(s, sort_keys=True)
         g = _gioco(s, gioco, adesso)
-        miei, fuori = giri_tappa(s, g, gioco, giri)
-        b = briefing(s, gioco, giri, setup, adesso)
-        # passato nel gioco alla sessione dopo (prove -> qualifica -> gara) senza premere niente: si chiude quella prima
-        i = next((k for k, x in enumerate(miei) if x.get("sess") != miei[0].get("sess")), 0)
-        if i and i >= b["minimo"]:
-            chiudi_sessione(s, gioco, [x for x in giri if x.get("ts", 0) <= miei[i - 1]["ts"]], setup, adesso)
-            miei, fuori = giri_tappa(s, g, gioco, giri)
-            b = briefing(s, gioco, giri, setup, adesso)
-        if miei and adesso - miei[-1]["ts"] > INATTIVO_S:
-            if len(miei) >= b["minimo"]:
-                chiudi_sessione(s, gioco, giri, setup, adesso)
-                miei, fuori = [], 0
-                b = briefing(s, gioco, giri, setup, adesso)
-            elif adesso - miei[-1]["ts"] > SCADUTA_S:
-                g["dal"], miei = int(adesso), []
+        _chiudi_finite(s, gioco, giri, setup, adesso, live)
+        miei = in_corso(g, gioco, giri, live)
+        b = briefing(s, gioco, giri, setup, adesso, live)
         if json.dumps(s, sort_keys=True) != prima:
             _scrivi(cartella, s)
     liv = SCALE[gioco][g["livello"]]
-    cal = calendario(s, gioco, g["livello"])
-    scala = [{"n": i + 1, "nome": x["nome"], "scopo": x["scopo"], "auto": x["auto"], "piste": calendario(s, gioco, i),
+    scala = [{"n": i + 1, "nome": x["nome"], "scopo": x["scopo"], "auto": x["auto"], "piste": piste_livello(s, gioco, i),
               "ora": i == g["livello"], "fatto": i < g["livello"]} for i, x in enumerate(SCALE[gioco])]
-    stagione = []
-    for i, p in enumerate(cal):
-        stagione.append({"pista": p, "tappe": [{"nome": NOMI_TAPPA[t], "stato": "fatta" if (i, k) < (g["gara_n"], g["tappa"]) else
-                                                "ora" if (i, k) == (g["gara_n"], g["tappa"]) else ""} for k, t in enumerate(TAPPE)]})
     viste = sorted({classe_di(x) for x in giri if x.get("gioco") == LMU})
     note = {"auto": [("Hypercar" if c == "Hyper" else c) for c in viste],
             "piste": [p for p in DOMANDE[1]["scelte"] if any(x.get("gioco") == LMU and pista_e(p, x) for x in giri)]}
     domanda = next((dict(d, gia=note.get(d["id"], [])) for d in DOMANDE if d["id"] not in s["profilo"]), None)
-    return {"gioco": gioco, "briefing": b, "fatti": len(miei), "fuori": fuori, "numeri": misura(miei) if miei else None,
-            "debrief": g["ultimo_debrief"], "punti": g["punti"], "stagione_n": g["stagione"], "scala": scala, "stagione": stagione,
+    return {"gioco": gioco, "briefing": b, "fatti": len(miei), "numeri": misura(miei) if miei else None,
+            "debrief": g["ultimo_debrief"], "punti": g["punti"], "scala": scala, "scelte": {"piste": piste_gioco(gioco), "classi": CLASSI[gioco]},
             "criteri": criteri_livello(g, liv), "storico": list(reversed(g["storico"][-12:])), "traguardi": list(reversed(s["traguardi"][-12:])),
             "profilo": s["profilo"], "domanda": domanda}
 
 
-def azione(cartella, gioco, giri, che, valore=None, setup="", adesso=None):
-    """Tasti di Otto: fine sessione, salta tappa, cambia livello, risposta a una domanda, modifica di setup da provare."""
+def azione(cartella, gioco, giri, che, valore=None, setup="", adesso=None, live=None):
+    """Tasti di Otto: fine sessione, altra proposta, scelta sua, cambia livello, risposta a una domanda, modifica di setup da provare."""
     adesso = adesso or time.time()
     gioco = gioco if gioco in GIOCHI else LMU
     with _lucchetto:
@@ -443,16 +536,17 @@ def azione(cartella, gioco, giri, che, valore=None, setup="", adesso=None):
         g = _gioco(s, gioco, adesso)
         if che == "chiudi":
             chiudi_sessione(s, gioco, giri, setup, adesso)
-        elif che == "salta":
-            # il valore è la tappa che si vedeva sullo schermo: un doppio tocco non ne salta due
-            if valore in (None, TAPPE[g["tappa"]]):
-                g["ultimo_debrief"] = None
-                _avanza(s, gioco, g, adesso)
-                g["dal"] = int(adesso)
+        elif che == "altra":
+            g.update(idea=0 if g["scelta"] else g["idea"] + 1, scelta=None, tipo="", ultimo_debrief=None)
+        elif che == "scegli":
+            v = valore if isinstance(valore, dict) else {}
+            if v.get("pista") in piste_gioco(gioco) and v.get("classe") in CLASSI[gioco]:
+                g.update(scelta={"pista": v["pista"], "classe": v["classe"]}, ultimo_debrief=None,
+                         tipo=v.get("tipo") if v.get("tipo") in TAPPE else "")
         elif che == "livello":
             n = int(valore) - 1
             if 0 <= n < len(SCALE[gioco]) and n != g["livello"]:
-                g.update(livello=n, gara_n=0, tappa=0, stagione=1, focus="", modifica="", ultimo_debrief=None, dal=int(adesso))
+                g.update(livello=n, idea=0, scelta=None, tipo="", focus="", modifica="", ultimo_debrief=None, dal=int(adesso))
         elif che == "risposta":
             d = next((x for x in DOMANDE if x["id"] == (valore or {}).get("id")), None)
             if d:
@@ -461,13 +555,13 @@ def azione(cartella, gioco, giri, che, valore=None, setup="", adesso=None):
                     s["profilo"][d["id"]] = scelte if d["multi"] else scelte[0]
                     lg = _gioco(s, LMU, adesso)
                     if d["id"] == "livello" and not lg["storico"]:
-                        lg.update(livello=LIVELLO_DA_RISPOSTA[scelte[0]], gara_n=0, tappa=0)
+                        lg.update(livello=LIVELLO_DA_RISPOSTA[scelte[0]])
         elif che == "rifai_domande":
             s["profilo"] = {}
         elif che == "modifica":
             g["modifica"] = str(valore or "").strip()[:200]
         _scrivi(cartella, s)
-    return stato(cartella, gioco, giri, setup, adesso)
+    return stato(cartella, gioco, giri, setup, adesso, live)
 
 
 def radio(cartella, giri_sessione):
@@ -482,7 +576,7 @@ def radio(cartella, giri_sessione):
         if gioco not in s["giochi"]:
             return None
         g = _gioco(s, gioco, time.time())
-        miei, _ = giri_tappa(s, g, gioco, giri_sessione)
+        miei = in_corso(g, gioco, giri_sessione)
         if not miei or miei[-1] is not giri_sessione[-1]:
             return None
         b = briefing(s, gioco, giri_sessione, "", time.time())

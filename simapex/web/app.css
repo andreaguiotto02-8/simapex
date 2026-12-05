@@ -276,3 +276,4 @@ nav.barra .tab[aria-current="page"] svg{stroke-width:2.4}
 #titoloSes[hidden]{display:none}#titoloSes span{color:var(--mu)}
 .per{background:var(--ac-bg);border:1px solid var(--ac);border-radius:10px;padding:.4em .6em;margin:.4em 0;font-size:.9em}
 #guidato p{margin:.5em 0 .2em}#libero summary{cursor:pointer;padding:.6em 0;min-height:44px}
+.adCosa details,#carLista details{margin:.6em 0}.adCosa summary,#carLista summary{cursor:pointer;font-weight:700;min-height:44px;line-height:44px}

@@ -494,7 +494,7 @@ def adesso(scelto=""):
     lez = "finito" if c["finito"] else "%d di %d: %s" % (c["indice"] + 1, c["totale"], c["lezioni"][c["indice"]]["titolo"])
     titolo = {"gioco": gioco, "auto": base.get("nome_auto") or base.get("auto") or "", "pista": base.get("nome_pista") or base.get("pista") or "",
               "setup": corso.nome_setup(cart, gioco), "sessione": str(n), "lezione": lez, "in_corso": live}
-    car = carriera.stato(cart, gioco, list(a.giri), corso.nome_setup(cart, gioco))
+    car = carriera.stato(cart, gioco, list(a.giri), corso.nome_setup(cart, gioco), live=st)
     b = car["briefing"]
     titolo["tappa"] = "%s, %s" % (b["nome_tappa"], b["pista"])
     if not titolo["pista"] or not live:
@@ -1456,7 +1456,7 @@ class Gestore(BaseHTTPRequestHandler):
                     g = live["gioco"]
                 gioco = g if g in carriera.GIOCHI else carriera.LMU
                 carriera.azione(cartella_dati(), gioco, list(misure().giri), x.get("azione"), x.get("valore"),
-                                corso.nome_setup(cartella_dati(), gioco))
+                                corso.nome_setup(cartella_dati(), gioco), live=live)
                 self._invia(200, json.dumps(dict(adesso(g), ok=True)), "application/json")
             except Exception:
                 scrivi_log(traceback.format_exc())
