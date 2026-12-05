@@ -13,7 +13,7 @@ from . import aggiorna, analisi, assistente, assistente_f1, claude_api, corso, i
 from . import circuito, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import calendario, comandi, community, mappa_volante, programma, radio, registro_tasti, scorciatoie, telefono
+from . import carriera, calendario, comandi, community, mappa_volante, programma, radio, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from .versione import VERSIONE
@@ -463,6 +463,7 @@ _lunghezze = {}
 def misure():
     if _analisi[0] is None:
         _analisi[0] = analisi.Analisi(cartella_dati())
+        _analisi[0].dopo_giro = lambda sess: carriera.radio(cartella_dati(), sess)
     return _analisi[0]
 
 
@@ -493,7 +494,12 @@ def adesso(scelto=""):
     lez = "finito" if c["finito"] else "%d di %d: %s" % (c["indice"] + 1, c["totale"], c["lezioni"][c["indice"]]["titolo"])
     titolo = {"gioco": gioco, "auto": base.get("nome_auto") or base.get("auto") or "", "pista": base.get("nome_pista") or base.get("pista") or "",
               "setup": corso.nome_setup(cart, gioco), "sessione": str(n), "lezione": lez, "in_corso": live}
-    return {"corso": c, "titolo": titolo, "fine": a.fine, "commenti": list(reversed(corso.commenti(cart)[-15:]))}
+    car = carriera.stato(cart, gioco, list(a.giri), corso.nome_setup(cart, gioco))
+    b = car["briefing"]
+    titolo["tappa"] = "%s, %s" % (b["nome_tappa"], b["pista"])
+    if not titolo["pista"] or not live:
+        titolo.update(auto=b["auto"], pista=b["pista"])      # senza gioco aperto si parla della prossima sessione
+    return {"carriera": car, "corso": c, "titolo": titolo, "fine": a.fine, "commenti": list(reversed(corso.commenti(cart)[-15:]))}
 
 
 
@@ -981,7 +987,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/carriera.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -1441,6 +1447,20 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False, "errore": "Errore imprevisto nell'assistente."}), "application/json")
+        elif self.path == "/api/carriera":
+            try:
+                x = self._corpo_json()
+                g = str(x.get("g") or "")[:40]
+                live = _lettore.stato()
+                if live.get("collegato") and live.get("gioco"):
+                    g = live["gioco"]
+                gioco = g if g in carriera.GIOCHI else carriera.LMU
+                carriera.azione(cartella_dati(), gioco, list(misure().giri), x.get("azione"), x.get("valore"),
+                                corso.nome_setup(cartella_dati(), gioco))
+                self._invia(200, json.dumps(dict(adesso(g), ok=True)), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path in ("/api/corso", "/api/setup-nome", "/api/commento"):
             try:
                 x = self._corpo_json()
@@ -1523,7 +1543,7 @@ class Gestore(BaseHTTPRequestHandler):
                 except Exception:
                     pass
                 diag = {"versione": VERSIONE, "ora": time.strftime("%Y-%m-%d %H:%M:%S"),
-                        "stato_attuale": _lettore.stato(), "f1": getattr(getattr(_lettore, "f1", None), "diag", lambda: None)(), "setup": elenco_setup(), "setup_contenuto": contenuti_setup(), "stile": registro_stile().profilo(), "giri_registrati": len(registro_stile().giri), "funzioni": funzioni(), "mappe": mappe.leggi(cartella_dati(), _lettore.stato().get("auto") or ""), "report": crea_report(registro_stile().giri, None, registro_stile().profilo()), "sessioni": elenco_sessioni(registro_stile().giri)[:20], "dettaglio_sessioni": [dettaglio_sessione(registro_stile().giri, x["id"], None) for x in elenco_sessioni(registro_stile().giri)[:3]], "log": coda_log(), "radio": {"tasto": _ptt.tasto, "ultimi_premuti": _ptt.ultimi, "volante": _ptt.diagnostica(), "microfono": _radio.info}, "tasti_registro": _tasti.coda(), "simapex_amministratore": registro_tasti.simapex_amministratore()}
+                        "stato_attuale": _lettore.stato(), "f1": getattr(getattr(_lettore, "f1", None), "diag", lambda: None)(), "setup": elenco_setup(), "setup_contenuto": contenuti_setup(), "stile": registro_stile().profilo(), "giri_registrati": len(registro_stile().giri), "funzioni": funzioni(), "mappe": mappe.leggi(cartella_dati(), _lettore.stato().get("auto") or ""), "report": crea_report(registro_stile().giri, None, registro_stile().profilo()), "sessioni": elenco_sessioni(registro_stile().giri)[:20], "dettaglio_sessioni": [dettaglio_sessione(registro_stile().giri, x["id"], None) for x in elenco_sessioni(registro_stile().giri)[:3]], "log": coda_log(), "radio": {"tasto": _ptt.tasto, "ultimi_premuti": _ptt.ultimi, "volante": _ptt.diagnostica(), "microfono": _radio.info}, "tasti_registro": _tasti.coda(), "simapex_amministratore": registro_tasti.simapex_amministratore(), "carriera": carriera.carica(cartella_dati()), "giri_coach": [dict(x, frenate=len(x.get("frenate") or [])) for x in misure().giri[-60:]]}
                 ora = invio.invia_risultati(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], pacchetto, diag, automatico)
                 self._invia(200, json.dumps({"ok": True, "ora": ora}), "application/json")
             except RuntimeError as e:

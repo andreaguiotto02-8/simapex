@@ -151,6 +151,7 @@ class Analisi:
         except Exception:
             self.giri = []
         self.msg = None          # ultimo consiglio da dire alla radio
+        self.dopo_giro = None    # frase legata al programma della sessione (carriera)
         self.file_fine = os.path.join(cartella, "riepilogo.json")
         try:
             with open(self.file_fine, "r", encoding="utf-8") as f:
@@ -243,6 +244,7 @@ class Analisi:
              "gioco": d.get("gioco") or "ACC", "classe": d.get("classe"), "tempo_ms": tempo, "lung": lung,
              "nome_auto": d.get("nome_auto"), "nome_pista": d.get("nome_pista"), "valido": d.get("giro_valido") is not False, "carburante": d.get("carburante"),
              "temp": [round(x / self.nt) for x in self.temp] if self.nt >= 20 else None,
+             "usura": d.get("usura_gomme"), "energia": d.get("energia_virtuale"), "serbatoio": d.get("serbatoio"),
              "frenate": frenate(self.camp)}
         prima = [x for x in self.giri if x.get("auto") == g["auto"] and x.get("pista") == g["pista"] and x.get("valido", True)]
         rif = min(prima, key=lambda x: x["tempo_ms"]) if prima else None
@@ -257,3 +259,10 @@ class Analisi:
                     self._detti[p["k"]] = g["ts"]
                     self.msg = {"id": "%d-%s" % (g["ts"], p["k"]), "testo": p["testo"]}
                     break
+        if self.dopo_giro:
+            try:
+                frase = self.dopo_giro(self.sessione)
+            except Exception:
+                frase = None
+            if frase:
+                self.msg = {"id": "%d-programma" % g["ts"], "testo": frase}

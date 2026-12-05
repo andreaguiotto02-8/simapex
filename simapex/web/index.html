@@ -11,9 +11,10 @@
  <button id="giocoBtn" class="giocoBtn" title="Cambia gioco">Scegli il gioco</button>
  <nav id="nav">
   <button data-s="adesso" class="act princ">Adesso</button>
-  <button data-s="corso" class="princ">Corso</button>
+  <button data-s="carriera" class="princ">La mia carriera</button>
   <button data-s="setup" class="princ">Box</button>
   <span class="navsep">Altro</span>
+  <button data-s="corso">Corso hypercar</button>
   <button data-s="guida">Guida</button>
   <button data-s="brief">Prossima sessione</button>
   <button data-s="sessioni">Confronto giri</button>
@@ -38,7 +39,7 @@
 <div id="menuVelo" hidden></div>
 <nav class="barra" id="barra" aria-label="Sezioni principali">
  <button class="tab" data-s="adesso" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Adesso</button>
- <button class="tab" data-s="corso"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>Corso</button>
+ <button class="tab" data-s="carriera"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>Carriera</button>
  <button class="tab" data-s="setup"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Box</button>
  <button class="tab" id="tabAltro"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Altro</button>
 </nav>
@@ -52,10 +53,15 @@
 <!-- ADESSO: la prima schermata, una sola cosa da fare -->
 <section id="s-adesso" class="schermo" hidden>
  <div class="imp">
+  <div class="card adCosa" id="adDebrief" hidden></div>
   <div class="card adCosa" id="adCosa">Un attimo...</div>
-  <div class="card" id="adProssimi"></div>
+  <div class="card" id="adDomanda" hidden></div>
+  <div class="card" id="adChiedi"><h3>Chiedi all'ingegnere</h3><div class="row"><input id="adDom" maxlength="300" placeholder="Per esempio: come affronto la prima curva?"><button id="adDomVai">Chiedi</button></div><div class="st" id="adRisp"></div></div>
   <div class="card" id="adFine" hidden></div>
  </div>
+</section>
+<section id="s-carriera" class="schermo" hidden>
+ <div class="imp"><h2>La mia carriera</h2><div id="carLista"></div></div>
 </section>
 <section id="s-corso" class="schermo" hidden>
  <div class="imp"><h2>Corso hypercar Le Mans Ultimate</h2><div id="corsoLista"></div></div>
@@ -332,5 +338,6 @@
 </main>
 <script src="/voce.js"></script>
 <script src="/app.js"></script>
+<script src="/carriera.js"></script>
 <script src="/corso.js"></script>
 </body></html>
