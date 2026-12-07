@@ -1,126 +1,248 @@
 <!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b0e13"><meta name="color-scheme" content="dark"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icona-192.png"><title>Simapex</title>
+<meta name="theme-color" content="#0b0e13"><meta name="color-scheme" content="dark"><meta name="mobile-web-app-capable" content="yes"><meta name="referrer" content="no-referrer"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icona-192.png"><title>Simapex</title>
 <style>
-/* Stile comune delle app di Otto (DESIGN.md / design.css v1) */
-:root{--bg:#0b0e13;--pan2:#10141b;--track:#0d1117;--top:#0e1218;--pan:#141922;--line:#262d3a;--btn:#222a37;--pill:#2a3140;
+/* Stile comune delle app di Otto (DESIGN.md / design.css) */
+:root{--bg:#0b0e13;--pan2:#10141b;--track:#0d1117;--top:#0e1218;--pan:#141922;--line:#262d3a;--btn:#222a37;--pill:#2a3140;--neutro:#444c5a;
  --tx:#eef1f6;--mu:#8f9aae;--on-ac:#fff;--ac:#ff5a1f;--ok:#2ecc71;--ko:#ff4d4d;--bl:#4aa3ff;--ye:#ffc233;
  --ok-bg:#12391f;--ok-line:#1f6b3b;--ok-tx:#8be0a8;--ko-bg:#3d1717;--ko-line:#7a2a2a;--ko-tx:#ffb4b4;--ac-bg:#2b1a10;
  --velo:rgba(0,0,0,.8);--tap:48px;--tap-pri:52px;color-scheme:dark}
 *{box-sizing:border-box}html,body{margin:0}
 body{background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,"Segoe UI",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
 .mu{color:var(--mu)}.num{font-variant-numeric:tabular-nums}
-/* barra in alto */
 header.top{position:sticky;top:0;z-index:4;background:var(--top);border-bottom:1px solid var(--line);
- padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))}
-header.top .riga{max-width:640px;margin:0 auto;display:flex;align-items:baseline;gap:8px}
+ padding:calc(8px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 8px max(16px,env(safe-area-inset-left))}
+header.top .riga{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:8px}
 .logo{font-weight:700;letter-spacing:1px;text-transform:uppercase;font-size:1.15em}.v{color:var(--mu);font-size:.8em}
 #agg{max-width:640px;margin:2px auto 0;color:var(--mu);font-size:.85em}
-main{max-width:640px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
-.cg{color:var(--mu);font-size:.85em;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 8px}
-.cg:first-child{margin-top:4px}
-/* schede */
+.sp{flex:1}.pill{display:inline-block;padding:.15em .7em;border-radius:99px;font-size:.8em;background:var(--pill);color:var(--tx);margin-right:6px}
+.pill.si{background:var(--ok-bg);color:var(--ok-tx)}.pill.no{background:var(--ko-bg);color:var(--ko-tx)}
+main{max-width:640px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.cg{color:var(--mu);font-size:.85em;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 8px}.cg:first-child{margin-top:4px}
 .card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
 .card h2{margin:0 0 .4em;font-size:1.05em}
-.card.piano{background:var(--ac-bg);border-color:var(--ac)}
-.card.piano .t{font-size:1.1em;font-weight:600}
+.card.piano,.card.nov{background:var(--ac-bg);border-color:var(--ac)}.card.piano .t{font-size:1.1em;font-weight:600}
 .g{font-size:2em;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin:4px 0}
 .cr{display:flex;justify-content:space-between;gap:1em;padding:.4em .1em;border-bottom:1px solid var(--line)}
 .cr:last-child{border-bottom:0}.cr span{color:var(--mu);white-space:nowrap;font-variant-numeric:tabular-nums}
-.pill{display:inline-block;padding:.15em .7em;border-radius:99px;font-size:.8em;background:var(--pill);color:var(--tx);margin-right:6px}
-.ob{margin-top:10px}
-.spark{margin-top:8px;background:var(--track);border:1px solid var(--line);border-radius:10px;padding:6px}
-svg.sp{display:block;width:100%;height:46px}
-.vuoto{color:var(--mu)}
-/* bottoni e campi */
-button{font:inherit;color:var(--tx);background:var(--btn);border:1px solid var(--line);border-radius:10px;padding:.45em .9em;min-height:var(--tap);cursor:pointer}
-button.pri{background:var(--ac);border-color:var(--ac);color:var(--on-ac);font-weight:700;min-height:var(--tap-pri);width:100%}
-button.grande{padding:1em 1.4em;font-size:1.1em}
-button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
-input{font:inherit;color:var(--tx);background:var(--pan2);border:1px solid var(--line);border-radius:8px;padding:.6em .7em;min-height:var(--tap);width:100%;margin:10px 0}
+.ob{margin-top:10px}.spark{margin-top:8px;background:var(--track);border:1px solid var(--line);border-radius:10px;padding:6px}
+svg.sp2{display:block;width:100%;height:46px}.vuoto{color:var(--mu)}
+button{font:inherit;color:var(--tx);background:var(--btn);border:1px solid var(--line);border-radius:10px;padding:.45em .9em;min-height:var(--tap);cursor:pointer;touch-action:manipulation}
+button:active{filter:brightness(1.35)}
+button.pri{background:var(--ac);border-color:var(--ac);color:var(--on-ac);font-weight:700;min-height:var(--tap-pri)}
+button.largo{width:100%}button.grande{min-height:68px;font-size:1.25em;font-weight:700}
+button.sel{outline:2px solid var(--tx)}button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+input,select{font:inherit;color:var(--tx);background:var(--pan2);border:1px solid var(--line);border-radius:8px;padding:.6em .7em;min-height:var(--tap);width:100%}
+.due{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}.tre{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}
+.tre button{min-height:68px;font-weight:700;padding:.3em}
+.riga2{display:flex;gap:8px;margin-bottom:10px}.riga2>*{flex:1}.riga2>input{flex:3}
+.passo{font-size:1.3em;font-weight:600}.passo b{display:block;font-size:1.6em;font-weight:800;margin:.2em 0;overflow-wrap:anywhere}.passo small{display:block;color:var(--mu);font-size:.65em;font-weight:400}
+.lp{display:flex;gap:10px;padding:.55em .2em;border-bottom:1px solid var(--line)}.lp:last-child{border:0}.lp.fatta{color:var(--mu);text-decoration:line-through}.lp.ora{color:var(--ac);font-weight:700}
+.risp{font-size:1.35em;font-weight:600;min-height:3em}
 .esito{font-weight:700;padding:.6em .8em;border-radius:12px;background:var(--ko-bg);color:var(--ko-tx);margin-bottom:10px}
-/* barra in basso */
+details summary{min-height:var(--tap);display:flex;align-items:center;cursor:pointer;font-weight:600}
 nav.barra{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;gap:2px;
- background:rgba(14,18,24,.88);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);
- padding:6px max(10px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
-nav.barra[hidden]{display:none}
-nav.barra .tab{flex:1;max-width:160px;position:relative;min-height:56px;border:0;background:transparent;border-radius:10px;
- color:var(--mu);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
+ background:rgba(14,18,24,.92);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);
+ padding:6px max(6px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+nav.barra .tab{flex:1;max-width:130px;min-height:56px;border:0;background:transparent;border-radius:10px;color:var(--mu);font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0}
 nav.barra .tab svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav.barra .tab[aria-current="page"]{color:var(--ac)}nav.barra .tab[aria-current="page"] svg{stroke-width:2.4}
-section[hidden]{display:none}
-/* Novita' */
+section[hidden]{display:none}[hidden]{display:none!important}
 .velo{position:fixed;inset:0;background:var(--velo);z-index:50;display:flex;align-items:center;justify-content:center}
-.velo[hidden]{display:none}
-.velo .card{max-width:34em;margin:1em;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px #000a;border-radius:12px}
-.velo ul{overflow-y:auto;flex:1 1 auto;min-height:0;margin:8px 0;padding-left:1.2em}
-.velo li{margin:.5em 0;font-size:1.1em}.velo .pri{flex:0 0 auto}
+.velo .card{max-width:34em;margin:1em;max-height:88vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px #000a}
+.velo ul{overflow-y:auto;flex:1 1 auto;min-height:0;margin:8px 0;padding-left:1.2em}.velo li{margin:.5em 0;font-size:1.1em}
 </style></head><body>
-<header class="top"><div class="riga"><span class="logo">SIMAPEX</span><span class="v" id="ver"></span></div><div id="agg"></div></header>
-<main>
-<div id="setup" style="display:none"><div class="card"><h2>Una volta sola</h2><div class="mu">Incolla la chiave che ti ha dato Simapex per leggere i tuoi dati. Resta solo su questo telefono.</div>
-<input id="k" type="password" placeholder="Chiave" autocomplete="off"><button id="salva" class="pri">Salva</button></div></div>
-<div id="msg"></div>
-<section id="s-oggi"></section>
-<section id="s-piste" hidden></section>
-<section id="s-cal" hidden></section>
-</main>
-<nav class="barra" id="barra" hidden>
-<button class="tab" data-s="oggi" aria-current="page"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>Oggi</button>
-<button class="tab" data-s="piste"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4"/><path d="M10 2h4"/></svg>Piste</button>
-<button class="tab" data-s="cal"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario</button>
-</nav>
+<header class="top"><div class="riga"><span class="logo">SIMAPEX</span><span class="v" id="ver"></span><span class="sp"></span><span class="pill" id="col" hidden></span></div><div id="agg"></div></header>
+<main><div id="msg"></div><div id="aiuto"></div><div id="sezioni"></div></main>
+<nav class="barra" id="barra"></nav>
 <div id="novita" class="velo" hidden><div class="card"><h2>Novità <span id="novV"></span></h2><ul id="novL"></ul><button class="pri grande" id="novOk">Ok, ho capito</button></div></div>
+<script src="confronto.js"></script>
 <script>
-const VER='0.47.1';
-const NOVITA=['Nuovo aspetto, uguale al programma Simapex per PC: colori, schede e bottoni più ordinati.','Le informazioni sono divise in tre schermate (Oggi, Piste, Calendario) con la barra in basso.','Cambia solo la grafica: dati, chiave e funzioni restano quelli di prima.'];
-const REPO='andreaguiotto02-8/simapex-data',FILE='pc/telefono.json';
-const $=s=>document.getElementById(s);
-const ms=t=>{if(!t)return'-';const m=Math.floor(t/60000),s=((t%60000)/1000).toFixed(3).padStart(6,'0');return m+':'+s};
-const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function chiave(){try{return localStorage.getItem('sx_k')||''}catch(e){return''}}
-function spark(v){if(!v||v.length<2)return'';const a=Math.min(...v),b=Math.max(...v),h=40,w=300;
- const p=v.map((x,i)=>(i*w/(v.length-1)).toFixed(1)+','+(b==a?20:(4+(x-a)*(h-8)/(b-a))).toFixed(1)).join(' ');
- return'<div class="spark"><svg class="sp" viewBox="0 0 300 40" preserveAspectRatio="none"><polyline fill="none" stroke="#ff5a1f" stroke-width="2.5" points="'+p+'"/></svg></div>'}
-function pista(p){
- let h='<div class="card"><div class="mu">'+esc(p.auto)+' · '+esc(p.pista)+'</div><div class="g">'+esc(p.migliore)+'</div>';
- h+='<div class="cr">Giri<span>'+esc(p.giri)+'</span></div><div class="cr">Ultimo giro<span>'+esc(p.ultimo)+'</span></div>';
- if(p.community)h+='<div class="cr">Da raggiungere (mediana)<span>'+ms(p.community.mediana_ms)+'</span></div><div class="cr">Primo della community<span>'+ms(p.community.primo_ms)+'</span></div>'+(p.community.pct_primo?'<div class="cr">Tu rispetto al primo<span>'+esc(p.community.pct_primo)+'%</span></div>':'');
- h+=spark((p.progressi||[]).map(x=>x.migliore_ms));
- if(p.obiettivo)h+='<div class="ob"><span class="pill">Fase '+esc(p.obiettivo.fase)+'</span>'+esc(p.obiettivo.titolo)+'</div>';
- return h+'</div>'}
-function mostra(d){
- $('msg').innerHTML='';
- $('agg').textContent='Aggiornato '+new Date(d.aggiornato*1000).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' · PC v'+d.versione;
- const piste=d.piste||[],cal=d.calendario||[];
- let o='<div class="cg">Piano della sera</div><div class="card piano"><div class="t">'+esc(d.prossimo_passo||'Nessun obiettivo ancora: fai qualche giro.')+'</div></div>';
- if(piste.length)o+='<div class="cg">Ultima pista</div>'+pista(piste[0]);
- if(cal.length)o+='<div class="cg">Prossimo in calendario</div><div class="card"><b>'+esc(cal[0].quando||'')+'</b> '+esc(cal[0].titolo||'')+'<div class="mu">'+esc(cal[0].nota||'')+'</div></div>';
- $('s-oggi').innerHTML=o;
- $('s-piste').innerHTML='<div class="cg">Piste e giri migliori</div>'+(piste.length?piste.map(pista).join(''):'<div class="card vuoto">Nessun giro ancora.</div>');
- $('s-cal').innerHTML='<div class="cg">Calendario</div>'+(cal.length?cal.map(e=>'<div class="card"><b>'+esc(e.quando||'')+'</b> '+esc(e.titolo||'')+'<div class="mu">'+esc(e.nota||'')+'</div></div>').join(''):'<div class="card vuoto">Ancora vuoto.</div>');
- $('barra').hidden=false}
-function avviso(t,errore){$('msg').innerHTML='<div class="'+(errore?'esito':'card')+'">'+t+'</div>'}
-function vuoti(){['s-oggi','s-piste','s-cal'].forEach(x=>$(x).innerHTML='');$('barra').hidden=true}
-async function carica(){
- const k=chiave();if(!k){$('setup').style.display='block';vuoti();return}
- $('setup').style.display='none';
- try{const r=await fetch('https://api.github.com/repos/'+REPO+'/contents/'+FILE,{headers:{Authorization:'Bearer '+k,Accept:'application/vnd.github.raw+json'},cache:'no-store'});
-  if(r.status==401||r.status==403){try{localStorage.removeItem('sx_k')}catch(e){};$('setup').style.display='block';vuoti();avviso('La chiave non funziona. Incollane una nuova.',true);return}
-  if(r.status==404){vuoti();avviso('Nessun dato ancora. Apri Simapex sul PC e fai un giro.');return}
-  const d=await r.json();try{localStorage.setItem('sx_d',JSON.stringify(d))}catch(e){};mostra(d)
- }catch(e){let c=null;try{c=JSON.parse(localStorage.getItem('sx_d'))}catch(x){}
-  if(c){mostra(c);$('agg').textContent+=' · senza rete'}else{vuoti();avviso('Nessuna rete.',true)}}}
-function vai(s){document.querySelectorAll('nav.barra .tab').forEach(b=>{const on=b.dataset.s===s;if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
- ['oggi','piste','cal'].forEach(x=>$('s-'+x).hidden=x!==s);try{localStorage.setItem('sx_tab',s)}catch(e){};window.scrollTo(0,0)}
-document.querySelectorAll('nav.barra .tab').forEach(b=>b.onclick=()=>vai(b.dataset.s));
-try{const t=localStorage.getItem('sx_tab');if(t==='piste'||t==='cal')vai(t)}catch(e){}
+"use strict";
+const VER='0.66.0',PCV='__VERSIONE__';
+const NOVITA=['Il telefono ora comanda Simapex sul PC: Box, Setup da fare, Carriera e Impostazioni, con tasti grandi.','Si collega una volta sola: inquadra il codice che trovi sul PC in Impostazioni → Telefono.','Nuovo confronto giri sul disegno della pista, con i 3 punti dove perdi di più.','Fuori casa o a PC spento puoi sempre rivedere piste, giri, carriera e setup.'];
+const $=s=>document.getElementById(s),esc=ConfrontoSX.esc,ms=ConfrontoSX.tempo,bello=ConfrontoSX.bello;
+const leggo=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}};
+const scrivo=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const SUL_PC=/^\/m\/?$/.test(location.pathname);        // servita da Simapex sul PC = comando; da internet = consultazione
+const PUBBLICA='https://andreaguiotto02-8.github.io/simapex/telefono/';
+const PORTA=8766;
+const HASH=new URLSearchParams(location.hash.slice(1));
+const ICONE={box:'<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',setup:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+ carriera:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>',giri:'<path d="M3 17c3 0 3-10 8-10s4 8 8 8c3 0 2-8-1-8"/>',
+ imp:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',oggi:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>'};
+const AIUTI={box:'Tocca una domanda: l’ingegnere risponde qui e nelle cuffie. Il PC resta sul cruscotto: non serve il mouse.',
+ setup:'«Avanti» passa alla modifica dopo (e il PC la legge). Quando le hai fatte nel gioco tocca «Fatto».',
+ carriera:'Qui vedi cosa fare adesso, il livello e le domande dell’ingegnere.',
+ giri:'Scegli due giri: rosso dove perdi, verde dove guadagni. Tocca la pista per i dettagli. Si apre ai box, non mentre guidi.',
+ imp:'Scegli cosa mostra il PC. Per tenere lo schermo acceso aumenta lo spegnimento automatico nelle impostazioni del telefono.',
+ piste:'I tuoi giri e i disegni delle piste, anche con il PC spento. Si aggiornano quando Simapex è aperto sul PC.'};
+let TAB='',TABS=[];
+function barra(lista){TABS=lista;$('barra').innerHTML=lista.map(([k,n,i])=>`<button class="tab" data-s="${k}"><svg viewBox="0 0 24 24">${ICONE[i]}</svg>${n}</button>`).join('');
+ $('sezioni').innerHTML=lista.map(([k])=>`<section id="s-${k}" hidden></section>`).join('');$('barra').onclick=e=>{const b=e.target.closest('.tab');if(b)vai(b.dataset.s,true)}}
+function vai(s,mio){if(!TABS.some(x=>x[0]===s))s=TABS[0][0];TAB=s;document.querySelectorAll('nav.barra .tab').forEach(b=>{if(b.dataset.s===s)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ TABS.forEach(([k])=>$('s-'+k).hidden=k!==s);scrivo(SUL_PC?'sx_tab_pc':'sx_tab',s);window.scrollTo(0,0);aiuto(s);if(SUL_PC)apri(s,mio)}
+function aiuto(s){const t=AIUTI[s];$('aiuto').innerHTML=t&&leggo('sx_aiuto_'+s,'')!=='1'?`<div class="card nov"><p style="margin-top:0">${esc(t)}</p><button id="aiutoOk">Ok</button></div>`:'';const b=$('aiutoOk');if(b)b.onclick=()=>{scrivo('sx_aiuto_'+s,'1');$('aiuto').innerHTML=''}}
+function metti(el,h){if(el&&el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
+function avviso(t,errore){$('msg').innerHTML=t?'<div class="'+(errore?'esito':'card')+'">'+t+'</div>':''}
+function novita(){if(leggo('sx_nov','')===VER)return;$('novV').textContent=VER;$('novL').innerHTML=NOVITA.map(x=>'<li>'+esc(x)+'</li>').join('');$('novita').hidden=false;
+ const chiudi=()=>{$('novita').hidden=true;scrivo('sx_nov',VER)};$('novOk').onclick=chiudi;$('novita').onclick=e=>{if(e.target.id==='novita')chiudi()}}
+
+/* =================== COMANDO (pagina servita dal PC) =================== */
+let CHIAVE='',ES=null,VISTA={},STATO={},AD=null,DF=null,dfK=null,ultimoEvento=0,primaVolta=true,domandaId='',confrontoAggiorna=null,carSel=new Set(),carDom='';
+const aperti=new Set();
+async function api(url,corpo){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),url.indexOf('/api/ingegnere')===0?30000:8000);
+ try{const r=await fetch(url,{method:corpo!==undefined?'POST':'GET',headers:{'X-Simapex':CHIAVE},body:corpo!==undefined?JSON.stringify(corpo):undefined,cache:'no-store',signal:ctl.signal});
+  if(r.status===401){chiaveKo();throw new Error('chiave')}return await r.json()}finally{clearTimeout(t)}}
+function chiaveKo(){if(ES){ES.close();ES=null}stato(false);avviso('Questo telefono non è più abbinato. Sul PC apri Impostazioni → Telefono e inquadra di nuovo il codice.',true)}
+function stato(si){const c=$('col');c.hidden=false;c.className='pill '+(si?'si':'no');c.textContent=si?'● PC collegato':'● Cerco il PC...'}
+function comanda(patch){return api('/api/m/vista',patch).then(v=>{VISTA=v;stato(true)}).catch(()=>{stato(false)})}
+function collega(){if(ES)ES.close();ES=new EventSource('/api/m/eventi?t='+encodeURIComponent(CHIAVE));ultimoEvento=Date.now();
+ ES.addEventListener('vista',e=>{ultimoEvento=Date.now();stato(true);ricevi(JSON.parse(e.data))});
+ ES.addEventListener('stato',e=>{ultimoEvento=Date.now();stato(true);const prima=STATO.in_pista;STATO=JSON.parse(e.data);disegnaLive();if(prima&&!STATO.in_pista)apri(TAB)});
+ ES.onerror=()=>stato(false);
+ if(primaVolta){primaVolta=false;const segui=leggo('sx_segui','')==='1';comanda({segui,cruscotto:!segui})}}
+setInterval(()=>{if(SUL_PC&&CHIAVE&&!document.hidden&&Date.now()-ultimoEvento>6000){stato(false);collega()}},3000);
+function ricevi(v){const passo=VISTA.df_passo;VISTA=v;
+ if(v.box&&v.box.id===domandaId&&v.box.r){const r=$('boxRisp');if(r)r.textContent=v.box.r}
+ if(v.df_passo!==passo)disegnaSetup();
+ if(TAB==='imp')disegnaImp()}
+function apri(s){if(s==='box'||s==='carriera')caricaAdesso();else if(s==='setup')caricaSetup();else if(s==='giri'&&confrontoAggiorna)confrontoAggiorna();else if(s==='imp')disegnaImp()}
+const SUL_PC_SCHERMO={box:'setup',setup:'dafare',carriera:'adesso',giri:'sessioni'};
+/* --- BOX --- */
+const DOMANDE=[['Benzina','carburante'],['Gomme','gomme'],['Rientro?','devo rientrare ai box?'],['Spingo?','devo spingere?'],['Il mio passo','che passo ho?'],['Giri che restano','quanti giri mancano?'],['Posizione','in che posizione sono?'],['Chi ho davanti','distacco davanti?'],['Chi ho dietro','distacco dietro?']];
+function creaBox(){$('s-box').innerHTML=`<div class="card" id="boxSes">Un attimo...</div><div class="card"><div class="mu">Ingegnere</div><div class="risp" id="boxRisp" aria-live="polite">Chiedimi quello che ti serve.</div></div>
+ <div class="tre">${DOMANDE.map(([t,q])=>`<button data-q="${esc(q)}">${t}</button>`).join('')}</div>
+ <div class="riga2"><input id="boxTxt" maxlength="200" placeholder="Altra domanda..." enterkeyhint="send"><button id="boxVai">Chiedi</button></div>
+ <div class="tre"><button data-cmd="indietro">◀ PC indietro</button><button data-cmd="ripeti">Ripeti</button><button data-cmd="avanti">PC avanti ▶</button></div>`;
+ const chiedi=q=>{q=(q||'').trim();if(!q)return;domandaId=String(Date.now());$('boxRisp').textContent='Un attimo...';comanda({box:{q,id:domandaId}});
+  const id=domandaId;setTimeout(()=>{if(domandaId===id&&$('boxRisp').textContent==='Un attimo...')$('boxRisp').textContent='Il PC non ha risposto: controlla che la finestra di Simapex sia aperta.'},12000)};
+ $('s-box').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.q)chiedi(b.dataset.q);else if(b.dataset.cmd)comanda({box:{cmd:b.dataset.cmd,id:String(Date.now())}});else if(b.id==='boxVai'){chiedi($('boxTxt').value);$('boxTxt').value=''}};
+ $('boxTxt').onkeydown=e=>{if(e.key==='Enter'){chiedi(e.target.value);e.target.value='';e.target.blur()}}}
+function disegnaLive(){const el=$('boxSes');if(!el)return;const t=AD&&AD.titolo,live=STATO.collegato;
+ const dove=!live?(STATO.gioco?STATO.gioco+' aperto: entra in pista':'Gioco non collegato'):STATO.in_pista?'In pista':'Ai box';
+ metti(el,`<span class="pill ${live?'si':''}">${esc(dove)}</span>${live&&STATO.giro!=null?`<span class="pill">Giri fatti ${esc(STATO.giro)}</span>`:''}${t?`<div style="margin-top:8px;font-weight:700">${esc(bello(t.pista))} · ${esc(bello(t.auto))}</div><div class="mu">${esc(t.gioco)} · Sessione ${esc(t.sessione)} · ${esc(t.tappa||'')}</div><div class="mu">Setup: ${esc(t.setup||'senza nome')}</div>`:''}`)}
+async function caricaAdesso(){if(STATO.in_pista&&AD){disegnaCarriera();return}try{AD=await api('/api/adesso?g='+encodeURIComponent(VISTA.gioco||''));disegnaLive();disegnaCarriera()}catch(e){}}
+/* --- SETUP DA FARE --- */
+function passi(){const f=DF&&DF.da_fare;if(!f||f.errore)return[];const P=[{t:'Carica questo setup',v:f.carica}];
+ f.modifiche.forEach((m,i)=>P.push({n:i+1,t:m.voce,v:m.attuale+' → '+m.nuovo,nota:m.motivo+(DF.gioco==='ACC'?(m.a_mano?' Questa la fai tu nel gioco.':' Già scritta nel file: non toccarla.'):'')}));
+ if(DF.gioco!=='ACC'&&f.modifiche.length)P.push(f.sovrascrive?{t:'Salva SOPRA, stesso nome',v:f.salva}:{t:'Salva con NOME NUOVO',v:f.salva,nota:'Così puoi tornare indietro.'});return P}
+async function caricaSetup(){try{const j=await api('/api/dafare');ricevutoSetup(j)}catch(e){if(!DF)metti($('s-setup'),'<div class="card vuoto">Il PC non risponde.</div>')}}
+function ricevutoSetup(j){const k=JSON.stringify(j.da_fare||null)+j.titolo;if(dfK!==null&&k!==dfK){VISTA.df_passo=-1;comanda({df_passo:-1,aggiorna:1})}dfK=k;DF=j;disegnaSetup()}
+function disegnaSetup(){const el=$('s-setup');if(!el||!DF)return;const D=DF;
+ if(D.vuoto){metti(el,'<div class="card passo">Apri il gioco ed entra in pista: poi qui trovi cosa fare.</div>');return}
+ const P=passi(),f=D.da_fare;let h=`<div class="mu" style="margin-bottom:8px">${esc(D.titolo)}</div>`;
+ if(f&&f.errore)h+=`<div class="card passo">${esc(f.errore)}</div><button class="pri grande largo" data-df="partenza">Riprova</button>`;
+ else if(f){const i=Math.max(-1,Math.min(P.length-1,VISTA.df_passo==null?-1:VISTA.df_passo)),p=P[Math.max(0,i)];
+  h+=`<div class="card passo"><small>Passo ${Math.max(0,i)+1} di ${P.length}</small>${p.n?p.n+'. ':''}${esc(p.t)}<b>${esc(p.v)}</b>${p.nota?`<small>${esc(p.nota)}</small>`:''}</div>
+  <div class="due"><button class="grande" data-passo="-1" ${i<=0?'disabled':''}>◀ Indietro</button><button class="grande pri" data-passo="1" ${i>=P.length-1?'disabled':''}>${i<0?'Leggi ▶':'Avanti ▶'}</button></div>
+  <div class="due"><button class="grande" data-df="fatto">✓ Fatto</button><button data-df="salta">Non la faccio</button></div>
+  <div class="card">${P.map((x,n)=>`<div class="lp ${n===i?'ora':n<i?'fatta':''}"><span>${x.n||'•'}</span><span>${esc(x.t)}: ${esc(x.v)}</span></div>`).join('')}</div>`}
+ else{h+=D.guidabile?'<div class="card passo"><b>Auto guidabile.</b>Non cambiare niente.</div>':`<div class="card passo">${D.giri_ora>=2?'Rientra ai box: preparo le modifiche.':'Fai 2 o 3 giri e rientra ai box.<small>Giri di questa uscita: '+esc(D.giri_ora)+'</small>'}</div>`;
+  if(!D.storia.length)h+='<button class="pri grande largo" data-df="partenza">Prepara il setup di partenza</button>';
+  if(D.giri_ora>=2)h+='<button class="grande largo" style="margin-top:8px" data-df="analizza">Analizza adesso</button>';
+  h+=`<div class="card" style="margin-top:10px"><b>Cosa funziona:</b> ${esc(D.funziona)}<br><b>Da provare:</b> ${esc(D.prova)}</div>`}
+ metti(el,h)}
+function clicSetup(e){const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.passo){const P=passi(),i=Math.max(0,Math.min(P.length-1,(VISTA.df_passo==null?-1:VISTA.df_passo)+(+b.dataset.passo)));VISTA.df_passo=i;disegnaSetup();comanda({df_passo:i,leggi:1})}
+ else if(b.dataset.df){b.disabled=true;api('/api/dafare',{azione:b.dataset.df}).then(j=>{if(j.ok){VISTA.df_passo=-1;dfK=null;ricevutoSetup(j);comanda({df_passo:-1,aggiorna:1})}else avviso('Non riuscito: riprova.',true)}).catch(()=>avviso('Il PC non risponde.',true)).finally(()=>{b.disabled=false;if($('s-setup'))$('s-setup').dataset.h='';disegnaSetup()})}}
+setInterval(()=>{if(SUL_PC&&CHIAVE&&!document.hidden&&!STATO.in_pista){if(TAB==='setup')caricaSetup();else if(TAB==='box'||TAB==='carriera')caricaAdesso()}},5000);
+/* --- CARRIERA --- */
+const piega=(id,t,c)=>`<details data-apri="${id}" ${aperti.has(id)?'open':''}><summary>${t}</summary>${c}</details>`;
+function disegnaCarriera(){const el=$('s-carriera'),C=AD&&AD.carriera;if(!el||!C)return;const b=C.briefing,d=C.debrief,q=C.domanda;let h='';
+ if(d&&!C.fatti)h+=`<div class="card"><h2>Debrief: ${esc(d.titolo)}</h2><ol>${d.punti.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol><b>${esc(d.prossimo)}</b></div>`;
+ h+=`<div class="card piano"><div class="mu">${esc(b.gioco)} · Livello ${esc(b.livello_n)} di ${esc(b.livelli)}: ${esc(b.livello)} · ${esc(C.punti)} punti</div><div class="g">${esc(b.pista)}</div><div class="t">${esc(b.nome_tappa)} · ${esc(bello(b.auto))} · ${esc(b.giri)} giri</div><p><b>Obiettivo:</b> ${esc(b.obiettivo)}</p>${C.fatti?`<p class="g">${esc(C.fatti)} / ${esc(b.giri)} giri</p>`:''}</div>`;
+ if(C.fatti)h+='<button class="pri grande largo" data-car="chiudi">Ho finito: fammi il debrief</button>';
+ else if(b.fonte!=='gioco')h+=`<button class="grande largo" data-car="altra">${b.fonte==='tua'?'Consigliami tu':'Un’altra proposta'}</button>`;
+ if(q){if(carDom!==q.id){carDom=q.id;carSel=new Set(q.multi?q.gia:[])}
+  h+=`<div class="card" style="margin-top:10px"><h2>${esc(q.testo)}</h2><div class="due">${q.scelte.map(x=>`<button class="${carSel.has(x)?'sel':''}" data-scelta="${esc(x)}">${esc(x)}</button>`).join('')}</div>${q.multi?'<button class="pri largo" data-conferma="1">Conferma</button>':''}</div>`}
+ h+=`<div class="card" style="margin-top:10px">${piega('come','Come fare',`<ol>${b.passi.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol><p>${esc(b.setup_testo)}</p><p><b>Il coach:</b> ${esc(b.coach)}</p>`)}
+ ${b.fonte!=='gioco'?piega('scelgo','Scelgo io',`<select id="cPista" aria-label="Pista">${C.scelte.piste.map(x=>`<option ${x===b.pista?'selected':''}>${esc(x)}</option>`).join('')}</select><select id="cClasse" aria-label="Auto">${C.scelte.classi.map(x=>`<option value="${esc(x)}" ${x===b.classe?'selected':''}>${esc(x==='Hyper'?'Hypercar':x)}</option>`).join('')}</select><select id="cTipo" aria-label="Sessione">${[['prove','Prove libere'],['qualifica','Qualifica'],['gara','Gara']].map(([k,t])=>`<option value="${k}" ${k===b.tappa?'selected':''}>${t}</option>`).join('')}</select><button class="largo" data-scegli="1">Va bene questa</button>`):''}
+ ${piega('scala','La scala dei livelli',C.scala.map(x=>`<p><b>${x.fatto?'✓ ':x.ora?'▶ ':''}${esc(x.n)}. ${esc(x.nome)}</b><br><span class="mu">${esc(x.scopo)}</span></p>`).join(''))}</div>`;
+ metti(el,h)}
+async function carAzione(azione,valore){try{const j=await api('/api/carriera',{azione,valore,g:VISTA.gioco||''});if(j.ok){AD=j;disegnaCarriera();comanda({aggiorna:1})}}catch(e){avviso('Il PC non risponde.',true)}}
+function clicCarriera(e){const x=e.target.closest('button'),C=AD&&AD.carriera;if(!x||!C)return;const q=C.domanda;
+ if(x.dataset.car)carAzione(x.dataset.car);
+ else if(x.dataset.scegli)carAzione('scegli',{pista:$('cPista').value,classe:$('cClasse').value,tipo:$('cTipo').value});
+ else if(x.dataset.scelta&&q){const v=x.dataset.scelta;if(!q.multi)carAzione('risposta',{id:q.id,scelte:[v]});else{carSel.has(v)?carSel.delete(v):carSel.add(v);disegnaCarriera()}}
+ else if(x.dataset.conferma&&q&&carSel.size)carAzione('risposta',{id:q.id,scelte:[...carSel]})}
+/* --- IMPOSTAZIONI --- */
+function disegnaImp(){const el=$('s-imp');if(!el)return;const segui=leggo('sx_segui','')==='1',g=VISTA.gioco||'',su=(si,t,d)=>`<button class="${si?'pri':''}" ${d}>${t}</button>`;
+ metti(el,`<div class="cg">Il PC mostra</div><div class="due">${su(!segui,'Solo il cruscotto','data-segui="0"')}${su(segui,'Quello che apro qui','data-segui="1"')}</div>
+ <div class="cg">Voce dell’ingegnere nelle cuffie</div><div class="due">${su(VISTA.voce!==false,'Accesa','data-voce="1"')}${su(VISTA.voce===false,'Spenta','data-voce="0"')}</div>
+ <div class="cg">Gioco</div><div class="tre">${[['ACC','ACC'],['Le Mans Ultimate','Le Mans'],['F1 25','F1 25']].map(([k,t])=>su(g===k,t,`data-gioco="${k}"`)).join('')}</div>
+ <div class="card"><div class="mu">App telefono v${VER} · Simapex sul PC v${esc(PCV)}</div><p>Fuori casa o a PC spento: apri l’app Simapex che hai sul telefono.</p><a href="${PUBBLICA}" rel="noreferrer"><button class="largo">Vai alla consultazione</button></a></div>`)}
+function clicImp(e){const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.segui!=null){const s=b.dataset.segui==='1';scrivo('sx_segui',s?'1':'0');comanda({segui:s,cruscotto:!s}).then(disegnaImp)}
+ else if(b.dataset.voce!=null)comanda({voce:b.dataset.voce==='1'}).then(disegnaImp);
+ else if(b.dataset.gioco){AD=null;comanda({gioco:b.dataset.gioco}).then(disegnaImp)}}
+function avviaComando(){CHIAVE=HASH.get('t')||leggo('sx_t','');if(HASH.get('t')){scrivo('sx_t',CHIAVE);history.replaceState(null,'',location.pathname)}
+ barra([['box','Box','box'],['setup','Setup','setup'],['carriera','Carriera','carriera'],['giri','Giri','giri'],['imp','Impostazioni','imp']]);
+ creaBox();$('s-setup').onclick=clicSetup;$('s-carriera').onclick=clicCarriera;$('s-imp').onclick=clicImp;
+ $('s-carriera').addEventListener('toggle',e=>{const id=e.target.dataset&&e.target.dataset.apri;if(id)e.target.open?aperti.add(id):aperti.delete(id)},true);
+ confrontoAggiorna=ConfrontoSX.selettore($('s-giri'),api);
+ $('barra').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b&&leggo('sx_segui','')==='1'&&SUL_PC_SCHERMO[b.dataset.s])comanda({schermo:SUL_PC_SCHERMO[b.dataset.s],cruscotto:false})});
+ if(!CHIAVE){vai('box');avviso('Per collegarti, sul PC apri Impostazioni → Telefono e inquadra il codice con la fotocamera.',true);return}
+ collega();vai(leggo('sx_tab_pc','box'));
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){collega();apri(TAB)}})}
+
+/* =================== CONSULTAZIONE (pagina da internet, anche fuori casa) =================== */
+const REPO='andreaguiotto02-8/simapex-data';
+let TEL=null,CONS=null;
+const diCasa=ip=>/^(192\.168|10\.\d{1,3}|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}$/.test(ip||'');
+function indirizzoPc(){let ip=leggo('sx_pc_ip','');const r=CONS&&CONS.rete;if(r&&r.indirizzi&&r.indirizzi.length&&CONS.aggiornato*1000>+leggo('sx_pc_ts','0'))ip=r.indirizzi[0];return diCasa(ip)?ip:''}
+function apriPc(){const ip=indirizzoPc(),k=leggo('sx_pc_k','');if(ip&&k)location.href='http://'+ip+':'+PORTA+'/m#t='+encodeURIComponent(k)}
+function bottonePc(){return leggo('sx_pc_k','')&&indirizzoPc()?'<button class="pri grande largo" data-pc="1">Comanda il PC</button><p class="mu">Serve il Wi-Fi di casa con Simapex aperto. Se la pagina non si apre, torna indietro.</p>'
+ :'<div class="card"><h2>Comandare il PC</h2><div class="mu">Una volta sola: sul PC apri Simapex → Impostazioni → Telefono e inquadra il codice con la fotocamera.</div></div>'}
+function spark(v){if(!v||v.length<2)return'';const a=Math.min(...v),b=Math.max(...v);const p=v.map((x,i)=>(i*300/(v.length-1)).toFixed(1)+','+(b==a?20:(4+(x-a)*32/(b-a))).toFixed(1)).join(' ');
+ return'<div class="spark"><svg class="sp2" viewBox="0 0 300 40" preserveAspectRatio="none"><polyline fill="none" stroke="#ff5a1f" stroke-width="2.5" points="'+p+'"/></svg></div>'}
+function schedaPista(p){let h='<div class="card"><div class="mu">'+esc(bello(p.auto))+' · '+esc(bello(p.pista))+'</div><div class="g">'+esc(p.migliore)+'</div><div class="cr">Giri<span>'+esc(p.giri)+'</span></div><div class="cr">Ultimo giro<span>'+esc(p.ultimo)+'</span></div>';
+ if(p.community)h+='<div class="cr">Da raggiungere (mediana)<span>'+ms(p.community.mediana_ms)+'</span></div><div class="cr">Primo della community<span>'+ms(p.community.primo_ms)+'</span></div>';
+ h+=spark((p.progressi||[]).map(x=>x.migliore_ms));if(p.obiettivo)h+='<div class="ob"><span class="pill">Fase '+esc(p.obiettivo.fase)+'</span>'+esc(p.obiettivo.titolo)+'</div>';return h+'</div>'}
+function sagoma(d){if(!d||!d.x)return'';const mx=Math.min(...d.x),Mx=Math.max(...d.x),mz=Math.min(...d.z),Mz=Math.max(...d.z),k=200/Math.max(Mx-mx,Mz-mz,1);
+ return`<svg viewBox="-8 -8 ${((Mx-mx)*k+16).toFixed(0)} ${((Mz-mz)*k+16).toFixed(0)}" style="width:100%;max-height:170px;display:block;margin:8px 0"><polygon points="${d.x.map((x,i)=>((x-mx)*k).toFixed(1)+','+((Mz-d.z[i])*k).toFixed(1)).join(' ')}" fill="none" stroke="#eef1f6" stroke-width="3" stroke-linejoin="round"/></svg>`}
+function disegnaPiste(){const el=$('s-piste'),piste=(CONS&&CONS.piste)||[],stor=(TEL&&TEL.piste)||[];
+ if(!piste.length){el.innerHTML=stor.length?stor.map(schedaPista).join(''):'<div class="card vuoto">Nessun giro ancora.</div>';return}
+ el.innerHTML=piste.map((p,i)=>{const s=stor.find(x=>x.auto===p.auto&&x.pista===p.pista);return`<div class="card"><div class="mu">${esc(ConfrontoSX.gioco(p.auto))} · ${esc(bello(p.auto))}</div><h2>${esc(bello(p.pista))}</h2>${sagoma(p.disegno)}<div class="cr">Migliore<span>${ms(p.migliore_ms)}</span></div><div class="cr">Ultimo<span>${ms(p.ultimo_ms)}</span></div><div class="cr">Giri<span>${esc(p.giri)}</span></div>${s?spark((s.progressi||[]).map(x=>x.migliore_ms)):''}
+  ${p.confronti.map((c,j)=>`<button class="largo" style="margin-top:8px" data-cf="${i}.${j}">${esc(c.titolo)}</button>`).join('')}</div>`}).join('')}
+function apriConfronto(x){const[i,j]=x.split('.').map(Number),p=CONS.piste[i];const el=$('s-piste');el.innerHTML=`<button class="largo" data-torna="1">◀ Tutte le piste</button><h3>${esc(bello(p.pista))}: ${esc(p.confronti[j].titolo)}</h3><div id="cfQui"></div>`;ConfrontoSX.monta($('cfQui'),Object.assign({},p.confronti[j],{disegno:p.disegno}));window.scrollTo(0,0)}
+function mostraConsulta(){const d=TEL||{},cal=d.calendario||[],piste=d.piste||[],agg=(CONS&&CONS.aggiornato)||d.aggiornato;
+ $('agg').textContent=agg?'Dati del '+ConfrontoSX.quando(agg)+(navigator.onLine?'':' · senza rete'):'';
+ let o=bottonePc();
+ if(!leggo('sx_k',''))o+='<div class="card"><h2>Vedere i tuoi giri qui</h2><div class="mu">Incolla la chiave di Simapex per leggere i tuoi dati. Resta solo su questo telefono.</div><input id="k" type="password" placeholder="Chiave" autocomplete="off" style="margin:10px 0"><button id="salva" class="largo">Salva</button></div>';
+ if(d.prossimo_passo)o+='<div class="cg">Piano della sera</div><div class="card piano"><div class="t">'+esc(d.prossimo_passo)+'</div></div>';
+ if(piste.length)o+='<div class="cg">Ultima pista</div>'+schedaPista(piste[0]);
+ if(cal.length)o+='<div class="cg">Calendario</div>'+cal.map(e=>'<div class="card"><b>'+esc(e.quando||'')+'</b> '+esc(e.titolo||'')+'<div class="mu">'+esc(e.nota||'')+'</div></div>').join('');
+ metti($('s-oggi'),o);disegnaPiste();
+ const c=(CONS&&CONS.carriera)||{};
+ $('s-carriera').innerHTML=c.livello?`<div class="card piano"><div class="mu">${esc(c.gioco)} · Livello ${esc(c.livello_n)} di ${esc(c.livelli)}: ${esc(c.livello)} · ${esc(c.punti)} punti</div><div class="g">${esc(c.pista)}</div><div class="t">${esc(c.tappa)} · ${esc(bello(c.auto))} · ${esc(c.giri)} giri</div><p>${esc(c.obiettivo)}</p></div>
+  <div class="card"><h2>La scala</h2>${(c.scala||[]).map(x=>`<p><b>${x.fatto?'✓ ':x.ora?'▶ ':''}${esc(x.n)}. ${esc(x.nome)}</b><br><span class="mu">${esc(x.scopo)}</span></p>`).join('')}</div>
+  <div class="card"><h2>Traguardi</h2>${(c.traguardi||[]).map(x=>`<div class="cr">${esc(x.testo)}<span>${esc(x.quando)}</span></div>`).join('')||'<span class="mu">Ancora nessuno.</span>'}</div>
+  <div class="card"><h2>Ultime sessioni</h2>${(c.storico||[]).map(x=>`<div class="cr">${esc(x.quando)} · ${esc(x.setup)}<span>${x.centrato?'✓':'✗'} ${esc(x.punti)} pt</span></div>`).join('')||'<span class="mu">Ancora nessuna.</span>'}</div>`:'<div class="card vuoto">La carriera compare dopo il prossimo invio dal PC.</div>';
+ const s=(CONS&&CONS.setup)||[];
+ $('s-setup').innerHTML=s.length?s.map(x=>`<div class="card"><div class="mu">${esc(x.gioco)} · ${esc(bello(x.auto))}</div><h2>${esc(bello(x.pista))}</h2><div class="cr">Caricato<span>${esc(x.caricato||'-')}</span></div>${x.storia.map(p=>`<div class="ob"><b>${esc(p.nome)}</b> <span class="mu">${esc(p.quando)} ${esc(p.esito)}</span><div class="mu">${esc(p.modifiche.join('; '))}</div></div>`).join('')}</div>`).join(''):'<div class="card vuoto">I setup provati compaiono qui dopo il primo «Setup da fare».</div>'}
+async function scarica(file){const r=await fetch('https://api.github.com/repos/'+REPO+'/contents/'+file,{headers:{Authorization:'Bearer '+leggo('sx_k',''),Accept:'application/vnd.github.raw+json'},cache:'no-store'});
+ if(r.status===401||r.status===403){try{localStorage.removeItem('sx_k')}catch(e){}throw new Error('chiave')}if(r.status===404)return null;if(!r.ok)throw new Error('rete');return r.json()}
+let caricando=false,ultimoCarico=0;
+async function carica(){if(caricando||!leggo('sx_k',''))return;caricando=true;ultimoCarico=Date.now();
+ try{const[t,c]=await Promise.all([scarica('pc/telefono.json'),scarica('pc/consulta.json')]);const prima=JSON.stringify([TEL,CONS]);
+  if(t){TEL=t;scrivo('sx_d',JSON.stringify(t))}if(c&&c.piste){CONS=c;scrivo('sx_c',JSON.stringify(c))}avviso(!TEL&&!CONS?'Nessun dato ancora. Apri Simapex sul PC e fai un giro.':'');
+  if(JSON.stringify([TEL,CONS])!==prima)mostraConsulta()}
+ catch(e){if(e.message==='chiave'){avviso('La chiave non funziona. Incollane una nuova.',true);mostraConsulta()}else $('agg').textContent=$('agg').textContent.replace(' · senza rete','')+' · senza rete'}
+ finally{caricando=false}}
+function avviaConsulta(){
+ try{TEL=JSON.parse(leggo('sx_d','null'));CONS=JSON.parse(leggo('sx_c','null'))}catch(e){}
+ const k=HASH.get('c'),ip=HASH.get('ip');
+ if(k&&diCasa(ip)){scrivo('sx_pc_k',k);scrivo('sx_pc_ip',ip);scrivo('sx_pc_ts',String(Date.now()));history.replaceState(null,'',location.pathname)}
+ barra([['oggi','Oggi','oggi'],['piste','Piste','giri'],['carriera','Carriera','carriera'],['setup','Setup','setup']]);
+ $('sezioni').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.pc)apriPc();else if(b.dataset.cf)apriConfronto(b.dataset.cf);else if(b.dataset.torna)disegnaPiste();else if(b.id==='salva'){const v=$('k').value.trim();if(v){scrivo('sx_k',v);mostraConsulta();carica()}}};
+ mostraConsulta();vai(leggo('sx_tab','oggi'));carica();
+ if(k&&diCasa(ip))apriPc();        // appena inquadrato il codice si va dritti al comando
+ setInterval(()=>{if(!document.hidden&&Date.now()-ultimoCarico>110000)carica()},30000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-ultimoCarico>30000)carica()});
+ if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
+
 $('ver').textContent='v'+VER;
-(function(){try{if(localStorage.getItem('sx_nov')===VER)return}catch(e){}
- $('novV').textContent=VER;$('novL').innerHTML=NOVITA.slice(0,6).map(x=>'<li>'+esc(x)+'</li>').join('');$('novita').hidden=false;
- const chiudi=()=>{$('novita').hidden=true;try{localStorage.setItem('sx_nov',VER)}catch(e){}};
- $('novOk').onclick=chiudi;$('novita').onclick=e=>{if(e.target.id==='novita')chiudi()};
- document.addEventListener('keydown',e=>{if(!$('novita').hidden&&(e.key==='Escape'||e.key==='Enter'))chiudi()})})();
-$('salva').onclick=()=>{const v=$('k').value.trim();if(v){try{localStorage.setItem('sx_k',v)}catch(e){}carica()}};
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-carica();setInterval(carica,120000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)carica()});
+novita();
+if(SUL_PC)avviaComando();else avviaConsulta();
 </script></body></html>

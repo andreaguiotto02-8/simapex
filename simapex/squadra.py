@@ -643,6 +643,24 @@ class Squadra:
             self._salva()
             return {"gioco": c["info"]["gioco"], "nome": f["salva"]}
 
+    def riepilogo_setup(self, massimo=12):
+        """Setup salvati e provati, per la consultazione dal telefono (solo lettura, i piu recenti prima)."""
+        with self._l:
+            out = []
+            for chiave, c in (self.d.get("combo") or {}).items():
+                info = c.get("info") or {}
+                passi = c.get("passi") or []
+                if not passi and not c.get("caricato"):
+                    continue
+                out.append({"gioco": info.get("gioco", ""), "auto": info.get("nome_auto") or str(info.get("auto", "")).replace("lmu_", "").replace("f1_", "").replace("_", " "),
+                            "pista": info.get("nome_pista") or str(info.get("pista", "")), "caricato": c.get("caricato") or "",
+                            "ultimo": (passi[-1].get("ts") or 0) if passi else 0,
+                            "storia": [{"quando": p.get("quando", ""), "nome": p.get("nome", ""), "esito": p.get("esito") or "",
+                                        "modifiche": ["%s: %s" % (m.get("voce", ""), m.get("nuovo", "")) for m in p.get("modifiche", [])][:4]}
+                                       for p in reversed(passi[-5:])]})
+            out.sort(key=lambda x: -x["ultimo"])
+            return out[:massimo]
+
     def vista(self, info_live=None):
         """Tutto quello che serve alla schermata."""
         with self._l:

@@ -16,6 +16,7 @@ from .stile import RegistroStile, ruota_bloccata
 from . import carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
+from . import confronto, consulta, rete
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -25,6 +26,11 @@ _lmu = _lmu_mod.LettoreLMU(log=lambda m: scrivi_log(m))
 _lmu_reg = {"stato": "fermo", "n": 0, "msg": ""}
 _lettore = f1.LettoreMulti(Lettore(), f1.LettoreF1(log=lambda m: scrivi_log(m)), lmu=lambda: lmu_comune())
 _fermati = threading.Event()
+_vista = rete.Vista()                  # cosa mostra il PC e a che passo si e' (condiviso con il telefono)
+_limite_rete = rete.Limitatore()
+_rete = {"srv": None, "visti": {}, "sse": 0}
+_cache_breve = {"t": 0.0, "d": {}}
+_cache_consulta = {"t": 0.0, "d": None}
 
 
 def cartella_dati():
@@ -88,8 +94,18 @@ def carica_impostazioni():
 
 
 def salva_impostazioni(d):
-    with open(_file_impostazioni(), "w", encoding="utf-8") as f:
+    """Scrittura intera o niente: chi legge nello stesso momento non vede mai il file a meta."""
+    p = _file_impostazioni()
+    tmp = "%s.%d.tmp" % (p, threading.get_ident())
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(d, f)
+    for _ in range(40):
+        try:
+            os.replace(tmp, p)
+            return
+        except PermissionError:      # Windows: qualcuno lo sta leggendo, si riprova subito
+            time.sleep(0.025)
+    os.replace(tmp, p)
 
 
 # ---- Richieste: poche cose piccole da provare, scritte da Claude nel deposito dati ----
@@ -239,6 +255,7 @@ class ServerUnico(ThreadingHTTPServer):
     aggiornamento (le connessioni vecchie in chiusura non bloccano): se Simapex è già aperto, la seconda copia
     mostra solo la pagina e si chiude."""
     allow_reuse_address = os.name != "nt"
+    request_queue_size = 64      # la pagina chiede molti file insieme: con la coda di serie (5) Windows ne rifiutava
 
 
 _PRESSIONI_LOCK = threading.Lock()
@@ -1035,7 +1052,115 @@ def radio_ai_misura(d):
         radio_ai.Memoria(_file_radio("radio_memoria.json")).aggiungi(attesa["titolo"], attesa["capito"], attesa["radio"])
 
 
+# ---- Telefono come comando: rete di casa, chiave, consultazione ----
+def percorso_telefono(nome):
+    if getattr(sys, "frozen", False):
+        base = os.path.join(sys._MEIPASS, "telefono")
+    else:
+        base = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "telefono")
+    return os.path.join(base, nome)
+
+
+_chiave_cache = {}
+_chiave_lock = threading.Lock()
+
+
+def chiave_rete():
+    """Chiave di accoppiamento: nasce al primo uso, resta solo in questo PC (mai in git, mai online).
+    Se il file delle impostazioni c'e' ma non si legge, non si crea nulla (si perderebbero le altre chiavi)."""
+    with _chiave_lock:
+        p = _file_impostazioni()
+        if _chiave_cache.get(p):
+            return _chiave_cache[p]
+        imp = carica_impostazioni()
+        if not imp.get("rete_chiave"):
+            if not imp and os.path.exists(p) and os.path.getsize(p) > 2:
+                return ""
+            imp["rete_chiave"] = rete.nuova_chiave()
+            salva_impostazioni(imp)
+        _chiave_cache[p] = imp["rete_chiave"]
+        return imp["rete_chiave"]
+
+
+def rete_attiva():
+    return carica_impostazioni().get("rete_attiva", True) is not False
+
+
+def stato_breve():
+    """Poche righe di stato per il telefono, al massimo una lettura al secondo (il gioco ha la precedenza)."""
+    if time.time() - _cache_breve["t"] >= 1.0:
+        try:
+            st = _lettore.stato()
+            _cache_breve["d"] = {"collegato": bool(st.get("collegato")), "gioco": st.get("gioco") or gioco_aperto() or "",
+                                 "auto": st.get("nome_auto") or st.get("auto") or "", "pista": st.get("nome_pista") or st.get("pista") or "",
+                                 "in_pista": bool(st.get("collegato") and not st.get("in_box") and (st.get("velocita") or 0) > 20),
+                                 "giro": st.get("giri_completati")}
+        except Exception:
+            pass
+        _cache_breve["t"] = time.time()
+    return _cache_breve["d"]
+
+
+def in_pista_ora():
+    return bool(stato_breve().get("in_pista"))
+
+
+def consulta_ora():
+    """Pacchetto da consultare, costruito al massimo ogni 30 secondi e mai mentre si guida (si serve l'ultimo, se c'e)."""
+    if in_pista_ora():
+        return _cache_consulta["d"]
+    if _cache_consulta["d"] is None or time.time() - _cache_consulta["t"] > 30:
+        giri = registro_stile().giri
+        try:
+            car = consulta.riassunto_carriera(adesso(""))
+        except Exception:
+            car = {}
+        try:
+            setup = box_squadra().riepilogo_setup()
+        except Exception:
+            setup = []
+        _cache_consulta["d"] = consulta.costruisci(tracce_giri(), giri, os.path.join(cartella_dati(), "piste"), car, setup, info_rete(False), VERSIONE)
+        _cache_consulta["t"] = time.time()
+    return _cache_consulta["d"]
+
+
+def info_rete(con_chiave=True):
+    ips = rete.indirizzi_locali()
+    d = {"attiva": rete_attiva(), "in_ascolto": _rete["srv"] is not None, "porta": rete.PORTA_RETE, "nome_pc": rete.nome_pc(),
+         "indirizzi": ips}
+    if con_chiave:        # solo per la pagina del PC: nel pacchetto che va online non c'e' nessuna chiave
+        ip = ips[0] if ips else None
+        d["telefoni"] = sum(1 for t in list(_rete["visti"].values()) if time.time() - t < 25)
+        d["url"] = rete.indirizzo_telefono(rete.PORTA_RETE, chiave_rete(), ip) if ip else ""
+        try:
+            d["qr"] = rete.qr_svg(rete.url_abbinamento(chiave_rete(), ip)) if ip else ""
+        except ValueError:
+            d["qr"] = ""
+    return d
+
+
+def avvia_rete():
+    """Apre la porta del telefono sulla rete di casa (se acceso in Impostazioni). Mai un errore per chi guida."""
+    if _rete["srv"] is not None or not rete_attiva():
+        return
+    try:
+        srv = ServerUnico(("0.0.0.0", rete.PORTA_RETE), GestoreRete)
+    except OSError as e:
+        scrivi_log("telefono: porta %d non disponibile (%s)" % (rete.PORTA_RETE, e))
+        return
+    _rete["srv"] = srv
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    scrivi_log("telefono: in ascolto sulla rete di casa, porta %d" % rete.PORTA_RETE)
+
+
+def ferma_rete():
+    srv, _rete["srv"] = _rete["srv"], None
+    if srv is not None:
+        threading.Thread(target=lambda: (srv.shutdown(), srv.server_close()), daemon=True).start()
+
+
 class Gestore(BaseHTTPRequestHandler):
+    locale = True      # vero per la porta del PC (solo questo computer); falso per quella del telefono
     def log_message(self, *a):
         pass
 
@@ -1105,6 +1230,129 @@ class Gestore(BaseHTTPRequestHandler):
         finally:
             eventi.close()
 
+
+    def _file_telefono(self, nome, tipo):
+        try:
+            with open(percorso_telefono(nome), "rb") as f:
+                b = f.read()
+        except OSError:
+            self._invia(404, "non trovato", "text/plain")
+            return
+        if nome == "index.html":
+            b = b.replace(b"__VERSIONE__", VERSIONE.encode("utf-8"))
+        self.send_response(200)
+        self.send_header("Content-Type", tipo + ("; charset=utf-8" if tipo.startswith("text") or "javascript" in tipo or "json" in tipo else ""))
+        self.send_header("Content-Length", str(len(b)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _eventi(self):
+        """Flusso di eventi per PC e telefono: ogni cambio della vista arriva subito, lo stato breve ogni 2 secondi."""
+        if _rete["sse"] >= 8:
+            self._invia(429, "troppi collegamenti", "text/plain")
+            return
+        _rete["sse"] += 1
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            rev, ultimo = -1, 0.0
+            while not _fermati.is_set():
+                v = _vista.aspetta(rev, 2.0)
+                pezzi = []
+                if v["rev"] != rev:
+                    rev = v["rev"]
+                    pezzi.append("event: vista\ndata: %s\n\n" % json.dumps(v))
+                if time.time() - ultimo >= 2.0:
+                    ultimo = time.time()
+                    pezzi.append("event: stato\ndata: %s\n\n" % json.dumps(stato_breve()))
+                    if not self.locale:
+                        _rete["visti"][self.client_address[0]] = time.time()
+                        _ultima_richiesta[0] = time.time()      # telefono collegato: il programma non si chiude da solo
+                if pezzi:
+                    self.wfile.write("".join(pezzi).encode("utf-8"))
+                    self.wfile.flush()
+        except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError, OSError):
+            pass
+        finally:
+            _rete["sse"] -= 1
+
+    def _rete_get(self):
+        """Percorsi nuovi: telefono, vista condivisa, confronto, consultazione. True se la richiesta e' stata gestita."""
+        from urllib.parse import parse_qs, unquote, urlparse
+        u = urlparse(self.path)
+        p, q = u.path, parse_qs(u.query)
+        if p in ("/m", "/m/"):
+            self._file_telefono("index.html", "text/html")
+        elif p == "/m/manifest.json":
+            self._file_telefono("manifest.json", "application/manifest+json")
+        elif p in ("/m/icona-192.png", "/m/icona-512.png"):
+            self._file_telefono(p[3:], "image/png")
+        elif p in ("/confronto.js", "/m/confronto.js"):
+            self._file_telefono("confronto.js", "application/javascript")
+        elif p == "/api/m/ping":
+            self._invia(200, json.dumps({"simapex": True, "versione": VERSIONE, "nome": rete.nome_pc()}), "application/json")
+        elif p == "/api/m/vista":
+            try:
+                rev = int((q.get("rev") or ["-1"])[0])
+            except ValueError:
+                rev = -1
+            self._invia(200, json.dumps(_vista.aspetta(rev, 20.0) if rev >= 0 else _vista.copia()), "application/json")
+        elif p == "/api/m/eventi":
+            self._eventi()
+        elif p == "/api/m/info" and self.locale and (self.headers.get("Host") or "").split(":")[0] in ("127.0.0.1", "localhost"):
+            self._invia(200, json.dumps(info_rete()), "application/json")
+        elif p == "/api/m/consulta":
+            d = consulta_ora()
+            self._invia(200, json.dumps(d if d is not None else {"occupato": True}, separators=(",", ":")), "application/json")
+        elif p == "/api/confronto/elenco":
+            if in_pista_ora():
+                self._invia(200, json.dumps({"occupato": True}), "application/json")
+            else:
+                self._invia(200, json.dumps({"coppie": confronto.elenco(tracce_giri(), registro_stile().giri, os.path.join(cartella_dati(), "piste"))}), "application/json")
+        elif p == "/api/confronto":
+            if in_pista_ora():
+                self._invia(200, json.dumps({"occupato": True}), "application/json")
+                return True
+            c = confronto.confronta(tracce_giri(), unquote((q.get("auto") or [""])[0]), unquote((q.get("pista") or [""])[0]),
+                                    (q.get("a") or [""])[0], (q.get("b") or [""])[0], os.path.join(cartella_dati(), "piste"))
+            self._invia(200, json.dumps({"confronto": c}, separators=(",", ":")), "application/json")
+        else:
+            return False
+        return True
+
+    def _rete_post(self):
+        if self.path == "/api/m/vista":
+            try:
+                c = self._corpo_json()
+                v = _vista.cambia(c if isinstance(c, dict) else {}, da="pc" if self.locale else "tel")
+                self._invia(200, json.dumps(v), "application/json")
+            except Exception:
+                self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/m/rete" and self.locale:
+            try:
+                c = self._corpo_json()
+                imp = carica_impostazioni()
+                if "attiva" in c:
+                    imp["rete_attiva"] = bool(c["attiva"])
+                if c.get("nuova_chiave"):
+                    imp["rete_chiave"] = rete.nuova_chiave()
+                salva_impostazioni(imp)
+                _chiave_cache.clear()
+                if c.get("attiva") is False:
+                    ferma_rete()
+                else:
+                    avvia_rete()
+                self._invia(200, json.dumps(info_rete()), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
+        else:
+            return False
+        return True
+
     def do_GET(self):
         if _aggiornando[0]:
             if self.path.startswith("/api/stato"):
@@ -1114,6 +1362,8 @@ class Gestore(BaseHTTPRequestHandler):
             return
         _ultima_richiesta[0] = time.time()
         try:
+            if self._rete_get():
+                return
             if self.path in ("/", "/index.html"):
                 with open(percorso_web("index.html"), "r", encoding="utf-8") as fh:
                     self._invia(200, fh.read().replace("__VERSIONE__", VERSIONE).replace("__VOLANTE_TABELLA__", mappa_volante.tabella_html()).replace("__VOLANTE__", mappa_volante.scheda_html(scorciatoie.html())), "text/html")
@@ -1203,7 +1453,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/carriera.js", "/dafare.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -1367,6 +1617,8 @@ class Gestore(BaseHTTPRequestHandler):
 
     def do_POST(self):
         _ultima_richiesta[0] = time.time()
+        if self._rete_post():
+            return
         if self.path == "/api/chiudi":
             self._invia(200, "{}", "application/json")
             _fermati.set()
@@ -1798,15 +2050,91 @@ class Gestore(BaseHTTPRequestHandler):
             self._invia(404, "non trovato", "text/plain")
 
 
+class GestoreRete(Gestore):
+    """La porta del telefono: stessa logica di quella del PC, ma solo da indirizzi di casa, con la chiave,
+    e solo per le richieste che servono al telefono (niente chiusura, chiavi, copie dei comandi)."""
+    locale = False
+    LIBERI = ("/m", "/m/", "/m/manifest.json", "/m/icona-192.png", "/m/icona-512.png", "/api/m/ping", "/confronto.js", "/m/confronto.js", "/favicon.ico")
+    GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
+              "/api/coach", "/api/programma", "/api/m/", "/api/confronto")
+    POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
+               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista")
+
+    def _controlla(self, metodo):
+        from urllib.parse import parse_qs, urlparse
+        ip = self.client_address[0]
+        if not rete.indirizzo_di_casa(ip):
+            self._invia(403, "solo rete di casa", "text/plain")
+            return False
+        if _limite_rete.bloccato(ip):
+            self._invia(429, "troppi tentativi", "text/plain")
+            return False
+        u = urlparse(self.path)
+        if metodo == "POST":
+            o = self.headers.get("Origin")
+            if o and o.split("://", 1)[-1] != (self.headers.get("Host") or ""):
+                self._invia(403, "origine non valida", "text/plain")
+                return False
+        if metodo == "GET" and u.path in self.LIBERI:
+            return True
+        q = parse_qs(u.query)
+        ricevuta = self.headers.get("X-Simapex") or (q.get("t") or [""])[0]
+        if not rete.chiave_valida(chiave_rete(), ricevuta):
+            if ricevuta:      # conta solo chi prova una chiave sbagliata, non una richiesta senza chiave del browser
+                _limite_rete.sbagliato(ip)
+            self._invia(401, json.dumps({"errore": "chiave"}), "application/json")
+            return False
+        if "t" in q:       # la chiave non deve restare nell'indirizzo che il resto del programma legge
+            import re
+            self.path = re.sub(r"([?&])t=[^&]*&?", r"\1", self.path).rstrip("?&")
+        ok = self.GET_OK if metodo == "GET" else self.POST_OK
+        if not (u.path in ok if metodo == "POST" else any(u.path == x or u.path.startswith(x) for x in ok)):
+            self._invia(403, "non permesso", "text/plain")
+            return False
+        if metodo == "POST" and u.path.startswith("/api/m/") and u.path != "/api/m/vista":
+            self._invia(403, "non permesso", "text/plain")
+            return False
+        _rete["visti"][ip] = time.time()
+        return True
+
+    def do_GET(self):
+        if self._controlla("GET"):
+            Gestore.do_GET(self)
+
+    def do_POST(self):
+        if self._controlla("POST"):
+            Gestore.do_POST(self)
+
+
+def _invio_consulta(imp, ultimo):
+    """Pacchetto «da consultare» al deposito dati: solo se cambia e mai mentre si guida."""
+    try:
+        if in_pista_ora():
+            return
+        d = consulta_ora()
+        if not d or not d.get("piste"):
+            return
+        conf = json.dumps({k: v for k, v in d.items() if k != "aggiornato"}, sort_keys=True, separators=(",", ":"))
+        if conf == ultimo[0]:
+            return
+        invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], "pc/consulta.json",
+                          json.dumps(d, ensure_ascii=False, separators=(",", ":")), "consulta " + time.strftime("%Y-%m-%d_%H%M"))
+        ultimo[0] = conf
+    except Exception as e:
+        scrivi_log("consulta: invio non riuscito (%s)" % e)
+
+
 def _invio_telefono():
     """Ogni ~2,5 minuti manda il riassunto per il telefono al deposito dati (solo se cambia). Non disturba mai il resto."""
     ultimo = [None]
     errore = [0]
+    ultima_consulta = [None]
     while not _fermati.wait(150):
         try:
             imp = carica_impostazioni()
             if not imp.get("gh_token"):
                 continue
+            _invio_consulta(imp, ultima_consulta)
             d = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE)
             if not d["piste"]:
                 continue
@@ -1945,8 +2273,10 @@ def main(apri_browser=True):
         if apri_browser:
             apri_finestra("http://127.0.0.1:%d/" % PORTA)
     threading.Thread(target=_guardiano, daemon=True).start()
+    avvia_rete()
     threading.Thread(target=_invio_telefono, daemon=True).start()
     threading.Thread(target=_campionatore, daemon=True).start()
     _fermati.wait()
     srv.shutdown()
+    ferma_rete()
     scrivi_log("chiuso")

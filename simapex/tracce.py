@@ -27,7 +27,8 @@ def costruisci(campioni, tempo_ms, durata_ms):
     if len(campioni) < 200 or tempo_ms <= 0:
         return None
     pos, tt = [0.0], [0.0]
-    for p, t, v, f, g in campioni:
+    for c in campioni:
+        p, t = c[0], c[1]
         if 0 <= p < 1 and p > pos[-1]:
             pos.append(p)
             tt.append(t)
@@ -40,20 +41,45 @@ def costruisci(campioni, tempo_ms, durata_ms):
     if any(t[i + 1] < t[i] for i in range(N)):
         return None
     sv, sf, sg, n = [0.0] * N, [0.0] * N, [0.0] * N, [0] * N
-    for p, _, v, f, g in campioni:
+    marce = [dict() for _ in range(N)]
+    for c in campioni:
+        p, v, f, g = c[0], c[2], c[3], c[4]
         if 0 <= p < 1:
             i = int(p * N)
             sv[i] += v
             sf[i] += f
             sg[i] += g
             n[i] += 1
+            if len(c) > 5 and c[5] is not None:
+                marce[i][c[5]] = marce[i].get(c[5], 0) + 1
     v, f, g = [], [], []
     for i in range(N):
         if n[i]:
             v.append(round(sv[i] / n[i])); f.append(round(sf[i] / n[i], 2)); g.append(round(sg[i] / n[i], 2))
         else:
             v.append(v[-1] if v else 0); f.append(f[-1] if f else 0); g.append(g[-1] if g else 0)
-    return {"tempo_ms": int(tempo_ms), "t": t, "v": v, "f": f, "g": g}
+    giro = {"tempo_ms": int(tempo_ms), "t": t, "v": v, "f": f, "g": g}
+    if any(marce):      # la marcia c'e' solo se il gioco la manda (i giri vecchi non ce l'hanno)
+        m = []
+        for i in range(N):
+            m.append(max(marce[i], key=marce[i].get) if marce[i] else (m[-1] if m else 0))
+        giro["m"] = m
+    return giro
+
+
+def marcia_numero(m):
+    """Marcia come numero: R = -1, N = 0, altrimenti la cifra. None se non si capisce."""
+    if m is None:
+        return None
+    m = str(m).strip().upper()
+    if m == "R":
+        return -1
+    if m == "N" or m == "":
+        return 0
+    try:
+        return max(-1, min(12, int(m)))
+    except ValueError:
+        return None
 
 
 def confronta(mio, rif):
@@ -160,7 +186,8 @@ class Tracce:
         if pos < self.prec - 0.2 and self.prec < 0.9:  # a fine giro il salto da ~1 a ~0 è normale
             self.sporco = True
         self.prec = pos
-        self.camp.append((pos, self.trascorso_ms(), d.get("velocita") or 0, d.get("freno") or 0, d.get("acceleratore") or 0))
+        self.camp.append((pos, self.trascorso_ms(), d.get("velocita") or 0, d.get("freno") or 0, d.get("acceleratore") or 0,
+                          marcia_numero(d.get("marcia"))))
 
     def delta_live(self, d):
         """Differenza in ms dal tuo giro migliore nello stesso punto della pista (negativo = sei più veloce)."""

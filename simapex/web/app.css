@@ -285,3 +285,10 @@ nav.barra .tab[aria-current="page"] svg{stroke-width:2.4}
 .daFare .passo.fatta{opacity:.45}
 .daFare .passo small{display:block;color:var(--mu);font-size:18px}
 .daFare button.grande{font-size:24px}
+/* Telefono: codice da inquadrare e cruscotto pulito (solo dati di guida) */
+#telQr svg{display:block;width:min(260px,70vw);height:auto;border-radius:10px;margin:.4em 0}
+body.cruscotto #top,body.cruscotto #barra,body.cruscotto #titoloSes,body.cruscotto #agg{display:none!important}
+#cruscEsci{position:fixed;right:8px;top:8px;z-index:30;opacity:.35;font-size:.8em}#cruscEsci:hover,#cruscEsci:focus-visible{opacity:1}#cruscEsci[hidden]{display:none}
+#cfCard{margin-bottom:.6em}#cfPc .cf-pista svg{max-height:60vh}
+#cfCard{max-width:56em;margin-left:auto;margin-right:auto}
+body.cruscotto .pallino{display:none!important}body.cruscotto .g-carb .tempi{grid-template-columns:repeat(4,1fr)}body.cruscotto .g-carb .tempi div[hidden]{display:none}
