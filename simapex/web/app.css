@@ -72,7 +72,7 @@ header#top{display:flex;gap:.6em;align-items:center;padding:.4em .8em;border-bot
 .logo{letter-spacing:1px;font-size:1.15em}.v{color:var(--mu);font-size:.8em}
 .pill{padding:.15em .7em;border-radius:99px;font-size:.8em;background:var(--pill)}.pill.on{background:var(--ok-bg);color:var(--ok)}
 nav{display:flex;gap:.3em;margin-left:.6em}nav button{border:0;background:transparent;border-radius:8px;color:var(--mu);padding:.4em .9em}nav button.act{background:var(--ac);color:#fff}
-.sp{flex:1}.modo{font-weight:700;letter-spacing:1px}.modo.dev{background:var(--ac-bg2);border-color:var(--ac);color:var(--ac)}.modo.gioca{background:var(--ok-bg);border-color:var(--ok-line);color:var(--ok)}
+.sp{flex:1}
 .banner{background:var(--ac-bg);border-bottom:1px solid var(--ac);padding:.4em .8em}
 main{flex:1 1 auto;min-height:0;position:relative}
 .schermo{position:absolute;inset:0;padding:.6em;overflow:auto}
@@ -83,13 +83,6 @@ main{flex:1 1 auto;min-height:0;position:relative}
 .mu{color:var(--mu)}.st{font-size:.85em;margin:.3em 0}.st.ok{color:var(--ok)}.st.ko{color:var(--ko)}
 .row{display:flex;gap:.5em;flex-wrap:wrap;margin:.5em 0;align-items:center}.row input{flex:1;min-width:12em}
 table{width:100%;border-collapse:collapse;font-size:.9em}td,th{text-align:left;padding:.3em .4em;border-bottom:1px solid var(--line)}
-/* modo Gioca: i riquadri non ancora confermati restano vuoti ma al loro posto */
-body.gioca .nonok{visibility:hidden}
-body.gioca .solo-dev{display:none}
-.pallino{position:absolute;top:.4em;right:.4em;width:1.1em;height:1.1em;border-radius:50%;background:var(--neutro);border:2px solid var(--line);cursor:pointer;z-index:5;display:none;padding:0}
-body.dev .pallino{display:block}.pallino.ok{background:var(--ok)}.pallino.ko{background:var(--ko)}
-.popup{position:fixed;z-index:50;background:var(--pop);border:1px solid var(--ac);border-radius:12px;padding:.7em;width:min(22em,90vw);box-shadow:var(--sh-pop)}
-.popup b{display:block;margin-bottom:.4em}.popup textarea{min-height:3.5em}
 /* GUIDA */
 .guida{height:100%;display:grid;gap:.6em;grid-template-columns:26fr 40fr 34fr;grid-template-rows:repeat(12,1fr)}
 .g-gomme{grid-column:1;grid-row:1/13}
@@ -132,13 +125,9 @@ body.dev .pallino{display:block}.pallino.ok{background:var(--ok)}.pallino.ko{bac
 /* SETUP */
 .setup{display:grid;gap:.6em;grid-template-columns:minmax(0,60fr) minmax(0,40fr);align-items:start}
 .sc2{display:grid;gap:.6em}
-/* PROVE */
-.prove{max-width:60em;margin:0 auto}.prove h3{margin:1em 0 .3em;color:var(--ac)}
-.prova{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:.7em .9em;margin-bottom:.6em}
-.prova ol{margin:.3em 0 .5em 1.3em;padding:0}
 .imp{max-width:50em;margin:0 auto}
 @media (max-width:900px){.guida{grid-template-columns:1fr 1fr;grid-template-rows:auto}.guida>.w{grid-column:auto!important;grid-row:auto!important;min-height:10em}.sessioni,.setup,.rep{grid-template-columns:1fr}body{overflow:auto}}
-.g-blocco{position:absolute;inset:0;pointer-events:none;border:0;background:transparent;padding:0}.pallino{pointer-events:auto}
+.g-blocco{position:absolute;inset:0;pointer-events:none;border:0;background:transparent;padding:0}
 
 .cmpbox{display:grid;grid-template-columns:1fr 1fr;gap:.8em;margin:.4em 0}.cmpt{width:100%;font-size:.85em}.cmpt td{padding:.15em .3em}.cmpbox select{width:100%}@media (max-width:900px){.cmpbox{grid-template-columns:1fr}}
 
@@ -291,4 +280,5 @@ body.cruscotto #top,body.cruscotto #barra,body.cruscotto #titoloSes,body.cruscot
 #cruscEsci{position:fixed;right:8px;top:8px;z-index:30;opacity:.35;font-size:.8em}#cruscEsci:hover,#cruscEsci:focus-visible{opacity:1}#cruscEsci[hidden]{display:none}
 #cfCard{margin-bottom:.6em}#cfPc .cf-pista svg{max-height:60vh}
 #cfCard{max-width:56em;margin-left:auto;margin-right:auto}
-body.cruscotto .pallino{display:none!important}body.cruscotto .g-carb .tempi{grid-template-columns:repeat(4,1fr)}body.cruscotto .g-carb .tempi div[hidden]{display:none}
+body.cruscotto .g-carb .tempi{grid-template-columns:repeat(4,1fr)}body.cruscotto .g-carb .tempi div[hidden]{display:none}
+.tempi div[hidden]{display:none}

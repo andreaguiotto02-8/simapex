@@ -23,16 +23,13 @@
   <button data-s="pronto">Controllo</button>
   <button data-s="comandi" class="solo-acc">Comandi</button>
   <button data-s="volante">Volante</button>
-  <button data-s="pista" class="solo-dev">Pista</button>
-  <button data-s="prove" class="solo-dev">Prove funzioni</button>
-  <button data-s="community" class="solo-dev">Community</button>
-  <button data-s="lmu" class="solo-dev">LMU</button>
+  <button data-s="pista">Pista</button>
+  <button data-s="community">Gare e calendario</button>
   <button data-s="richieste" id="navRich">Richieste<i class="badge" id="richN" hidden>0</i></button>
   <button data-s="aiuto">Aiuto</button>
   <button data-s="impostazioni">Impostazioni</button>
  </nav>
  <span class="sp"></span>
- <button id="modo" class="modo" title="Cambia tra Gioca e Sviluppo">SVILUPPO</button>
  <button id="intero" title="Schermo intero">⛶</button>
  <button id="chiudi">Chiudi</button>
 </header>
@@ -78,6 +75,9 @@
   <div id="tastiUltimo" class="prontoEsito">Ultimo tasto: nessuno</div>
   <p id="tastiDettaglio" class="mu"></p>
   <p class="mu">Prova: apri un gioco, premi 3 tasti del volante e 3 della tastiera (F6, F7, F8), poi guarda qui.</p></div>
+ <div class="card solo-lmu" id="lmuBox"><h2>Dati di Le Mans Ultimate</h2><p class="mu">Prima volta: in gioco vai su Impostazioni, Gameplay, metti «Enable Plugins» su ON e riavvia il gioco. Qui sotto vedi i dati che Simapex legge dal gioco (solo lettura, il gioco non rallenta).</p>
+  <div id="lmuDati" class="st">Le Mans Ultimate non è aperto.</div>
+  <div class="row"><button id="lmuVer">Prova di 1 minuto</button></div><div id="lmuMsg" class="mu"></div></div>
  <div class="card"><h2>Controllo: pronto a guidare?</h2>
   <div id="prontoEsito" class="prontoEsito">Controllo...</div>
   <div id="prontoLista"></div>
@@ -164,6 +164,8 @@
   <div class="w" data-f="consigli" data-t="Consigli di guida" id="consigliBox"><h3>Consigli di guida e box</h3><div id="boxInfo" class="mu"></div><div id="consigliLista" class="mu">Nessun consiglio ancora: fai qualche giro e dopo ogni giro ti dico dove hai perso di più.</div></div>
   <div class="w" data-f="brmappa" data-t="Mappa: dove perdi"><h3>Mappa: dove guardare</h3><svg id="brMappa" viewBox="0 0 300 300" style="max-width:22em"></svg><div id="brMappaT" class="mu">La mappa compare dopo un giro completo su questa pista.</div></div>
   <div class="card prg" id="riepBox"><h2>Riepilogo dell'ultima sessione: cosa tenere, cosa annullare</h2><div id="riepTesto" class="mu">Dopo la prima sessione qui trovi uscita per uscita cosa ha funzionato.</div><div id="rivTesto" class="mu"></div></div>
+  <div class="card" id="obBox"><h2>Obiettivo su questa pista</h2><div id="obTesto" class="mu">Entra in pista: ti dico l'obiettivo.</div></div>
+  <div class="card" id="comBox"><h2>Tempo da raggiungere (community)</h2><div id="comTesto" class="mu">Ancora nessun tempo salvato per questa pista.</div><details><summary>Inserisci i tempi</summary><div class="row"><input id="comUrl" placeholder="Incolla la pagina dei risultati"><button id="comLeggi">Leggi</button></div><div class="row"><input id="comP" placeholder="Primo 1:34.500" size="10"><input id="comM" placeholder="Mediana 1:36.000" size="10"><input id="comU" placeholder="Ultimo 1:39.000" size="10"><button id="comSalva">Salva</button></div></details></div>
   <div class="card" id="coachBox"><h2>Coach: com'è andata l'ultima sessione</h2><div id="coachTesto" class="mu">Dopo aver guidato qualche giro ti dico dove perdi tempo e UNA cosa da migliorare.</div></div>
   <div class="card solo-acc" id="mappeBox"><h2>Mappa motore e ritmo per questa auto</h2><div id="mappeTesto" class="mu">Entra in pista: appena il programma sa con che auto sei, cerca online cosa fa ogni mappa motore e te lo scrive qui.</div><div class="row"><button id="mappeCerca">Cerca le mappe per questa auto</button></div></div>
  </div>
@@ -212,24 +214,17 @@
  </div>
 </section>
 
-<!-- LE MANS ULTIMATE (solo Sviluppo, in preparazione) -->
-<section id="s-lmu" class="schermo" hidden>
- <div class="card"><h2>Le Mans Ultimate</h2><p class="mu">Prima volta: in gioco vai su Impostazioni, Gameplay, metti «Enable Plugins» su ON e riavvia il gioco. Qui sotto vedi i dati che Simapex legge dal gioco mentre guidi (solo lettura, il gioco non rallenta).</p>
-  <div id="lmuDati" class="st">Le Mans Ultimate non è aperto.</div>
-  <div class="row"><button id="lmuVer">Prova di 1 minuto</button></div><div id="lmuMsg" class="mu"></div></div>
-</section>
 <!-- VOLANTE: il contenuto viene da mappa_volante.py -->
 <section id="s-volante" class="schermo" hidden>
  <div class="imp">__VOLANTE__</div>
 </section>
-<!-- COMMUNITY (solo Sviluppo) -->
+<!-- GARE E CALENDARIO -->
 <section id="s-community" class="schermo" hidden>
- <div class="card scheda" data-scheda="community"><h2>Community e calendario</h2><p class="mu">Gare ACC per PC (GT3/GT4) dei prossimi giorni, con le italiane per prime. «Fattibile» = nei tuoi orari. Sotto c'è il tuo calendario: dopo ogni sessione propongo la prossima.</p></div>
+ <div class="card scheda" data-scheda="community"><h2>Gare e calendario</h2><p class="mu">Gare ACC per PC (GT3/GT4) dei prossimi giorni, con le italiane per prime. «Fattibile» = nei tuoi orari. Sotto c'è il tuo calendario: dopo ogni sessione propongo la prossima.</p></div>
  <div class="card"><h2>Gare in arrivo</h2><div id="evLista" class="mu">Carico...</div><div class="row"><button id="evAgg">Aggiorna</button></div></div>
  <div class="card"><h2>Il mio calendario</h2><div id="calLista" class="mu"></div>
   <div class="row"><input id="calQ" type="datetime-local"><input id="calT" placeholder="Cosa fai (es. Misano, 5 giri)" size="26"><button id="calAdd">Aggiungi</button><button id="calProp">Proponi la prossima</button></div></div>
 </section>
-<!-- PERCORSO (solo Sviluppo) -->
 <!-- PISTA: ingegnere di pista -->
 <section id="s-pista" class="schermo" hidden>
  <div class="imp">
@@ -257,15 +252,6 @@
    <div class="row"><input id="ingDom" type="text" style="flex:1;min-width:14em" placeholder="Scrivi la tua domanda"><button id="ingMic" title="Parla">🎤</button><button class="pri" id="ingChiedi">Chiedi</button></div>
    <div id="ingRis" class="mu"></div>
    <div class="row"><label><input type="checkbox" id="spotOn"> Spotter ACC: avvisa delle macchine vicine</label><label><input type="checkbox" id="spotInv"> Inverti destra e sinistra</label></div></div></div>
- </div>
-</section>
-
-<section id="s-prove" class="schermo" hidden>
- <div class="prove">
-  <div class="card"><h2>Percorso: una giornata in pista come la userai davvero</h2><p><b>Auto:</b> Ferrari 296 GT3, ripartendo da zero. <b>Pista consigliata: Misano.</b> È corta (circa 1'35"), divertente, con tante frenate decise (si vedono bene i blocchi) e curve facili da memorizzare: in un'ora fai molti giri e il circuito si disegna presto.</p><p class="mu">Non devi fare niente di speciale: guida normalmente e usa il programma come faresti in gara. Fai le fasi in ordine. Per ogni punto tocca «Funziona» o «Non funziona» e, se serve, scrivi una nota: i risultati arrivano a Claude da soli. Puoi segnarlo anche direttamente sulle schermate, con il pallino in alto a destra di ogni riquadro.</p><div class="st" id="invioSt"></div></div>
-  <div class="card" id="obBox"><h2>Obiettivo della sessione</h2><div id="obTesto" class="mu">Entra in pista: ti dico l'obiettivo.</div></div>
-  <div class="card" id="comBox"><h2>Tempo da raggiungere (community)</h2><div id="comTesto" class="mu">Ancora nessun tempo salvato per questa pista.</div><div class="row"><input id="comUrl" placeholder="Incolla la pagina dei risultati"><button id="comLeggi">Leggi</button></div><div class="row"><input id="comP" placeholder="Primo 1:34.500" size="10"><input id="comM" placeholder="Mediana 1:36.000" size="10"><input id="comU" placeholder="Ultimo 1:39.000" size="10"><button id="comSalva">Salva</button></div></div>
-  <div id="proveLista"></div>
  </div>
 </section>
 
@@ -322,10 +308,7 @@
    <p>Simapex legge anche F1 25 (con il pacchetto 2026): in F1 vai su Impostazioni → Telemetria, UDP On, indirizzo 127.0.0.1, porta 20777, frequenza 20 Hz o più, formato <b>2025</b>. Se Windows chiede il permesso di rete, premi Consenti. In alto compare «F1 25 collegato». Guida, Sessioni e confronti funzionano come in ACC; i setup di F1 non sono file, quindi qui non vengono creati.</p></div>
 
   <div class="card"><h2>Pista e Box: la tua squadra</h2>
-   <p><b>Box</b> (dove c'era Setup): prima di uscire dici cosa devi fare (prove, qualifica, gara, quanti giri) e il programma prepara il piano: carburante, gomme, mappa motore. Sotto c'è l'assistente per il setup. <b>Pista</b> (per ora solo in Sviluppo): quando esci dai box ti parla l'ingegnere di pista, con messaggi brevi come alla radio, e puoi fargli una domanda scritta.</div>
-
-  <div class="card"><h2>Gioca e Sviluppo</h2>
-   <p><b>Gioca</b> mostra solo le funzioni che abbiamo già verificato. <b>Sviluppo</b> mostra anche quelle ancora da provare: ogni riquadro ha un pallino in alto a destra, e toccandolo segni se funziona o no e puoi scrivere una nota. In Sviluppo c'è anche la sezione <b>Percorso</b>, la giornata di prova guidata. Il tasto in alto a destra cambia modalità.</p></div>
+   <p><b>Box</b> (dove c'era Setup): prima di uscire dici cosa devi fare (prove, qualifica, gara, quanti giri) e il programma prepara il piano: carburante, gomme, mappa motore. Sotto c'è l'assistente per il setup. <b>Pista</b> (nel menu): quando esci dai box ti parla l'ingegnere di pista, con messaggi brevi come alla radio; lì scegli voce, volume e tasti, e puoi fargli una domanda scritta.</p></div>
 
   <div class="card"><h2>Impostazioni e aggiornamenti</h2>
    <p>In Impostazioni incolli le chiavi che servono per parlare con Claude e per mandare i risultati. Quando c'è una versione nuova, il programma si aggiorna da solo all'apertura: compare «Sto aggiornando…» e si riapre. Il numero della versione è in alto, accanto al nome.</p></div>
@@ -345,7 +328,7 @@
   <div class="card" id="claudeBox"><h2>Collegamento a Claude (API)</h2><p class="mu" id="claudeSt"></p><div class="row"><input id="claudeChiave" type="password" autocomplete="off" placeholder="Incolla qui la chiave sk-ant-..."><button class="pri" id="claudeSalva">Salva</button><button id="claudeProva">Prova</button></div><div class="st" id="claudeMsg"></div></div>
   <div class="card" id="motoreBox"><h2>Motore dei consigli</h2><p class="mu" id="motoreSt"></p><div class="row"><button id="motoreClaude">Claude</button><button id="motoreGemini">Gemini (gratis)</button></div><div class="row"><input id="geminiChiave" type="password" autocomplete="off" placeholder="Incolla qui la chiave Gemini (resta solo su questo PC)"><button class="pri" id="geminiSalva">Salva</button></div><div class="st" id="motoreMsg"></div></div>
   <div class="card" id="chiaveBox"><h2>Chiave di accesso per l'invio</h2><p class="mu">Serve per mandare i risultati a Claude. Incolla la chiave di GitHub.</p><div class="row"><input id="chiave" type="password" autocomplete="off" placeholder="Incolla qui la chiave"><button class="pri" id="salvaChiave">Salva</button></div><div class="st" id="chiaveMsg"></div></div>
-  <div class="card"><h2>Invio dei risultati</h2><div class="row"><button class="pri" id="invia">Invia a Claude adesso</button><button id="azzera">Azzera il percorso</button></div><div class="st" id="copiato"></div></div>
+  <div class="card"><h2>Qualcosa non va?</h2><p class="mu">Scrivi qui cosa non funziona o cosa vorresti diverso: arriva a Claude con i dati.</p><textarea id="noteGen" rows="3" placeholder="Commento libero"></textarea><div class="row"><button class="pri" id="invia">Invia a Claude adesso</button></div><div class="st" id="copiato"></div><div class="st" id="invioSt"></div></div>
  </div>
 </section>
 </main>
