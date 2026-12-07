@@ -59,8 +59,8 @@ section[hidden]{display:none}[hidden]{display:none!important}
 <script src="confronto.js"></script>
 <script>
 "use strict";
-const VER='0.66.0',PCV='__VERSIONE__';
-const NOVITA=['Il telefono ora comanda Simapex sul PC: Box, Setup da fare, Carriera e Impostazioni, con tasti grandi.','Si collega una volta sola: inquadra il codice che trovi sul PC in Impostazioni → Telefono.','Nuovo confronto giri sul disegno della pista, con i 3 punti dove perdi di più.','Fuori casa o a PC spento puoi sempre rivedere piste, giri, carriera e setup.'];
+const VER='0.67.0',PCV='__VERSIONE__';
+const NOVITA=['L’ingegnere ai box legge il setup nuovo e il telefono apre da solo la lista.','Radio rifatta: risposte brevi con i dati veri, e se promette un avviso lo mantiene.','Il telefono ora comanda Simapex sul PC: Box, Setup da fare, Carriera e Impostazioni, con tasti grandi.','Si collega una volta sola: inquadra il codice che trovi sul PC in Impostazioni → Telefono.','Nuovo confronto giri sul disegno della pista, con i 3 punti dove perdi di più.','Fuori casa o a PC spento puoi sempre rivedere piste, giri, carriera e setup.'];
 const $=s=>document.getElementById(s),esc=ConfrontoSX.esc,ms=ConfrontoSX.tempo,bello=ConfrontoSX.bello;
 const leggo=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}};
 const scrivo=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -89,7 +89,7 @@ function novita(){if(leggo('sx_nov','')===VER)return;$('novV').textContent=VER;$
  const chiudi=()=>{$('novita').hidden=true;scrivo('sx_nov',VER)};$('novOk').onclick=chiudi;$('novita').onclick=e=>{if(e.target.id==='novita')chiudi()}}
 
 /* =================== COMANDO (pagina servita dal PC) =================== */
-let CHIAVE='',ES=null,VISTA={},STATO={},AD=null,DF=null,dfK=null,ultimoEvento=0,primaVolta=true,domandaId='',confrontoAggiorna=null,carSel=new Set(),carDom='';
+let annVisto=null,CHIAVE='',ES=null,VISTA={},STATO={},AD=null,DF=null,dfK=null,ultimoEvento=0,primaVolta=true,domandaId='',confrontoAggiorna=null,carSel=new Set(),carDom='';
 const aperti=new Set();
 async function api(url,corpo){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),url.indexOf('/api/ingegnere')===0?30000:8000);
  try{const r=await fetch(url,{method:corpo!==undefined?'POST':'GET',headers:{'X-Simapex':CHIAVE},body:corpo!==undefined?JSON.stringify(corpo):undefined,cache:'no-store',signal:ctl.signal});
@@ -99,7 +99,7 @@ function stato(si){const c=$('col');c.hidden=false;c.className='pill '+(si?'si':
 function comanda(patch){return api('/api/m/vista',patch).then(v=>{VISTA=v;stato(true)}).catch(()=>{stato(false)})}
 function collega(){if(ES)ES.close();ES=new EventSource('/api/m/eventi?t='+encodeURIComponent(CHIAVE));ultimoEvento=Date.now();
  ES.addEventListener('vista',e=>{ultimoEvento=Date.now();stato(true);ricevi(JSON.parse(e.data))});
- ES.addEventListener('stato',e=>{ultimoEvento=Date.now();stato(true);const prima=STATO.in_pista;STATO=JSON.parse(e.data);disegnaLive();if(prima&&!STATO.in_pista)apri(TAB)});
+ ES.addEventListener('stato',e=>{ultimoEvento=Date.now();stato(true);const prima=STATO.in_pista;STATO=JSON.parse(e.data);disegnaLive();if(STATO.annuncio&&STATO.annuncio!==annVisto){annVisto=STATO.annuncio;if(Date.now()-annVisto<600000&&!STATO.in_pista){vai('setup');avviso("Setup: l'ingegnere te lo sta leggendo.");setTimeout(()=>avviso(""),9000)}}if(prima&&!STATO.in_pista)apri(TAB)});
  ES.onerror=()=>stato(false);
  if(primaVolta){primaVolta=false;const segui=leggo('sx_segui','')==='1';comanda({segui,cruscotto:!segui})}}
 setInterval(()=>{if(SUL_PC&&CHIAVE&&!document.hidden&&Date.now()-ultimoEvento>6000){stato(false);collega()}},3000);
@@ -138,7 +138,7 @@ function disegnaSetup(){const el=$('s-setup');if(!el||!DF)return;const D=DF;
   <div class="due"><button class="grande" data-passo="-1" ${i<=0?'disabled':''}>◀ Indietro</button><button class="grande pri" data-passo="1" ${i>=P.length-1?'disabled':''}>${i<0?'Leggi ▶':'Avanti ▶'}</button></div>
   <div class="due"><button class="grande" data-df="fatto">✓ Fatto</button><button data-df="salta">Non la faccio</button></div>
   <div class="card">${P.map((x,n)=>`<div class="lp ${n===i?'ora':n<i?'fatta':''}"><span>${x.n||'•'}</span><span>${esc(x.t)}: ${esc(x.v)}</span></div>`).join('')}</div>`}
- else{h+=D.guidabile?'<div class="card passo"><b>Auto guidabile.</b>Non cambiare niente.</div>':`<div class="card passo">${D.giri_ora>=2?'Rientra ai box: preparo le modifiche.':'Fai 2 o 3 giri e rientra ai box.<small>Giri di questa uscita: '+esc(D.giri_ora)+'</small>'}</div>`;
+ else{h+=D.detto?`<div class="card passo"><b>${esc(D.detto)}</b></div>`:D.guidabile?'<div class="card passo"><b>Auto guidabile.</b>Non cambiare niente.</div>':`<div class="card passo">${D.giri_ora>=2?'Rientra ai box: preparo le modifiche.':'Fai 2 o 3 giri e rientra ai box.<small>Giri di questa uscita: '+esc(D.giri_ora)+'</small>'}</div>`;
   if(!D.storia.length)h+='<button class="pri grande largo" data-df="partenza">Prepara il setup di partenza</button>';
   if(D.giri_ora>=2)h+='<button class="grande largo" style="margin-top:8px" data-df="analizza">Analizza adesso</button>';
   h+=`<div class="card" style="margin-top:10px"><b>Cosa funziona:</b> ${esc(D.funziona)}<br><b>Da provare:</b> ${esc(D.prova)}</div>`}

@@ -13,7 +13,7 @@ from . import squadra, aggiorna, analisi, assistente, assistente_f1, claude_api,
 from . import circuito, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
+from . import box_radio, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import confronto, consulta, rete
@@ -477,7 +477,12 @@ _squadra = [None]
 def box_squadra():
     if _squadra[0] is None:
         _squadra[0] = squadra.Squadra(cartella_dati())
+        _squadra[0].al_confermato = lambda gioco, nome: corso.salva_setup(cartella_dati(), gioco, nome)
+        _squadra[0].consumo = consumo_per_giro
     return _squadra[0]
+
+
+_avvisi = box_radio.Avvisi()      # le promesse dell'ingegnere («ti avviso io»)
 
 
 def vista_squadra():
@@ -759,6 +764,11 @@ def _campionatore():
                 misure().alimenta(d, lunghezza_pista(d.get("pista")) if tick % 50 == 0 or d.get("pista") in _lunghezze else None)
             except Exception:
                 pass
+            if _avvisi.attivi and tick % 5 == 0:
+                try:
+                    _avvisi.alimenta(d, _giri_di(d), tracce_giri().consiglio, consumo_per_giro(d.get("auto"), d.get("pista")))
+                except Exception:
+                    scrivi_log(traceback.format_exc())
             r = ruota_bloccata(d)
             if r is not None:
                 _blocco.update(t=time.time(), ruota=r)
@@ -963,35 +973,46 @@ def radio_scalda():
     threading.Thread(target=f, daemon=True).start()
 
 
+def _giri_di(st):
+    return [g for g in misure().giri if g.get("auto") == st.get("auto") and g.get("pista") == st.get("pista")][-30:]
+
+
 def _contesto_radio():
     st = dict(_lettore.stato())
     cart = cartella_dati()
-    auto, pista, gioco = st.get("auto"), st.get("pista"), st.get("gioco") or "ACC"
-    giri, setup, nome, file_setup = [], None, "", ""
+    gioco = st.get("gioco") or "ACC"
+    fatti, setup, nome = [], [], ""
     try:
-        giri = [g for g in misure().giri if g.get("auto") == auto and g.get("pista") == pista][-30:]
-        if st.get("collegato"):
-            cons = consumo_per_giro(auto, pista)
-            st["consumo_giro"] = cons
-            st["giri_stimati"] = round((st.get("carburante") or 0) / cons, 1) if cons else None
-            st["consiglio_guida"] = tracce_giri().consiglio
         nome = corso.nome_setup(cart, gioco)
-        if gioco == "ACC" and auto and pista:
-            el = elenco_setup()
-            miei = [f for f in el["file"] if f["auto"] == auto and f["pista"].lower() == str(pista).lower() and f["valido"]]
-            if miei:
-                f = max(miei, key=lambda x: x["modificato"])
-                file_setup = f["nome"][:-5]
-                with open(os.path.join(el["cartella"], f["auto"], f["pista"], f["nome"]), "r", encoding="utf-8-sig") as fh:
-                    d = json.load(fh)
-                setup = json.dumps({k: d.get(k) for k in ("basicSetup", "advancedSetup")}, separators=(",", ":"))
+        if st.get("collegato"):
+            st["consumo_giro"] = consumo_per_giro(st.get("auto"), st.get("pista"))
+            st["delta_ms"] = tracce_giri().delta_live(st)
+            setup = box_squadra().per_radio(st)
+        fatti = box_radio.scheda(st, _giri_di(st), tracce_giri().consiglio if st.get("collegato") else None, tracce.N // tracce.PER)
     except Exception:
         scrivi_log("radio AI: contesto incompleto: " + traceback.format_exc().splitlines()[-1])
-    nome = nome or file_setup
-    titolo = radio_ai.titolo_memoria(nome, st.get("nome_pista") or pista, st.get("nome_auto") or auto)
+    titolo = radio_ai.titolo_memoria(nome, st.get("nome_pista") or st.get("pista"), st.get("nome_auto") or st.get("auto"))
     memoria = radio_ai.Memoria(_file_radio("radio_memoria.json"))
-    testo, in_pista = radio_ai.contesto(st if st.get("collegato") else {"gioco": gioco}, giri, setup, nome, memoria.turni(titolo))
+    testo, in_pista = radio_ai.contesto(st if st.get("collegato") else {"gioco": gioco}, fatti, setup, memoria.turni(titolo))
     return testo, in_pista, titolo, st
+
+
+def radio_azioni(st, v, in_pista):
+    """Quello che l'ingegnere ha capito di dover fare: annotare, preparare il setup, avvisare."""
+    try:
+        if v.get("avvisa"):
+            _avvisi.chiedi(v["avvisa"])
+        if not st.get("collegato"):
+            return
+        sq = box_squadra()
+        if v.get("azione") == "annulla_setup":
+            sq.annulla()
+            return
+        annotato = sq.sensazione(st, v.get("sensazione") or [])
+        if not in_pista and (v.get("azione") == "prepara_setup" or annotato and v.get("tipo") != "domanda"):
+            sq.prepara_ora(st)
+    except Exception:
+        scrivi_log("radio AI: azione non riuscita: " + traceback.format_exc())
 
 
 def radio_ai_eventi(wav, info):
@@ -1012,6 +1033,10 @@ def radio_ai_eventi(wav, info):
             else:
                 voce.update(tipo=v["tipo"], radio=v["radio"][:300], capito=v["capito"][:300], modello=v["modello"],
                             ms_primo=v["ms_primo"], ms_frase=v["ms_frase"], ms_totale=v["ms_totale"])
+                for k in ("sensazione", "azione", "avvisa"):
+                    if v.get(k):
+                        voce[k] = v[k]
+                radio_azioni(st, v, in_pista)
                 with _radio_ai_lock:
                     _radio_ai_attesa[ident] = {"titolo": titolo, "capito": v["capito"], "radio": v["radio"], "tipo": v["tipo"]}
                     for k in sorted(_radio_ai_attesa)[:-10]:
@@ -1094,7 +1119,7 @@ def stato_breve():
             _cache_breve["d"] = {"collegato": bool(st.get("collegato")), "gioco": st.get("gioco") or gioco_aperto() or "",
                                  "auto": st.get("nome_auto") or st.get("auto") or "", "pista": st.get("nome_pista") or st.get("pista") or "",
                                  "in_pista": bool(st.get("collegato") and not st.get("in_box") and (st.get("velocita") or 0) > 20),
-                                 "giro": st.get("giri_completati")}
+                                 "giro": st.get("giri_completati"), "annuncio": (box_squadra().annuncio or {}).get("id")}
         except Exception:
             pass
         _cache_breve["t"] = time.time()
@@ -1409,6 +1434,8 @@ class Gestore(BaseHTTPRequestHandler):
                 d["radio_coach"] = misure().msg
                 d["staccate"] = misure().staccate(d.get("auto"), d.get("pista")) if d.get("collegato") else None
                 d["radio_fine"] = misure().fine
+                d["annuncio"] = box_squadra().annuncio
+                d["radio_avviso"] = _avvisi.msg
                 d["funzioni"] = funzioni()
                 d["radio_ai"] = bool(chiave_radio())
                 d["ptt"] = _ptt.premuto
@@ -1932,6 +1959,8 @@ class Gestore(BaseHTTPRequestHandler):
                 v = vista_squadra()
                 if azione == "partenza" and not v.get("vuoto"):
                     sq.partenza(v["info"])
+                elif azione == "sentito":
+                    sq.sentito(x.get("id"))
                 elif azione == "analizza":
                     sq.analizza_adesso()
                 elif azione in ("fatto", "salta"):

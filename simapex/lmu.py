@@ -186,6 +186,7 @@ def decodifica(leggi, riga_nota=None):
         "cartella_utente": _txt(leggi(Memoria.paths.offset, MAX_PERCORSO)),
         "gas": _num(t.mFilteredThrottle, 2), "freno": _num(t.mFilteredBrake, 2),
         "tc": t.mTC, "abs": t.mABS, "mappa": t.mMotorMap, "ripartizione_freno": _num((1 - t.mRearBrakeBias) * 100, 1),
+        "gap_davanti": _num(t.mTimeGapCarAhead, 2), "gap_dietro": _num(t.mTimeGapCarBehind, 2),
         "giro_annullato": bool(t.mLapInvalidated), "delta_migliore": _num(t.mDeltaBest),
         "gomme": [{"pressione": _num(w.mPressure, 1), "temp": _num(sum(w.mTemperature) / 3 - 273.15, 1),
                    "usura": _num((1 - w.mWear) * 100 if w.mWear <= 1 else None, 1), "freno": _num(w.mBrakeTemp, 0)}
@@ -278,6 +279,9 @@ def comune(d):
     }
     out["ultimo_giro"] = formatta_tempo(out["ultimo_giro_ms"])
     out["miglior_giro"] = formatta_tempo(out["miglior_giro_ms"])
+    for k, nome in (("gap_davanti", "gap_lmu_davanti_ms"), ("gap_dietro", "gap_lmu_dietro_ms")):
+        if d.get(k) and 0 < abs(d[k]) < 600:
+            out[nome] = _ms(abs(d[k]))
     if lung and lung > 100:
         out["lunghezza_m"] = round(lung)
     if lung and dist is not None and lung > 100:

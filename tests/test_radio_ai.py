@@ -38,7 +38,7 @@ class TestRadioAi(unittest.TestCase):
             t = radio_ai.titolo_memoria("base", "Spa", "296")
             m.aggiungi(t, "sottosterzo", "Barra davanti meno uno.", ora=1000)
             testo, in_pista = radio_ai.contesto({"collegato": True, "velocita": 200, "nome_pista": "Spa"},
-                                                [{"tempo_ms": 109657}], None, "base", m.turni(t, ora=1100))
+                                                ["TEMPI: ultimo 1:49.657"], [], m.turni(t, ora=1100))
             self.assertTrue(in_pista)
             self.assertIn("1:49.657", testo)
             self.assertIn("Barra davanti meno uno.", testo)

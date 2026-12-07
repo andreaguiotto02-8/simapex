@@ -88,6 +88,9 @@ def decodifica_physics(b):
         out["vel_ruote"] = [round(x, 2) for x in _4f(b, 104)]   # rad/s
         out["vettore_vel"] = [round(_f(b, 32), 2), round(_f(b, 40), 2)]   # velocità nel mondo (x, z) in m/s
         out["abs"] = round(_f(b, 252), 2)
+        danni = [_f(b, 224 + 4 * i) for i in range(5)]       # carrozzeria: davanti, dietro, sx, dx, centro (da verificare)
+        if all(0 <= x < 10000 for x in danni):
+            out["danni"] = [round(x, 1) for x in danni]
         out["alt_terra"] = [round(_f(b, 268), 4), round(_f(b, 272), 4)]   # metri: davanti, dietro
         out["imbardata"] = round(_f(b, 300), 4)    # rotazione dell'auto, rad/s
         out["temp_aria"] = round(_f(b, 288), 1)
@@ -113,6 +116,12 @@ def decodifica_graphics(b):
         tl = _f(b, 152)          # tempo rimasto nella sessione, in ms (offset da verificare con guida reale)
         if 0 < tl < 86400000:
             out["tempo_rimasto_s"] = round(tl / 1000.0)
+        if len(b) >= 1288:       # regolazioni dal volante (offset da verificare con guida reale)
+            tc, mappa, abs_, cons = _i(b, 1268), _i(b, 1276), _i(b, 1280), _f(b, 1284)
+            if 0 <= tc <= 20 and 0 <= abs_ <= 20 and 0 <= mappa <= 20:
+                out["tc"], out["abs_livello"], out["mappa_motore"] = tc, abs_, mappa + 1
+            if 0.3 < cons < 20:
+                out["consumo_gioco"] = round(cons, 2)
         nl = _i(b, 172)          # giri totali della sessione (0 se a tempo)
         if 0 < nl < 500:
             out["giri_totali"] = nl

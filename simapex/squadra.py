@@ -57,7 +57,7 @@ class Raccolta:
         if self.chiave is None:
             self.chiave, self._gc = k, gc
             self.info = {"gioco": k[0], "auto": k[1], "pista": k[2], "nome_auto": d.get("nome_auto"),
-                         "nome_pista": d.get("nome_pista"), "classe": d.get("classe")}
+                         "nome_pista": d.get("nome_pista"), "classe": d.get("classe"), "sessione": d.get("sessione")}
         if gc is not None and self._gc is not None and gc > self._gc:
             self.giri += 1          # anche il giro di lancio conta: ha comunque dati buoni
         self._gc = gc
@@ -161,6 +161,49 @@ TESTI = {
     "tocca_ant": "Il muso tocca terra ad alta velocità.",
     "tocca_post": "Il posteriore tocca terra ad alta velocità.",
 }
+# quello che Otto può dire alla radio e che la telemetria non misura da sola
+TESTI.update({"nervosa_veloce": "Auto nervosa alle alte velocità.", "pressioni_basse": "Pressioni basse.",
+              "pressioni_alte": "Pressioni alte."})
+# le sensazioni che l'ingegnere riconosce (le altre parole del verdetto: va_bene, meglio, peggio)
+SENSAZIONI = ("sotto_ingresso", "sotto_centro", "sotto_uscita", "sovra_ingresso", "sovra_centro", "sovra_uscita",
+              "instab_frenata", "blocco_ant", "blocco_post", "trazione", "nervosa_veloce", "pressioni_basse",
+              "pressioni_alte", "tocca_ant", "tocca_post", "va_bene", "meglio", "peggio")
+OPPOSTI = {"sotto_ingresso": ("sovra_ingresso", "instab_frenata"), "sotto_centro": ("sovra_centro",), "sotto_uscita": ("sovra_uscita",),
+           "sovra_ingresso": ("sotto_ingresso",), "sovra_centro": ("sotto_centro",), "sovra_uscita": ("sotto_uscita",),
+           "instab_frenata": ("sotto_ingresso",), "nervosa_veloce": (), "pressioni_basse": ("pressioni",), "pressioni_alte": ("pressioni",)}
+# cosa dovrebbe sentire Otto rispetto a prima: (parametro, verso)
+SENTI = {
+    ("ala", 1): "Dietro più piantato nel veloce, un filo meno di velocità in rettilineo.",
+    ("ala", -1): "Più veloce in rettilineo, ma il dietro è più leggero nel veloce.",
+    ("ala_ant", 1): "Il muso entra più deciso; nei curvoni il dietro può muoversi di più.",
+    ("ala_ant", -1): "Auto più calma nel veloce, un po' meno inserimento.",
+    ("barra_ant", 1): "Più pronta nei cambi di direzione, un filo più larga a centro curva.",
+    ("barra_ant", -1): "Il davanti tiene di più a centro curva, lo sterzo è un po' più morbido.",
+    ("barra_post", 1): "Gira di più a centro curva, ma in uscita devi dosare il gas.",
+    ("barra_post", -1): "Più trazione e un dietro più tranquillo in uscita.",
+    ("diff", 1): "Più stabile in frenata e rilascio, gira un po' meno a centro curva.",
+    ("diff", -1): "Gira meglio a centro curva, in staccata il dietro è più libero.",
+    ("bil", 1): "Dietro più stabile in staccata; non esagerare col pedale o blocchi davanti.",
+    ("bil", -1): "Entra meglio in staccata; se il dietro si muove, dimmelo.",
+    ("tc", 1): "Meno pattinamento in uscita, spinta un filo più morbida.",
+    ("tc", -1): "Più spinta in uscita, ma il gas va dosato.",
+    ("abs", 1): "Meno bloccaggi, staccata più sicura.",
+    ("abs", -1): "Freno più diretto, ma blocchi più facilmente.",
+    ("press", 1): "A caldo la macchina risponde più pronta; i primi due giri con calma.",
+    ("press", -1): "A caldo più aderenza, sterzo un po' meno secco; i primi due giri con calma.",
+    ("alt_ant", 1): "Il muso non tocca più, un filo meno di inserimento.",
+    ("alt_ant", -1): "Più inserimento, attento ai cordoli.",
+    ("alt_post", 1): "Il dietro non tocca più e gira un po' di più.",
+    ("alt_post", -1): "Più stabile nel veloce, gira un po' meno nel lento.",
+}
+SENTI_F1 = {("diff", -1): "In uscita il dietro è più dolce quando dai gas.", ("diff", 1): "Più spinta in uscita, ma il gas va dosato."}
+
+
+def senti(gioco, ident, passi):
+    k = ("press" if ident.startswith("press") else ident, 1 if passi > 0 else -1)
+    return (SENTI_F1.get(k) if gioco == F1 else None) or SENTI.get(k, "")
+
+
 # prima quello che rende l'auto imprevedibile, poi il resto
 PRIORITA = ["pressioni", "instab_frenata", "sovra_ingresso", "sovra_uscita", "sovra_centro", "tocca_ant", "tocca_post",
             "blocco_post", "blocco_ant", "trazione", "gomme_calde_post", "gomme_calde_ant", "sotto_ingresso",
@@ -249,6 +292,7 @@ RIMEDI = {
     "gomme_calde_post": [("barra_post", -1), ("tc", 1)],
     "tocca_ant": [("alt_ant", 1)],
     "tocca_post": [("alt_post", 1)],
+    "nervosa_veloce": [("ala", 1), ("barra_post", -1)],
 }
 # setup di partenza: regole generali «prima stabile, poi veloce» per classe
 PARTENZA = {
@@ -260,6 +304,7 @@ PARTENZA = {
          ("barra_post", -1, "Dietro più morbido: più aderenza in uscita."), ("diff", -1, "Gas più dolce sulle ruote dietro in uscita.")],
 }
 
+POSIZIONI = ("anteriore sinistra", "anteriore destra", "posteriore sinistra", "posteriore destra")
 # gioco -> parametro -> (ordine nel menu del gioco, voce di menu, chiave nel gioco, passo)
 MENU = {
     ACC: {
@@ -299,7 +344,11 @@ MENU = {
         "bil": (40, "Freni > Ripartizione freni anteriore", "ripartizione freni % anteriore", 1),
     },
 }
+for _i, _p in enumerate(POSIZIONI):
+    MENU[LMU]["press%d" % _i] = (5 + _i, "Gomme > Pressione " + _p, None, 1)
+    MENU[F1]["press%d" % _i] = (50 + _i, "Gomme > Pressione " + _p, None, 0.1)
 PICCOLE = ("bil", "tc", "abs", "press0", "press1", "press2", "press3")
+VOLANTE = ("tc", "abs", "bil")          # le cambia Otto mentre guida, anche a parco chiuso
 
 
 def _senza_abs(classe):
@@ -311,11 +360,14 @@ def scegli(diag, gioco, classe=None, vietate=(), sapere=None):
     sapere = sapere or {}
     scelte, usati = [], set()
     for p in diag["problemi"]:
-        if len(scelte) >= MAX_MODIFICHE:
+        if len({s["gruppo"] for s in scelte}) >= MAX_MODIFICHE:
             break
-        if p["id"] == "pressioni":
-            for i, click in sorted((diag["extra"].get("pressioni") or {}).get("click", {}).items()):
-                if click:
+        if p["id"] in ("pressioni", "pressioni_basse", "pressioni_alte"):
+            misurate = (diag["extra"].get("pressioni") or {}).get("click", {})
+            if p["id"] != "pressioni":          # detto da Otto: due scatti su tutte e quattro
+                misurate = {i: 2 if p["id"] == "pressioni_basse" else -2 for i in range(4)}
+            for i, click in sorted(misurate.items()):
+                if click and "press%d" % int(i) not in usati and "press%d" % int(i) in MENU[gioco]:
                     scelte.append({"id": "press%d" % int(i), "passi": click, "motivo": p["testo"], "gruppo": "pressioni"})
                     usati.add("press%d" % int(i))
             continue
@@ -328,9 +380,6 @@ def scegli(diag, gioco, classe=None, vietate=(), sapere=None):
             k, v = candidati[0]
             scelte.append({"id": k, "passi": v, "motivo": p["testo"], "gruppo": k})
             usati.add(k)
-        # le quattro pressioni contano come una modifica sola
-        if len({s["gruppo"] for s in scelte}) >= MAX_MODIFICHE:
-            break
     return scelte
 
 
@@ -412,6 +461,28 @@ def valori_lmu(cartella_utente, nome):
     return {}
 
 
+CIFRE = ("zero", "uno", "due", "tre", "quattro", "cinque", "sei", "sette", "otto", "nove")
+
+
+def nome_voce(nome):
+    """«SMX-Monza-02» detto in modo che si capisca: «S M X, Monza, zero due»."""
+    m = re.match(r"^SMX-(.+)-(\d+)$", str(nome or ""))
+    if not m:
+        return str(nome or "quello che hai")
+    return "S M X, %s, %s" % (m.group(1), " ".join(CIFRE[int(x)] for x in m.group(2)))
+
+
+def valore_voce(gioco, m):
+    """«da 4 a 5» se si conosce il valore del gioco, altrimenti «2 scatti in più»."""
+    if m["attuale"] != "quello che vedi" and not (gioco == ACC and str(m["attuale"]).startswith("scatto")) \
+            and not str(m["nuovo"]).startswith(("+", "−")):
+        return ("da %s a %s" % (m["attuale"], m["nuovo"])).replace(".", ",")
+    d = m.get("delta") or m.get("passi") or 0
+    n = _num(abs(d)).replace(".", ",")
+    unita = "" if gioco == F1 or m["id"] == "bil" and gioco == LMU else (" scatto" if abs(d) == 1 else " scatti")
+    return "%s%s in %s" % ("uno" if n == "1" else n, unita, "più" if d > 0 else "meno")
+
+
 def _num(x):
     return ("%.2f" % x).rstrip("0").rstrip(".") if isinstance(x, float) else str(x)
 
@@ -419,7 +490,7 @@ def _num(x):
 def riga_modifica(gioco, m, contesto, scritte=None):
     """Una modifica come la vede Otto: voce del menu, valore attuale, valore nuovo."""
     ordine, voce, chiave, passo = MENU[gioco][m["id"]]
-    delta = m["passi"] * (1 if m["id"].startswith("press") else passo)
+    delta = m["passi"] * passo
     unita = "" if gioco == F1 or m["id"] == "bil" and gioco == LMU else (" scatto" if abs(delta) == 1 else " scatti")
     attuale, nuovo = None, "%s%s%s" % ("+" if delta > 0 else "−", _num(abs(delta)), unita)
     if gioco == ACC and scritte is not None and chiave in scritte:
@@ -442,7 +513,8 @@ def riga_modifica(gioco, m, contesto, scritte=None):
     # in ACC elettronica e altezze si regolano nel gioco: il file non le tocca
     a_mano = gioco != ACC or chiave is None or (scritte is not None and chiave not in scritte)
     return {"id": m["id"], "passi": m["passi"], "ordine": ordine, "voce": voce, "attuale": attuale or "quello che vedi",
-            "nuovo": nuovo, "motivo": m["motivo"], "a_mano": a_mano}
+            "nuovo": nuovo, "motivo": m["motivo"], "a_mano": a_mano, "delta": round(delta, 2),
+            "senti": senti(gioco, m["id"], m["passi"])}
 
 
 # ---------------------------------------------------------------- stato su disco e ciclo
@@ -452,6 +524,10 @@ class Squadra:
         self.file = os.path.join(cartella, "setup_squadra.json")
         self.raccolta = Raccolta()
         self.live = {}            # ultimi dati utili del gioco (valori attuali)
+        self.annuncio = None      # quello che l'ingegnere legge con calma ai box
+        self.al_confermato = None # (gioco, nome) quando il setup nuovo è in uso
+        self.consumo = None       # funzione (auto, pista) -> litri a giro
+        self._fuori = False       # è uscito in pista e non è ancora rientrato
         self._l = threading.RLock()
         try:
             with open(self.file, "r", encoding="utf-8") as f:
@@ -480,11 +556,212 @@ class Squadra:
     def alimenta(self, d):
         """Chiamata dal campionatore. Il conto vero si fa solo quando l'uscita è finita (auto ai box)."""
         with self._l:
-            if d.get("collegato"):
+            collegato = bool(d.get("collegato"))
+            if collegato:
                 self.live = d
+            if (collegato and not self._fuori and not d.get("in_box") and (d.get("velocita") or 0) > 40
+                    and d.get("stato_codice") in (None, 2)):
+                self._fuori = True
+                self._uscito(d)
+            letti = len(self.raccolta.campioni)
             u = self.raccolta.alimenta(d)
-            if u:
+            if collegato and d.get("in_box") and self._fuori:
+                self._fuori = False
+                self.rientro(d, u, letti)
+            elif u:
                 self.uscita(u)
+            if not collegato:
+                self._fuori = False
+
+    def _uscito(self, d):
+        """Torna in pista: se il setup nuovo gli è stato letto ai box, lo consideriamo caricato."""
+        c = self.d["combo"].get("%s|%s|%s" % (d.get("gioco") or ACC, d.get("auto"), d.get("pista")))
+        if c and c.get("da_fare") and c.get("sentito") and not c["da_fare"].get("errore"):
+            self.d["ultima"] = "%s|%s|%s" % (d.get("gioco") or ACC, d.get("auto"), d.get("pista"))
+            r = self.conferma(True)
+            if r and self.al_confermato:
+                self.al_confermato(r["gioco"], r["nome"])
+        self.annuncio = None
+
+    @staticmethod
+    def _info(d):
+        info = {x: d.get(x) for x in ("auto", "pista", "nome_auto", "nome_pista", "classe", "sessione")}
+        info["gioco"] = d.get("gioco") or ACC
+        return info
+
+    def parco_chiuso(self, info):
+        return info.get("sessione") == 2 or info.get("gioco") == F1 and info.get("sessione") == 1
+
+    def rientro(self, d, u, letti=0):
+        """Ai box: si prepara il setup nuovo (o si dice che va bene così) e si compone quello che l'ingegnere dice."""
+        info = self._info(d)
+        if info["gioco"] not in MENU or not info.get("auto") or not info.get("pista"):
+            return
+        c = self._combo(info)
+        detti = c.get("sensazioni") or []
+        if not u and not detti and letti < 300:      # solo un passaggio: niente da dire
+            return
+        if self.parco_chiuso(info):
+            c.pop("sensazioni", None)
+            diag = diagnosi(u) if u else None
+            ids = [x for x in detti if x in RIMEDI] + [p["id"] for p in (diag or {}).get("problemi", [])]
+            self._parco(c, ids)
+        else:
+            if u or detti:
+                self.uscita(u or {"info": info, "campioni": [], "giri": 0})
+            self._annuncia(c, pochi=not u and not detti)
+        self._salva()
+
+    def sensazione(self, d, ids):
+        """Quello che Otto dice alla radio: resta in nota fino al prossimo setup."""
+        info = self._info(d)
+        ids = [x for x in ids if x in SENSAZIONI]
+        if not ids or info["gioco"] not in MENU or not info.get("auto") or not info.get("pista"):
+            return False
+        with self._l:
+            c = self._combo(info)
+            tutte = [x for x in c.get("sensazioni") or [] if x not in ids
+                     and not any(x in OPPOSTI.get(i, ()) or i in OPPOSTI.get(x, ()) for i in ids)]
+            c["sensazioni"] = (tutte + ids)[-6:]
+            self._salva()
+        return True
+
+    def prepara_ora(self, d):
+        """Otto è fermo ai box e chiede il setup: si prepara subito con quello che ha detto."""
+        info = self._info(d)
+        if info["gioco"] not in MENU or not info.get("auto") or not info.get("pista"):
+            return False
+        with self._l:
+            c = self._combo(info)
+            if self.parco_chiuso(info):
+                self._parco(c, [x for x in c.pop("sensazioni", []) if x in RIMEDI])
+            elif c.get("sensazioni"):
+                self.uscita({"info": info, "campioni": [], "giri": 0})
+                self._annuncia(c)
+            else:
+                if not c.get("da_fare") and not c["passi"] and not c.get("diagnosi"):
+                    self.partenza(info)
+                self._annuncia(c)
+            self._salva()
+        return True
+
+    def annulla(self):
+        """«Non l'ho caricato»: il setup proposto non conta come provato."""
+        with self._l:
+            c = self.d["combo"].get(self.d.get("ultima") or "")
+            if not c:
+                return False
+            if c.get("da_fare"):
+                c["da_fare"] = None
+            elif c["passi"] and c["passi"][-1]["esito"] is None:
+                c["caricato"] = c["passi"].pop()["da"]
+            else:
+                return False
+            self.annuncio = None
+            self._salva()
+            return True
+
+    def sentito(self, ident):
+        with self._l:
+            c = self.d["combo"].get(self.d.get("ultima") or "")
+            if c and self.annuncio and str(self.annuncio["id"]) == str(ident):
+                c["sentito"] = True
+                self._salva()
+
+    def _di(self, righe):
+        self.annuncio = {"id": int(time.time() * 1000), "righe": [{"t": t, "p": p} for t, p in righe]}
+
+    def _benzina(self, info):
+        live = self.live if self.live.get("auto") == info.get("auto") else {}
+        cons = (self.consumo(info.get("auto"), info.get("pista")) if self.consumo else None) or live.get("consumo_gioco")
+        carb = live.get("carburante")
+        if not cons or carb is None or carb / cons >= 6:
+            return []
+        return [("Benzina: ne hai per %d giri. Se vuoi un'uscita lunga, aggiungine." % int(carb / cons), None)]
+
+    def _parco(self, c, ids):
+        """Parco chiuso: il setup non si tocca, restano solo le regolazioni dal volante."""
+        c["da_fare"], c["sentito"] = None, False
+        gioco = c["info"]["gioco"]
+        righe = [("Siamo a parco chiuso: il setup va bene così, puoi uscire tranquillo.", None)]
+        for ident in ids:
+            m = next(((k, v) for k, v in RIMEDI.get(ident, []) if k in VOLANTE and k in MENU[gioco]), None)
+            if m:
+                voce = MENU[gioco][m[0]][1].split("> ")[-1]
+                righe.append(("Dal volante: %s, %s. %s" % (voce, "uno in più" if m[1] > 0 else "uno in meno", senti(gioco, *m)), None))
+                break
+        self._di(righe + self._benzina(c["info"]))
+
+    def _annuncia(self, c, pochi=False):
+        gioco, f = c["info"]["gioco"], c.get("da_fare")
+        c["sentito"] = False
+        if f and f.get("errore"):
+            self._di([(f["errore"], None)])
+            return
+        if not f:
+            testo = ("Pochi giri per cambiare qualcosa: " if pochi else "") + "il setup va bene così, puoi uscire tranquillo."
+            self._di([(testo[0].upper() + testo[1:], None)] + self._benzina(c["info"]))
+            return
+        righe = []
+        if f.get("solo_volante"):
+            righe.append(("Il setup resta lo stesso. Cambia solo questo.", 0))
+        elif gioco == ACC:
+            righe.append(("Ho preparato il setup nuovo. Carica: %s." % nome_voce(f["carica"]), 0))
+        elif f["modifiche"]:
+            n = len(f["modifiche"])
+            righe.append(("Ho %s. Te %s leggo con calma, sono anche sullo schermo."
+                          % ("una modifica" if n == 1 else "%d modifiche" % n, "la" if n == 1 else "le"), 0))
+        else:
+            righe.append(("L'ultima prova è andata peggio: ricarica il setup %s." % nome_voce(f["carica"]), 0))
+        detto = set()
+        for i, m in enumerate(f["modifiche"], 1):
+            voce = m["voce"].split("> ")[-1].split(" (")[0]
+            quanto = valore_voce(gioco, m)
+            capo = "Dal volante, " if m["id"] in VOLANTE else "Questa mettila tu, " if gioco == ACC and m["a_mano"] else ""
+            frase = "%s%s: %s." % (capo, voce if not capo or voce[1:2].isupper() else voce[0].lower() + voce[1:], quanto)
+            if m["senti"] and m["senti"] not in detto:
+                frase += " " + m["senti"]
+                detto.add(m["senti"])
+            righe.append((frase[0].upper() + frase[1:], i))
+        righe += self._benzina(c["info"])
+        if f.get("solo_volante"):
+            righe.append(("Poi puoi uscire tranquillo.", None))
+        elif gioco == ACC:
+            righe.append(("Il tuo setup di partenza non l'ho toccato. Caricalo, poi esci.", None))
+        elif f["modifiche"]:
+            righe.append(("Poi salva %s: %s." % ("sopra lo stesso nome" if f["sovrascrive"] else "con un nome nuovo", nome_voce(f["salva"])),
+                          len(f["modifiche"]) + 1))
+        self._di(righe)
+
+    def per_radio(self, d):
+        """Righe per l'ingegnere: cosa ha detto Otto, cosa si è misurato, che setup è pronto."""
+        info = self._info(d)
+        with self._l:
+            c = self.d["combo"].get("%s|%s|%s" % (info["gioco"], info.get("auto"), info.get("pista")))
+            if not c:
+                return ["SETUP NUOVO: nessuno ancora. Lo prepari tu in automatico quando rientra ai box."]
+            r = []
+            if c.get("sensazioni"):
+                r.append("GIÀ ANNOTATO DA OTTO per il prossimo setup: " + " ".join(TESTI.get(x, x) for x in c["sensazioni"]))
+            if c.get("diagnosi") and c["diagnosi"]["problemi"]:
+                r.append("MISURATO nell'ultima uscita: " + " ".join(p["testo"] for p in c["diagnosi"]["problemi"][:3]))
+            f = c.get("da_fare")
+            passo = c["passi"][-1] if c["passi"] else None
+            if f and not f.get("errore"):
+                r.append("SETUP NUOVO PRONTO: %s. Modifiche: %s" % (
+                    "stesso file, solo dal volante" if f.get("solo_volante") else f.get("carica") if info["gioco"] == ACC else f.get("salva"),
+                    " | ".join("%s %s (sentirà: %s)" % (m["voce"].split("> ")[-1], valore_voce(info["gioco"], m), m.get("senti", ""))
+                               for m in f["modifiche"]) or "nessuna, torna al setup di prima"))
+            elif f:
+                r.append("SETUP NUOVO: non riuscito. " + f["errore"])
+            else:
+                r.append("SETUP NUOVO: nessuno in attesa. Quello in uso è %s." % (c.get("caricato") or "il suo"))
+                if passo and passo["modifiche"]:
+                    r.append("ULTIME MODIFICHE FATTE (%s): %s" % (passo["nome"], " | ".join(
+                        "%s %s (%s)" % (m["voce"].split("> ")[-1], m["nuovo"], senti(info["gioco"], m["id"], m["passi"])) for m in passo["modifiche"])))
+            if self.parco_chiuso(info):
+                r.append("PARCO CHIUSO: il setup non si può cambiare, solo le regolazioni dal volante.")
+            return r
 
     def analizza_adesso(self):
         with self._l:
@@ -502,26 +779,43 @@ class Squadra:
         info = u["info"]
         if info.get("gioco") not in MENU:
             return
-        diag = diagnosi(u)
+        misurata = bool(u["campioni"])
         c = self._combo(info)
-        c["uscite"] += 1
+        detti = c.pop("sensazioni", [])
+        if misurata:
+            diag = diagnosi(u)
+            c["uscite"] += 1
+        else:                                       # solo parole: si parte da quello che si era già misurato
+            vecchia = c.get("diagnosi") if c.get("da_fare") else None
+            diag = {"giri": 0, "punteggio": 0, "bilancio_letto": False, "problemi": [], "extra": {}}
+            if vecchia:
+                diag.update({k: vecchia[k] for k in diag if k in vecchia})
         ultimo = c["passi"][-1] if c["passi"] else None
-        # esito della modifica provata (solo se Otto ha detto di averla fatta)
-        if ultimo and ultimo["esito"] is None:
-            ultimo["esito"] = confronta(ultimo["prima"], diag) if ultimo.get("prima") else "partenza"
-            if ultimo.get("prima"):
-                prima = {p["id"] for p in ultimo["prima"]["problemi"]}
-                ora = {p["id"] for p in diag["problemi"]}
-                ultimo["migliorato"] = [TESTI[x] for x in PRIORITA if x in prima - ora]
-                ultimo["peggiorato"] = [TESTI[x] for x in PRIORITA if x in ora - prima]
+        verdetto = next((x for x in reversed(detti) if x in ("meglio", "peggio")), None)
+        # esito della modifica provata: conta quello che dice Otto, altrimenti i dati
+        if ultimo and ultimo["esito"] is None and (misurata or verdetto):
+            prima = ultimo.get("prima")
+            ultimo["esito"] = verdetto or (confronta(prima, diag) if prima else "partenza")
+            if prima:
+                if misurata:
+                    a, ora = {p["id"] for p in prima["problemi"]}, {p["id"] for p in diag["problemi"]}
+                    ultimo["migliorato"] = [TESTI[x] for x in PRIORITA if x in a - ora]
+                    ultimo["peggiorato"] = [TESTI[x] for x in PRIORITA if x in ora - a]
                 if ultimo["esito"] != "uguale" and not ultimo.get("ritorno"):
                     for m in ultimo["modifiche"]:
                         s = self._sapere(info).setdefault("%s:%+d" % (m["id"], m["passi"]), [0, 0])
                         s[0 if ultimo["esito"] == "meglio" else 1] += 1
+        miei = [x for x in detti if x in TESTI]
+        if miei:
+            via = {y for x in miei for y in OPPOSTI.get(x, ())} | set(miei)
+            diag["problemi"] = ([{"id": x, "testo": TESTI[x], "intensita": 1.0, "detto": True} for x in miei]
+                                + [p for p in diag["problemi"] if p["id"] not in via])
+        elif "va_bene" in detti:
+            diag["problemi"] = [p for p in diag["problemi"] if p["id"] == "pressioni"]
         c["diagnosi"] = {"quando": time.strftime("%d/%m %H:%M"), "giri": diag["giri"], "punteggio": diag["punteggio"],
                          "problemi": diag["problemi"], "bilancio_letto": diag["bilancio_letto"], "extra": diag["extra"]}
         c["da_fare"] = None
-        if ultimo and ultimo["esito"] == "peggio" and not ultimo.get("ritorno"):
+        if ultimo and ultimo["esito"] == "peggio" and not ultimo.get("ritorno") and not miei:
             self._ritorno(c, ultimo)
         elif diag["problemi"]:
             self._proponi(c, diag)
@@ -545,7 +839,12 @@ class Squadra:
         numero = max([x["numero"] for x in self.d["combo"].values() if x.get("info", {}).get("gioco") == gioco
                       and pista_corta(x["info"]["pista"], x["info"].get("nome_pista")) == corto] + [0]) + 1
         carica, salva, sovrascrive, scritte, errore = c["caricato"], None, False, None, None
-        if gioco == ACC:
+        solo_volante = gioco == ACC and bool(scelte) and not any(MENU[ACC][m["id"]][2] for m in scelte)
+        if solo_volante:                # niente da scrivere nel file: il setup resta quello
+            carica = salva = c["caricato"] or sorgente_acc(info["auto"], info["pista"])[1]
+            carica = salva = str(carica or "quello che hai").replace(".json", "")
+            numero = c["numero"]
+        elif gioco == ACC:
             cartella, sorgente = sorgente_acc(info["auto"], info["pista"], c["caricato"])
             if not cartella:
                 errore = ("In ACC non c'è ancora un setup salvato per questa auto e pista. Una volta sola: nel garage "
@@ -574,10 +873,10 @@ class Squadra:
         ctx = self._contesto(c)
         righe = sorted((riga_modifica(gioco, m, ctx, scritte) for m in scelte), key=lambda r: r["ordine"])
         c["da_fare"] = {"tipo": tipo, "carica": carica, "salva": salva, "sovrascrive": sovrascrive, "numero": numero,
-                        "modifiche": righe, "nota": nota}
+                        "modifiche": righe, "nota": nota, "solo_volante": solo_volante}
 
     def _proponi(self, c, diag):
-        if len([p for p in c["passi"] if p.get("prima")]) >= MAX_USCITE:
+        if len([p for p in c["passi"] if p.get("prima")]) >= MAX_USCITE and not any(p.get("detto") for p in diag["problemi"]):
             return
         provate = {}
         for p in c["passi"]:
@@ -685,7 +984,8 @@ class Squadra:
                 prova = "Fai la scheda qui sopra, poi 2 o 3 giri."
             elif diag and len([p for p in c["passi"] if p.get("prima")]) >= MAX_USCITE:
                 prova = "Già %d prove: tieni il migliore e guida. Il resto è più guida che setup." % MAX_USCITE
-            return {"vuoto": False, "titolo": "Setup: %s, %s, %s" % (c["caricato"] or "senza nome", auto, pista),
+            detto = self.annuncio["righe"][0]["t"] if self.annuncio and not c.get("da_fare") else None
+            return {"vuoto": False, "detto": detto, "titolo": "Setup: %s, %s, %s" % (c["caricato"] or "senza nome", auto, pista),
                     "gioco": info["gioco"], "caricato": c["caricato"], "da_fare": c.get("da_fare"), "diagnosi": diag,
                     "giri_ora": self.raccolta.giri, "guidabile": guidabile, "funziona": funziona, "prova": prova,
                     "storia": [{"quando": p["quando"], "nome": p["nome"], "esito": p["esito"], "tipo": p["tipo"],

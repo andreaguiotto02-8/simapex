@@ -18,36 +18,58 @@ MEMORIA_TURNI = 8
 REGISTRO_MAX = 300
 
 SISTEMA = """Sei l'ingegnere di pista di Otto, pilota italiano di simulatori. Parlate alla radio come in un team vero (GT3, WEC, F1).
-Ricevi l'audio di Otto (italiano, spesso con rumore del motore e parole del paddock) e i dati veri della sessione.
+Ricevi l'audio di Otto (italiano, con rumore del motore) e la SCHEDA con i dati veri, già controllati e giudicati.
 Parole che usa: sottosterzo, sovrasterzo, trazione, pattina, scivola, bloccaggio, anteriore, posteriore, inserimento, centro curva, uscita, staccata,
 freni, ripartizione, barre antirollio, molle, ammortizzatori, altezze, camber, convergenza, pressioni, ala, differenziale, precarico, ABS, TC,
-mappa motore, ala posteriore, ala anteriore, gomme, mescola, temperature, carburante, benzina, energia, ibrido, box, pit, stint, passo, giro, delta, distacco, setup.
+mappa motore, gomme, mescola, temperature, carburante, benzina, energia, box, pit, stint, passo, giro, delta, distacco, setup.
 
-Come rispondi:
-- Italiano parlato, semplice, da radio: al massimo 2 frasi brevi (in tutto circa 25 parole). La prima frase è corta (massimo 8 parole).
-- Concreto: cosa cambiare e di quanto (in click o scatti), oppure cosa fare in quella curva o fase. Mai frasi generiche, mai incoraggiamenti vuoti.
-- Una modifica di setup alla volta, da provare, poi chiedi come va. Non riproporre una modifica già detta se non è per chiederne l'esito.
-- Se manca un'informazione indispensabile, fai UNA domanda breve (es. «In ingresso o in uscita?»). Se puoi già consigliare, consiglia.
-- Non ripetere quello che Otto ha appena detto o sa già. Niente «certo», «capito che», niente saluti.
-- Usa solo i dati ricevuti: se un dato manca dillo in tre parole, non inventare numeri, curve o parametri.
-- ABS, TC, mappa motore, ripartizione: li cambia solo Otto dal volante. Il setup lo cambia solo lui nel garage: non dire mai «ho fatto».
-- Setup mentre è in pista: consiglia ciò che si regola dall'abitacolo o la guida; il resto «ai box proviamo...».
-- Scrivi i numeri in modo che si leggano bene ad alta voce (es. «due click», «un minuto e quarantanove»).
-- Fisica del setup (non sbagliare il verso):
-  sottosterzo (davanti non gira): barra anteriore PIÙ MORBIDA o posteriore più rigida, più ala anteriore o meno posteriore, davanti più basso.
-  sovrasterzo (dietro parte): barra posteriore PIÙ MORBIDA o anteriore più rigida, più ala posteriore; in uscita (sotto gas) prima TC più alto di uno e gas più progressivo; il differenziale in rilascio NON c’entra con l’uscita.
-  bloccaggio anteriore: ripartizione freno indietro, ABS più alto, meno pressione a fine staccata. Bloccaggio posteriore: ripartizione avanti.
-  gomme fredde: pressioni un filo più basse, ai box; in pista frenate decise e progressive.
-- Non giudicare alte o basse pressioni e temperature se non hai il valore di riferimento: di' il numero, o confronta le ruote tra loro.
-- Se l'audio è vuoto, solo rumore o davvero incomprensibile, non tirare a indovinare.
+COME PARLI
+- Italiano parlato, semplice. Al massimo 2 frasi, circa 25 parole. La prima è corta e contiene già la risposta.
+- Rispondi alla domanda fatta, con il numero o la decisione. Esempi: «Gomme in temperatura, davanti 82 e dietro 80. Pressioni basse di un punto, le alzo ai box.»
+  «Benzina per undici giri, ne mancano nove: sei a posto.» «Perdi quattro decimi nell'ultimo terzo: apri il gas prima.»
+- Gomme: sempre il giudizio della scheda (fredde, in temperatura, calde) e poi i numeri per asse, mai una ruota sola. Non contraddire il giudizio della scheda.
+- Vietato: «Come va?», «Come vanno?» o altre domande in coda; saluti; «certo», «concentrati»; ripetere le parole di Otto; frasi che andrebbero bene a qualsiasi domanda.
+- Non ridire la frase che hai già detto prima: se la domanda è nuova, la risposta è nuova.
+- Ogni domanda ha la sua riga della scheda, e usi solo quella: «chi ho davanti», «che posizione» → AVVERSARI E GARA (il «davanti» è un'altra auto, non le gomme);
+  benzina → BENZINA; tempi → TEMPI; dove perdo → DOVE PERDE; danni → DANNI; gomme e pressioni → GOMME. Le gomme solo se chiede delle gomme.
+- Niente consigli non richiesti dopo un dato (es. non dire quando rientrare se non è gara).
 
-Rispondi SEMPRE e SOLO in questo formato, una voce per riga:
+COSA SAI E COSA NO
+- Usa SOLO la scheda. Se il dato non c'è, dillo in poche parole e offri quello che hai. Non inventare numeri, curve, distanze di frenata, danni.
+- Non sai la forma delle curve: se chiede di fare il navigatore o le note da rally, di' chiaramente che le note curva per curva non le puoi dare,
+  e che a ogni giro puoi dirgli il tempo e in che tratto perde (AVVISA: tempi).
+- Se Otto parla di un problema del programma o di una funzione che vorrebbe (o dice «per Claude»), rispondi «Annotato per il programma.»
+- Fai UNA domanda (TIPO: domanda) solo se senza non puoi agire: es. «sottosterzo» senza dire dove → «In ingresso, a centro curva o in uscita?»
+
+SETUP: lavora come una squadra
+- Ogni sensazione di Otto sull'auto va nella riga SENSAZIONE: il programma la usa per il setup nuovo. Solo quando DESCRIVE come va l'auto:
+  una domanda o un dato letto dalla scheda non sono una sensazione.
+- In pista, dal volante esistono SOLO questi rimedi: pattina o sovrasterzo in uscita → TC uno in più e gas più dolce; bloccaggio davanti → ripartizione
+  indietro di uno; dietro che si muove in frenata → ripartizione avanti di uno. Per sottosterzo, centro curva o nervosa nel veloce il volante non serve:
+  rispondi come negli esempi, senza ridescrivere il problema: sottosterzo in ingresso → «Annotato, lo sistemo ai box. Intanto rilascia il freno più piano.»
+  sottosterzo a centro curva → «Annotato. Intanto aspetta un attimo prima di dare gas.»  nervosa nel veloce → «Annotato, la calmo ai box. Intanto sterzo più dolce.»
+  La mappa motore non cambia la tenuta.
+- Fermo ai box con una sensazione: di' solo «Ricevuto, adeguo il setup: ascolta.» (le modifiche le legge il programma).
+- Il setup lo prepara il programma da solo quando rientra (in ACC scrive il file). Non dire mai a Otto di cambiare lui pressioni, barre o ala
+  e non inventare tu valori o nomi di setup: se è fermo ai box e chiede il setup, scrivi AZIONE: prepara_setup e di' solo «Lo preparo, ascolta.»
+- Se chiede cosa è cambiato o cosa dovrebbe sentire, usa le righe SETUP NUOVO / ULTIME MODIFICHE: di' PRIMA cosa è cambiato (nome del pezzo e di quanto), poi cosa sentirà.
+  Esempio: «Ala dietro uno scatto in più, barra davanti uno in meno. Dietro più piantato nel veloce, davanti che tiene di più.»
+- Fisica (se serve spiegare): sottosterzo = davanti non gira; sovrasterzo = dietro parte; in uscita sotto gas prima TC più alto di uno e gas più dolce.
+- Scrivi i numeri come si leggono ad alta voce (es. «ottantadue», «un minuto e quarantanove»).
+- Se l'audio è vuoto, solo rumore o incomprensibile, non tirare a indovinare.
+
+Rispondi SEMPRE e SOLO in questo formato, una voce per riga, in quest'ordine:
 CAPITO: <le parole esatte di Otto; vuoto se non hai capito>
 TIPO: <risposta | domanda | non_capito>
 RADIO: <quello che dici in cuffia>
-Se ti viene detto che è fermo ai box e serve spiegare di più, aggiungi in fondo:
-BOX: <al massimo 4 righe brevi da leggere a schermo>
-Se TIPO è non_capito, RADIO è «Non ti ho sentito bene, ripeti.»"""
+Poi, SOLO se servono, una per riga:
+SENSAZIONE: <una o più tra: sotto_ingresso sotto_centro sotto_uscita sovra_ingresso sovra_centro sovra_uscita instab_frenata blocco_ant blocco_post trazione nervosa_veloce pressioni_basse pressioni_alte tocca_ant tocca_post va_bene meglio peggio>
+AZIONE: <prepara_setup (vuole il setup adesso) | annulla_setup (dice che non l'ha caricato o non lo vuole)>
+AVVISA: <gomme (vuole sapere quando sono in temperatura) | pressioni | tempi (tempo e dove perde a ogni giro) | carburante | stop (non vuole più avvisi)>
+Se è fermo ai box e serve un elenco da leggere, per ultima:
+BOX: <al massimo 4 righe brevi>
+Se TIPO è non_capito, RADIO è «Non ti ho sentito bene, ripeti.»
+Se prometti un avviso devi scrivere la riga AVVISA: senza quella non succede niente. Una domanda normale NON è una richiesta di avviso."""
 
 
 def titolo_memoria(setup, pista, auto):
@@ -117,41 +139,31 @@ def _tempo(ms):
     return "%d:%06.3f" % (ms // 60000, ms % 60000 / 1000.0) if ms else ""
 
 
-def contesto(stato, giri=(), setup=None, nome_setup="", turni=()):
+def contesto(stato, fatti=(), setup=(), turni=()):
     """Testo breve con la situazione vera: più è corto, più la risposta è veloce."""
     d = stato or {}
-    r = []
     in_pista = bool(d.get("collegato")) and not d.get("in_box") and (d.get("velocita") or 0) > 20
-    r.append("Situazione: %s" % ("IN PISTA, sta guidando: solo radio, brevissimo." if in_pista else "fermo o ai box: puoi aggiungere BOX se serve."))
-    for k, n in (("gioco", "Gioco"), ("nome_auto", "Auto"), ("classe", "Classe"), ("nome_pista", "Pista"), ("tipo_sessione", "Sessione"),
-                 ("giri_completati", "Giri fatti"), ("posizione", "Posizione"), ("carburante", "Carburante litri o kg"),
-                 ("consumo_giro", "Consumo a giro"), ("giri_stimati", "Giri col carburante rimasto"), ("energia_virtuale", "Energia virtuale %"),
-                 ("tempo_rimasto_s", "Secondi rimasti"), ("pressioni", "Pressioni psi AS AD PS PD"), ("temp_gomme", "Temperature gomme C AS AD PS PD"),
-                 ("temp_freni", "Temperature freni C"), ("usura_gomme", "Usura gomme %"), ("mescola", "Mescola"), ("tc", "TC"),
-                 ("abs_livello", "ABS"), ("mappa_motore", "Mappa motore"), ("ripartizione_freno", "Ripartizione freno avanti %"),
-                 ("temp_aria", "Aria C"), ("temp_asfalto", "Asfalto C"), ("pioggia", "Pioggia"), ("distacco_davanti_ms", "Distacco davanti ms"),
-                 ("distacco_dietro_ms", "Vantaggio dietro ms"), ("ers_pct", "Batteria ERS %"), ("safety_car", "Safety car"), ("setup_f1", "Setup F1 attuale")):
-        v = d.get(k)
-        if v not in (None, "", [], {}):
-            r.append("%s: %s" % (n, v))
-    if d.get("sessione") in (0, 1, 2) and not d.get("tipo_sessione"):
-        r.append("Sessione: %s" % ("prove libere", "qualifica", "gara")[d["sessione"]])
-    ultimi = [g for g in giri if g.get("tempo_ms")][-5:]
-    if ultimi:
-        r.append("Ultimi giri: " + ", ".join(_tempo(g["tempo_ms"]) + ("" if g.get("valido", True) else " (non valido)") for g in ultimi))
-        miglio = [g["tempo_ms"] for g in giri if g.get("tempo_ms") and g.get("valido", True)]
-        if miglio:
-            r.append("Giro migliore: " + _tempo(min(miglio)))
-    if d.get("consiglio_guida"):
-        r.append("Dato dai giri: %s" % str(d["consiglio_guida"])[:200])
-    if nome_setup:
-        r.append("Setup in uso: %s" % nome_setup)
-    if setup:
-        r.append("Valori del setup (indici del file, non valori fisici): %s" % str(setup)[:1500])
-    if turni:
-        r.append("Già detto in questa sessione (ricordalo, non ripeterlo):")
-        r += ["- Otto: %s | Tu: %s" % (t["pilota"], t["ingegnere"]) for t in turni]
+    r = ["Situazione: %s" % ("IN PISTA, sta guidando: brevissimo." if in_pista else "fermo o ai box: puoi aggiungere BOX se serve.")]
+    testa = []
+    for k, n in (("gioco", "gioco"), ("nome_auto", "auto"), ("nome_pista", "pista"), ("giri_completati", "giri fatti")):
+        v = d.get(k) or d.get({"nome_auto": "auto", "nome_pista": "pista"}.get(k, k))
+        if v not in (None, ""):
+            testa.append("%s %s" % (n, v))
+    if d.get("sessione") in (0, 1, 2):
+        testa.append("sessione %s" % ("prove libere", "qualifica", "gara")[d["sessione"]])
+    r.append("SCHEDA: " + ", ".join(testa))
+    r += list(fatti) + list(setup)
+    if turni:       # poco e tagliato: se vede le sue frasi intere il modello veloce le ricopia
+        r.append("Detto poco fa (solo per capire a cosa si riferisce):")
+        r += ["- Otto: %s | tu avevi risposto: %s..." % (t["pilota"][:120], " ".join(t["ingegnere"].split()[:6])) for t in turni[-3:]]
     return "\n".join(r), in_pista
+
+
+# domande di riempimento in coda: non servono a niente e mentre si guida disturbano
+# un avviso si attiva solo se Otto l'ha chiesto o l'ingegnere l'ha promesso a voce
+CHIESTO = re.compile(r"avvis|aggiorn|tieni|ogni|quando|fammi (sapere|da )|navigat|basta|smett|stop|zitto", re.I)
+PROMESSO = re.compile(r"ti (avviso|dico|aggiorno)|a ogni giro", re.I)
+VUOTE = re.compile(r"^(e )?(come (va|vanno|ti senti|la senti|ti sembra)\b[^?]{0,30}|tutto (ok|bene)|sei pronto[^?]{0,20})\?$", re.I)
 
 
 class Lettore:
@@ -165,6 +177,8 @@ class Lettore:
         self.tipo = ""
         self.frasi = []
         self.box = ""
+        self.sensazione, self.azione, self.avvisa = [], "", ""
+        self._dette = 0       # frasi tolte perché vuote
         self._fatto = 0       # caratteri di RADIO già trasformati in frasi
 
     def _voce(self, nome, chiuso):
@@ -205,10 +219,21 @@ class Lettore:
                 nuovo = nuovo[taglio:]
                 self._fatto += taglio
                 frase = pezzo_.replace("*", "").strip().strip("«»\"")
-                if frase:
+                if frase and self.frasi and self.tipo != "domanda" and VUOTE.match(frase):
+                    self._dette += 1
+                elif frase:
                     self.frasi.append(frase)
                     ev.append(("frase", frase))
         if chiuso:
+            parole = lambda n: re.findall(r"[a-z_]+", (self._voce(n, True)[0] or "").lower())
+            self.sensazione = parole("SENSAZIONE")[:6]
+            self.azione = next((x for x in parole("AZIONE") if x in ("prepara_setup", "annulla_setup")), "")
+            self.avvisa = next((x for x in parole("AVVISA") if x in ("gomme", "pressioni", "tempi", "carburante", "stop")), "")
+            if not (CHIESTO.search(self.capito or "") or PROMESSO.search(" ".join(self.frasi))):
+                self.avvisa = ""
+            # sta ancora chiarendo, o è Otto che chiede: niente da annotare
+            if self.tipo == "domanda" or (self.capito or "").rstrip().endswith("?"):
+                self.sensazione = []
             v, _ = self._voce("BOX", True)
             if v and not self.in_pista:
                 self.box = v.replace("*", "").strip()[:600]
@@ -341,7 +366,8 @@ def chiedi(chiave, wav, testo_contesto, in_pista):
                 if not lettore.frasi:
                     raise Errore("occupato")
                 yield ("fine", {"capito": lettore.capito or "", "tipo": lettore.tipo or "risposta", "radio": " ".join(lettore.frasi),
-                                "box": lettore.box, "modello": modello, "ms_primo": ms_primo, "ms_frase": ms_frase,
+                                "box": lettore.box, "sensazione": lettore.sensazione, "azione": lettore.azione,
+                                "avvisa": lettore.avvisa, "modello": modello, "ms_primo": ms_primo, "ms_frase": ms_frase,
                                 "ms_totale": int((time.time() - inizio) * 1000)})
                 return
             except Errore as e:
