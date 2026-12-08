@@ -282,3 +282,10 @@ body.cruscotto #top,body.cruscotto #barra,body.cruscotto #titoloSes,body.cruscot
 #cfCard{max-width:56em;margin-left:auto;margin-right:auto}
 body.cruscotto .g-carb .tempi{grid-template-columns:repeat(4,1fr)}body.cruscotto .g-carb .tempi div[hidden]{display:none}
 .tempi div[hidden]{display:none}
+
+/* v0.70: prima della pista, esercizi, tasto ingegnere */
+.adCosa h3.bene{color:var(--ok);margin:.6em 0 0}.adCosa h3.male{color:var(--ye);margin:.6em 0 0}.adCosa ul{margin:.3em 0 .6em;padding-left:1.2em}h2.si{color:var(--ok)}
+.es{border-top:1px solid var(--line);padding:.5em 0}.es.fatto{color:var(--ok)}.es.dopo{color:var(--mu)}.es.ora{border-left:4px solid var(--ac);padding-left:.6em}
+.ingBtn.zitto{color:var(--mu)}.ingBtn.parla{border-color:var(--ac);background:var(--ac-bg,#2b1a10)}
+#adChiedi summary{cursor:pointer;font-weight:700;min-height:44px;line-height:44px}
+#radioTxt{font-size:1.25em;max-width:min(80%,34em);bottom:2%}

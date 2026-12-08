@@ -529,6 +529,7 @@ def adesso(scelto=""):
     titolo = {"gioco": gioco, "auto": base.get("nome_auto") or base.get("auto") or "", "pista": base.get("nome_pista") or base.get("pista") or "",
               "setup": corso.nome_setup(cart, gioco), "sessione": str(n), "lezione": lez, "in_corso": live}
     car = carriera.stato(cart, gioco, list(a.giri), corso.nome_setup(cart, gioco), live=st)
+    parole_debrief(cart, gioco, car.get("debrief"))
     b = car["briefing"]
     titolo["tappa"] = "%s, %s" % (b["nome_tappa"], b["pista"])
     if not titolo["pista"] or not live:
@@ -537,11 +538,36 @@ def adesso(scelto=""):
 
 
 
+_parole_chieste = set()
+
+
+def parole_debrief(cart, gioco, d):
+    """Il commento dell'ingegnere al debrief, scritto da Gemini una volta sola e mai mentre si guida."""
+    if not d or d.get("parole") or d.get("visto") or d.get("id") in _parole_chieste or in_pista_ora():
+        return
+    chiave = chiave_radio()
+    if not chiave:
+        return
+    _parole_chieste.add(d["id"])
+
+    def lavoro():
+        try:
+            testo = radio_ai.commento(chiave, json.dumps({k: d.get(k) for k in ("titolo", "bene", "migliora", "esercizio")}, ensure_ascii=False))
+            if testo:
+                carriera.salva_parole(cart, gioco, d["id"], testo)
+        except Exception:
+            scrivi_log("debrief: commento non riuscito")
+
+    threading.Thread(target=lavoro, daemon=True).start()
+
+
 def consumo_per_giro(auto, pista):
     g = [x for x in registro_stile().giri if x["auto"] == auto and x["pista"] == pista and x.get("carburante") is not None][-4:]
-    d = [g[i - 1]["carburante"] - g[i]["carburante"] for i in range(1, len(g)) if g[i].get("ts", 0) - g[i - 1].get("ts", 0) < 600]
-    d = [x for x in d if x > 0]
-    return round(sum(d) / len(d), 2) if d else None
+    # solo giri attaccati uno all'altro: tra due uscite il carburante cambia perché lo si carica diverso
+    d = [g[i - 1]["carburante"] - g[i]["carburante"] for i in range(1, len(g))
+         if g[i].get("ts", 0) - g[i - 1].get("ts", 0) <= (g[i].get("tempo_ms") or 200000) / 1000.0 * 1.3 + 15]
+    d = sorted(x for x in d if x > 0)
+    return round(d[(len(d) - 1) // 2], 2) if d else None
 
 
 def passo_storico(auto, pista):
@@ -990,6 +1016,11 @@ def _contesto_radio():
             st["delta_ms"] = tracce_giri().delta_live(st)
             setup = box_squadra().per_radio(st)
         fatti = box_radio.scheda(st, _giri_di(st), tracce_giri().consiglio if st.get("collegato") else None, tracce.N // tracce.PER)
+        errori = analisi.riassunto(misure().sessione or _giri_di(st)[-8:])
+        if errori:
+            fatti.append("FRENATE E CURVE (errori che si ripetono, misurati): " + " | ".join(errori))
+        es = carriera.stato(cart, gioco, list(misure().giri), nome, live=st)["scuola"]["ora"]
+        fatti.append("ESERCIZIO DI OGGI: %s (%d su %d). %s" % (es["titolo"], es["fatti"], es["servono"], es["testa"]))
     except Exception:
         scrivi_log("radio AI: contesto incompleto: " + traceback.format_exc().splitlines()[-1])
     titolo = radio_ai.titolo_memoria(nome, st.get("nome_pista") or st.get("pista"), st.get("nome_auto") or st.get("auto"))

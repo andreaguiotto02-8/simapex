@@ -96,7 +96,7 @@ def problemi(giro, rif):
                 n = base.index(r) + 1      # la numerazione è quella del giro di riferimento: resta uguale giro dopo giro
         if f.get("blocco") is not None:
             out.append({"k": "blocco%d" % n, "n": n, "peso": 60,
-                        "testo": "Frenata %d: blocchi la %s. Premi un po' meno sul finale." % (n, RUOTE[f["blocco"]])})
+                        "testo": "Frenata %d: blocchi %s%s. Premi un po' meno sul finale." % (n, "l'" if f["blocco"] < 2 else "la ", RUOTE[f["blocco"]])})
         if f.get("pattina"):
             out.append({"k": "pattina%d" % n, "n": n, "peso": 55,
                         "testo": "Uscita curva %d: le ruote dietro pattinano. Apri il gas più piano." % n})
@@ -265,4 +265,7 @@ class Analisi:
             except Exception:
                 frase = None
             if frase:
+                errore = (self.msg or {}).get("testo", "")      # insieme all'errore del giro, se resta breve
+                if errore and len(frase) + len(errore) <= 150:
+                    frase += " " + errore
                 self.msg = {"id": "%d-programma" % g["ts"], "testo": frase}

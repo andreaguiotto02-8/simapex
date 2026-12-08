@@ -26,7 +26,7 @@ class TestCarriera(unittest.TestCase):
                 s = c.azione(d, c.LMU, giri, "scegli", {"pista": "Imola", "classe": "LMGT3", "tipo": "gara"}, adesso=ora)
                 b = s["briefing"]
                 self.assertEqual((b["fonte"], b["pista"], b["tappa"]), ("tua", "Imola", "gara"))
-                giri = giri + serie(ora + 10, b["giri"], pista="lmu_imola")
+                giri = giri + serie(ora + 10, b["giri"], pista="lmu_imola", sess=2)
                 ora = giri[-1]["ts"] + 60
                 s = c.azione(d, c.LMU, giri, "chiudi", adesso=ora)
                 self.assertEqual(len(s["debrief"]["punti"]), 3)

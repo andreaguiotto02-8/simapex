@@ -69,8 +69,8 @@ section[hidden]{display:none}[hidden]{display:none!important}
 <script src="confronto.js"></script>
 <script>
 "use strict";
-const VER='0.69.0',PCV='__VERSIONE__';
-const NOVITA=['Sono tornate le schermate di prima: Oggi, Piste e Calendario, anche mentre comandi il PC.','Sulle piste ci sono di nuovo i tempi della community, la tua percentuale rispetto al primo e l’obiettivo.','Menu con le tre lineette in alto a sinistra (o «Menu» in basso): «Controllo PC» e «Le tue cose».','Le Impostazioni del PC ora sono nel menu. Box, Setup, Carriera e Giri restano in basso.','In più, con il PC acceso: le gare della community in arrivo.'];
+const VER='0.70.0',PCV='__VERSIONE__';
+const NOVITA=['In Carriera vedi l’esercizio di adesso e, dopo la sessione, cosa è andato bene e cosa migliorare.','Sono tornate le schermate di prima: Oggi, Piste e Calendario, anche mentre comandi il PC.','Sulle piste ci sono di nuovo i tempi della community, la tua percentuale rispetto al primo e l’obiettivo.','Menu con le tre lineette in alto a sinistra (o «Menu» in basso): «Controllo PC» e «Le tue cose».','Le Impostazioni del PC ora sono nel menu. Box, Setup, Carriera e Giri restano in basso.','In più, con il PC acceso: le gare della community in arrivo.'];
 const $=s=>document.getElementById(s),esc=ConfrontoSX.esc,ms=ConfrontoSX.tempo,bello=ConfrontoSX.bello;
 const leggo=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}};
 const scrivo=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -184,8 +184,8 @@ setInterval(()=>{if(SUL_PC&&CHIAVE&&!document.hidden&&!STATO.in_pista){if(TAB===
 /* --- CARRIERA --- */
 const piega=(id,t,c)=>`<details data-apri="${id}" ${aperti.has(id)?'open':''}><summary>${t}</summary>${c}</details>`;
 function disegnaCarriera(){const el=$('s-carriera'),C=AD&&AD.carriera;if(!el||!C)return;const b=C.briefing,d=C.debrief,q=C.domanda;let h='';
- if(d&&!C.fatti)h+=`<div class="card"><h2>Debrief: ${esc(d.titolo)}</h2><ol>${d.punti.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol><b>${esc(d.prossimo)}</b></div>`;
- h+=`<div class="card piano"><div class="mu">${esc(b.gioco)} · Livello ${esc(b.livello_n)} di ${esc(b.livelli)}: ${esc(b.livello)} · ${esc(C.punti)} punti</div><div class="g">${esc(b.pista)}</div><div class="t">${esc(b.nome_tappa)} · ${esc(bello(b.auto))} · ${esc(b.giri)} giri</div><p><b>Obiettivo:</b> ${esc(b.obiettivo)}</p>${C.fatti?`<p class="g">${esc(C.fatti)} / ${esc(b.giri)} giri</p>`:''}</div>`;
+ if(d&&!C.fatti)h+=`<div class="card"><h2>Debrief: ${esc(d.titolo)}</h2>${d.bene?`<b>Andato bene</b><ul>${d.bene.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul><b>Da migliorare</b><ul>${(d.migliora.length?d.migliora:['Niente di ripetuto.']).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul><b>Prossimo esercizio:</b> ${esc(d.esercizio)}`:`<ol>${d.punti.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol><b>${esc(d.prossimo)}</b>`}</div>`;
+ h+=`<div class="card piano"><div class="mu">${esc(b.gioco)} · Livello ${esc(b.livello_n)} di ${esc(b.livelli)}: ${esc(b.livello)} · ${esc(C.punti)} punti</div><div class="g">${esc(b.pista)}</div><div class="t">${esc(b.nome_tappa)} · ${esc(bello(b.auto))} · ${esc(b.giri)} giri</div><p><b>Obiettivo:</b> ${esc(C.scuola?C.scuola.ora.titolo+' ('+C.scuola.ora.fatti+' di '+C.scuola.ora.servono+')':b.obiettivo)}</p>${C.scuola?`<p class="mu">${esc(C.scuola.ora.fare)}</p>`:''}${C.fatti?`<p class="g">${esc(C.fatti)} / ${esc(b.giri)} giri</p>`:''}</div>`;
  if(C.fatti)h+='<button class="pri grande largo" data-car="chiudi">Ho finito: fammi il debrief</button>';
  else if(b.fonte!=='gioco')h+=`<button class="grande largo" data-car="altra">${b.fonte==='tua'?'Consigliami tu':'Un’altra proposta'}</button>`;
  if(q){if(carDom!==q.id){carDom=q.id;carSel=new Set(q.multi?q.gia:[])}

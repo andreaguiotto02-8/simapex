@@ -6,7 +6,7 @@ const barraCorso=c=>{const n=Math.min(c.indice+1,c.totale);return `<div class="a
 const esitoTesto=e=>!e?"":e.misurata?"Superata il "+e.quando+": "+e.frase:"Segnata da te il "+e.quando+" (non misurata)";
 function metti(el,h){if(el&&el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
 function disegnaCorsoDati(){const A=AD;if(!A)return;const c=A.corso;disegnaCarriera();
- const f=$("adFine");f.hidden=!A.fine||!!(A.carriera&&A.carriera.debrief);if(A.fine)metti(f,"<h3>Ultima sessione: da correggere</h3><ul>"+A.fine.punti.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>");
+ const f=$("adFine");f.hidden=true;if(A.fine)metti(f,"<h3>Ultima sessione: da correggere</h3><ul>"+A.fine.punti.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>");
  metti($("corsoLista"),barraCorso(c)+c.lezioni.map((x,i)=>`<div class="card lez ${i===c.indice?"ora":i<c.indice?"fatta":""}"><h3>${x.n}. ${esc(x.titolo)}</h3><p><b>Obiettivo:</b> ${esc(x.obiettivo)}</p>${i===c.indice?`<p><b>In pista:</b> ${esc(x.fare)}</p><p><b>Hai finito quando:</b> ${esc(x.criterio)}</p><p class="misura ${c.superata?"si":""}">${esc(c.misura)}</p><button class="pri" data-corso="avanti">${c.superata?"Superata: avanti":"Fatto, avanti"}</button>`:""}${x.esito?`<p class="mu">${esc(esitoTesto(x.esito))}</p>`:""}${i===c.indice-1?`<button data-corso="indietro">Rifai questa lezione</button>`:""}</div>`).join(""));}
 async function disegnaAdesso(forza){if(!forza&&(inPista()||Date.now()-adT<4000))return;adT=Date.now();/* in pista non si chiede niente: il gioco ha la precedenza */
  try{AD=await api("/api/adesso?g="+encodeURIComponent(GSEL));disegnaCorsoDati();if(window.dopoAdesso)window.dopoAdesso()}catch(e){if(!AD)$("adCosa").textContent="Il programma non risponde."}}
@@ -22,7 +22,7 @@ function nomeSetup(){if(GSEL==="ACC"){const v=($("assFile").value||"").split("/"
 function contestoSes(){const t=AD?AD.titolo:{};return{gioco:t.gioco||GSEL,auto:bello(t.auto||"")||"auto non ancora vista",pista:bello(t.pista||"")||"pista non ancora vista",setup:nomeSetup(),sessione:t.sessione||"1",lezione:t.lezione||"",tappa:t.tappa||""}}
 const rigaSes=c=>`Setup: ${c.setup} · Sessione ${c.sessione} · ${c.pista} · ${c.auto} · ${c.gioco}`;
 function disegnaTitolo(){if(!AD)return;const c=contestoSes();
- metti($("titoloSes"),`<b>${esc(c.gioco)} · ${esc(c.auto)} · ${esc(c.pista)}</b><span>Setup: ${esc(c.setup)}</span><span>Sessione ${esc(c.sessione)}</span><span>${esc(c.tappa)}</span>`);$("titoloSes").hidden=false;
+ metti($("titoloSes"),`<b>${esc(c.gioco)} · ${esc(c.auto)} · ${esc(c.pista)}</b><span>Setup: ${esc(c.setup)}</span><span>Sessione ${esc(c.sessione)}</span><span>${esc(c.tappa)}</span>`);$("titoloSes").hidden=schermo==="adesso"||schermo==="carriera";
  document.querySelectorAll(".commentoPer").forEach(e=>metti(e,"<b>Commento per:</b> "+esc(rigaSes(c))));
  const n=$("setupNome");if(n&&document.activeElement!==n)n.value=AD.titolo.setup||"";$("setupNomeRiga").hidden=GSEL==="ACC";
  metti($("commentiLista"),AD.commenti.length?AD.commenti.map(x=>`<div class="rich"><b>Commento per: ${esc(rigaSes(x))}</b><div class="mu">${esc(x.ora)}${x.lezione?" · lezione "+esc(x.lezione):""}</div><div>${esc(x.testo)}</div></div>`).join(""):'<span class="mu">Ancora nessun commento.</span>')}

@@ -8,7 +8,7 @@ import os
 import threading
 import time
 
-from . import analisi
+from . import analisi, scuola
 
 LMU, ACC, F1 = "Le Mans Ultimate", "ACC", "F1 25"
 GIOCHI = (LMU, ACC, F1)
@@ -173,6 +173,8 @@ def _mediana(v):
 
 def tipo_da(sessione):
     """Il tipo di sessione detto dal gioco (None se non si capisce)."""
+    if isinstance(sessione, int):        # nei giri veri il gioco la scrive come numero
+        return TAPPE[sessione] if 0 <= sessione < 3 else None
     t = str(sessione or "").lower()
     if "qualif" in t:
         return "qualifica"
@@ -415,6 +417,38 @@ def _promozione(s, gioco, g, adesso):
     return "PROMOSSO! Ora sei al livello %s." % SCALE[gioco][nuovo]["nome"]
 
 
+def esercizi(g, gioco, giri, adesso):
+    """Aggiorna gli esercizi del livello con i giri fatti con un'auto adatta. Ritorna i titoli appena superati."""
+    rango = RANGO[SCALE[gioco][g["livello"]]["classe"]]
+    adatti = [[x for x in b if RANGO.get(classe_di(x), 1) >= rango]
+              for b in blocchi(dict(g, dal=scuola.stato_di(g)["da"]), gioco, giri)]
+    return scuola.aggiorna(g, gioco, [b for b in adatti if b], adesso)
+
+
+def bene_e_male(miei, m, liv, errori, rec_prima, superati):
+    """Il debrief in parole semplici: cosa è andato bene e cosa migliorare (al massimo 3 e 2)."""
+    bene, male = ["Esercizio superato: %s." % x for x in superati], []
+    if m.get("migliore") and rec_prima and m["migliore"] < rec_prima:
+        bene.append("Nuovo record: %s." % _tempo(m["migliore"]))
+    fuori = sum(1 for x in miei if not x.get("valido", True))
+    if m["validi"] >= liv["validi"]:
+        bene.append("Dentro la pista: %d giri su %d." % (len(miei) - fuori, len(miei)))
+    else:
+        male.append("Limiti pista: %d giri su %d fuori. Rallenta un filo in uscita di curva." % (fuori, len(miei)))
+    if m.get("costanza") is not None:
+        if m["costanza"] <= liv["costanza"]:
+            bene.append("Tempi regolari (cambiano del %.1f%%)." % m["costanza"])
+        else:
+            male.append("Tempi irregolari (cambiano del %.1f%%): guida al 95%% e ripeti le stesse frenate." % m["costanza"])
+    con_frenate = [x for x in miei if x.get("frenate")]
+    if con_frenate and not any(f.get("blocco") is not None for x in con_frenate for f in x["frenate"]):
+        bene.append("Nessuna ruota bloccata.")
+    male = [e.split(" (")[0].rstrip(".") + "." for e in errori[:2]] + male
+    if not bene:
+        bene.append("Hai messo %d giri nelle gambe: la pista adesso la conosci di più." % len(miei))
+    return bene[:3], male[:2]
+
+
 def chiudi_sessione(s, gioco, giri, setup, adesso):
     """Debrief in 3 punti dell'ultima sessione guidata. Con troppo pochi giri non dà punti."""
     g = _gioco(s, gioco, adesso)
@@ -446,6 +480,8 @@ def chiudi_sessione(s, gioco, giri, setup, adesso):
         verdetto = "Tienila: sei più veloce." if d < -0.0015 else "Torna indietro: sei più lento." if d > 0.0015 else "Non cambia quasi niente: scegli tu."
 
     punti = PUNTI[tappa][0 if centrato else 1] if completa else 0
+    superati = esercizi(g, gioco, giri, adesso)
+    bene, male = bene_e_male(miei, m, soglie(liv, b["classe"]), errori, rec_prima, superati)
     voce = {"ts": int(adesso), "quando": time.strftime("%d/%m %H:%M", time.localtime(adesso)), "tappa": tappa, "livello": liv_n,
             "pista": nome_pista, "corta": b["pista"], "auto": nome_auto, "pista_id": pista, "auto_id": auto, "numeri": m,
             "centrato": centrato, "punti": punti, "setup": titolo_setup(setup, nome_pista, nome_auto), "modifica": g["modifica"],
@@ -472,8 +508,10 @@ def chiudi_sessione(s, gioco, giri, setup, adesso):
     prossimo = promosso or ("Quando vuoi: %s a %s, oppure scegli altro." % (dopo, b["pista"]) if completa
                             else "Nessun problema: riprova quando vuoi.")
     g["dal"] = int(miei[-1]["ts"])       # i giri fatti dopo contano per la sessione successiva
+    ora = scuola.vista(g, gioco, criteri_livello(g, SCALE[gioco][g["livello"]]))["ora"]
     g["ultimo_debrief"] = {"id": voce["ts"], "titolo": "%s a %s" % (NOMI_TAPPA[tappa], nome_pista), "punti": [punto1, punto2, punto3],
-                           "prossimo": prossimo, "guadagnati": punti, "numeri": m}
+                           "prossimo": prossimo, "guadagnati": punti, "numeri": m, "bene": bene, "migliora": male,
+                           "esercizio": "%s. %s" % (ora["titolo"], ora["fare"]), "promosso": promosso or "", "visto": False}
     return g["ultimo_debrief"]
 
 
@@ -509,9 +547,11 @@ def stato(cartella, gioco, giri, setup="", adesso=None, live=None):
         s = carica(cartella)
         prima = json.dumps(s, sort_keys=True)
         g = _gioco(s, gioco, adesso)
+        esercizi(g, gioco, giri, adesso)
         _chiudi_finite(s, gioco, giri, setup, adesso, live)
         miei = in_corso(g, gioco, giri, live)
         b = briefing(s, gioco, giri, setup, adesso, live)
+        scheda_liv = scuola.vista(g, gioco, criteri_livello(g, SCALE[gioco][g["livello"]]))
         if json.dumps(s, sort_keys=True) != prima:
             _scrivi(cartella, s)
     liv = SCALE[gioco][g["livello"]]
@@ -524,7 +564,7 @@ def stato(cartella, gioco, giri, setup="", adesso=None, live=None):
     return {"gioco": gioco, "briefing": b, "fatti": len(miei), "numeri": misura(miei) if miei else None,
             "debrief": g["ultimo_debrief"], "punti": g["punti"], "scala": scala, "scelte": {"piste": piste_gioco(gioco), "classi": CLASSI[gioco]},
             "criteri": criteri_livello(g, liv), "storico": list(reversed(g["storico"][-12:])), "traguardi": list(reversed(s["traguardi"][-12:])),
-            "profilo": s["profilo"], "domanda": domanda}
+            "profilo": s["profilo"], "domanda": domanda, "scuola": scheda_liv}
 
 
 def azione(cartella, gioco, giri, che, valore=None, setup="", adesso=None, live=None):
@@ -534,7 +574,10 @@ def azione(cartella, gioco, giri, che, valore=None, setup="", adesso=None, live=
     with _lucchetto:
         s = carica(cartella)
         g = _gioco(s, gioco, adesso)
-        if che == "chiudi":
+        if che == "visto":
+            if g["ultimo_debrief"]:
+                g["ultimo_debrief"]["visto"] = True
+        elif che == "chiudi":
             chiudi_sessione(s, gioco, giri, setup, adesso)
         elif che == "altra":
             g.update(idea=0 if g["scelta"] else g["idea"] + 1, scelta=None, tipo="", ultimo_debrief=None)
@@ -565,7 +608,7 @@ def azione(cartella, gioco, giri, che, valore=None, setup="", adesso=None, live=
 
 
 def radio(cartella, giri_sessione):
-    """Frase dell'ingegnere dopo un giro, legata al programma: metà e fine. None = niente da dire."""
+    """Frase dell'ingegnere dopo un giro: esercizio in corso, poi metà e fine del programma. None = niente da dire."""
     if not giri_sessione:
         return None
     gioco = giri_sessione[-1].get("gioco")
@@ -580,9 +623,30 @@ def radio(cartella, giri_sessione):
         if not miei or miei[-1] is not giri_sessione[-1]:
             return None
         b = briefing(s, gioco, giri_sessione, "", time.time())
+        prima = json.dumps(g.get("scuola"), sort_keys=True)
+        superati = esercizi(g, gioco, giri_sessione, time.time())
+        esercizio = None
+        if superati:
+            esercizio = "Esercizio superato: %s. Bravo." % superati[-1]
+        elif b["tappa"] == "prove" and RANGO.get(b["classe"], 1) >= RANGO[SCALE[gioco][g["livello"]]["classe"]]:
+            esercizio = scuola.frase_radio(g, gioco, miei)
+        if json.dumps(g.get("scuola"), sort_keys=True) != prima:
+            _scrivi(cartella, s)
     n, tot = len(miei), b["giri"]
     if n == tot:
         return "Programma finito: %d giri. Rientra ai box per il debrief." % n
+    if esercizio:
+        return esercizio
     if n == tot // 2 and tot >= 6:
         return "Metà programma: %d giri su %d." % (n, tot)
     return None
+
+
+def salva_parole(cartella, gioco, ident, testo):
+    """Il commento dell'ingegnere scritto dall'IA, aggiunto al debrief quando è pronto."""
+    with _lucchetto:
+        s = carica(cartella)
+        d = (s["giochi"].get(gioco) or {}).get("ultimo_debrief")
+        if d and d.get("id") == ident:
+            d["parole"] = testo[:500]
+            _scrivi(cartella, s)

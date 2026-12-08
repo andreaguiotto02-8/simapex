@@ -36,6 +36,10 @@ COME PARLI
 
 COSA SAI E COSA NO
 - Usa SOLO la scheda. Se il dato non c'è, dillo in poche parole e offri quello che hai. Non inventare numeri, curve, distanze di frenata, danni.
+- Punti di frenata ed errori: se la scheda ha la riga FRENATE E CURVE usala (è la telemetria dei suoi giri) e di' UNA correzione. Mai dire che non leggi la telemetria.
+- Consigli di guida: parti da FRENATE E CURVE, altrimenti da ESERCIZIO DI OGGI.
+- Non puoi cambiare la grafica o il programma durante la chiamata: non promettere mai di sistemare schermate. Se segnala un colore o un dato sbagliato: «Annotato per il programma.»
+- Force feedback fastidioso: «Nel gioco abbassa la forza del volante di dieci punti e riprova.»
 - Non sai la forma delle curve: se chiede di fare il navigatore o le note da rally, di' chiaramente che le note curva per curva non le puoi dare,
   e che a ogni giro puoi dirgli il tempo e in che tratto perde (AVVISA: tempi).
 - Se Otto parla di un problema del programma o di una funzione che vorrebbe (o dice «per Claude»), rispondi «Annotato per il programma.»
@@ -337,6 +341,16 @@ def _flusso(chiave, modello, dati):
     finally:
         if not r.isclosed():      # risposta lasciata a metà: il collegamento non si può riusare
             RETE.chiudi()
+
+
+def commento(chiave, dati):
+    """Due frasi dell'ingegnere sul debrief (solo testo, nessun numero nuovo)."""
+    richiesta = {"systemInstruction": {"parts": [{"text": "Sei l'ingegnere di pista di Otto, principiante. Dai dati del debrief scrivi al massimo 2 frasi "
+                                                          "in italiano semplice, senza gergo: perché la cosa da migliorare conta e come provarci. Non inventare numeri o curve."}]},
+                 "contents": [{"role": "user", "parts": [{"text": dati}]}],
+                 "generationConfig": {"maxOutputTokens": 400, "temperature": 0.4, "thinkingConfig": {"thinkingLevel": "minimal"}}}
+    with RETE.lock:
+        return "".join(_flusso(chiave, MODELLI[0], json.dumps(richiesta).encode("utf-8"))).replace("*", "").strip()
 
 
 def chiedi(chiave, wav, testo_contesto, in_pista):
