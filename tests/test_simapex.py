@@ -855,7 +855,9 @@ class TestF1(unittest.TestCase):
         self.assertEqual(s["usura_gomme"], [20.0, 21.0, 10.0, 11.0])
         self.assertEqual(s["mescola"], "media")
         self.assertEqual(s["eta_gomme"], 5)
-        self.assertEqual(s["giri_carburante_gioco"], 11.2)
+        # in gara il gioco dà i giri che avanzano (11.2): per il programma i giri di benzina sono quelli che mancano più l'avanzo
+        self.assertEqual((s["margine_carburante_giri"], s["giri_carburante_gioco"]), (11.2, 23.2))
+        self.assertEqual(s["danni_f1"]["ala dietro"], 0)
         self.assertEqual(s["ers_pct"], 50)
 
     def test_ingegnere_contesto(self):

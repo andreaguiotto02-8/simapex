@@ -13,7 +13,7 @@ from . import squadra, aggiorna, analisi, assistente, assistente_f1, claude_api,
 from . import circuito, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import box_radio, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
+from . import box_radio, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import confronto, consulta, rete
@@ -1025,7 +1025,8 @@ def _contesto_radio():
         scrivi_log("radio AI: contesto incompleto: " + traceback.format_exc().splitlines()[-1])
     titolo = radio_ai.titolo_memoria(nome, st.get("nome_pista") or st.get("pista"), st.get("nome_auto") or st.get("auto"))
     memoria = radio_ai.Memoria(_file_radio("radio_memoria.json"))
-    testo, in_pista = radio_ai.contesto(st if st.get("collegato") else {"gioco": gioco}, fatti, setup, memoria.turni(titolo))
+    testo, in_pista = radio_ai.contesto(st if st.get("collegato") else {"gioco": gioco}, fatti, setup, memoria.turni(titolo),
+                                        conversazioni.regole(cart))
     return testo, in_pista, titolo, st
 
 
@@ -1047,38 +1048,83 @@ def radio_azioni(st, v, in_pista):
         scrivi_log("radio AI: azione non riuscita: " + traceback.format_exc())
 
 
+_ultima_risposta = {}      # per non ripetere la stessa frase due volte di fila
+CAMPI_CONTESTO = (("gioco", "gioco"), ("auto", "auto"), ("pista", "pista"), ("sessione", "sessione"), ("giro", "giri_completati"),
+                  ("giri_totali", "giri_totali"), ("velocita", "velocita"), ("in_box", "in_box"), ("posizione", "posizione"),
+                  ("carburante", "carburante"), ("consumo_giro", "consumo_giro"), ("giri_benzina_gioco", "giri_carburante_gioco"),
+                  ("temp_gomme", "temp_gomme"), ("pressioni", "pressioni"), ("usura_gomme", "usura_gomme"), ("mescola", "mescola"),
+                  ("danni", "danni"), ("danni_f1", "danni_f1"), ("delta_ms", "delta_ms"), ("ultimo_giro_ms", "ultimo_giro_ms"))
+
+
+def _foto(st):
+    """La situazione nel momento dello scambio: solo numeri già in memoria."""
+    if not st.get("collegato"):
+        return {"gioco": st.get("gioco"), "collegato": False}
+    return {n: st[k] for n, k in CAMPI_CONTESTO if st.get(k) is not None}
+
+
+def _registra_radio(voce):
+    conversazioni.aggiungi(_file_radio("radio_ai.jsonl"), voce)
+
+
+def radio_detto(testo):
+    """Quello che l'ingegnere dice da solo: serve a vedere se parla nel momento sbagliato o si ripete."""
+    testo = str(testo or "").strip()[:400]
+    if testo:
+        _registra_radio({"id": int(time.time() * 1000), "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "tipo": "detto",
+                         "radio": testo, "contesto": _foto(_lettore.stato())})
+
+
+def radio_sentito_niente():
+    """Tasto premuto ma niente da mandare (silenzio): è uno scambio fallito anche questo."""
+    _registra_radio({"id": int(time.time() * 1000), "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "tipo": "errore",
+                     "errore": "silenzio", "contesto": _foto(_lettore.stato())})
+
+
 def radio_ai_eventi(wav, info):
     """Eventi (dizionari) per la finestra; alla fine una riga nel registro."""
     t0 = time.time()
     ident = int(t0 * 1000)
     testo, in_pista, titolo, st = _contesto_radio()
     voce = {"id": ident, "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "gioco": st.get("gioco"), "in_pista": in_pista,
-            "s_audio": round(max(0, len(wav) - 44) / 32000.0, 1), "microfono": str(info.get("mic") or "")[:60]}
+            "s_audio": round(max(0, len(wav) - 44) / 32000.0, 1), "microfono": str(info.get("mic") or "")[:60],
+            "contesto": _foto(st), "scheda": testo[:2500], "volume": info.get("picco")}
     yield {"id": ident}
+    tentativi = voce["tentativi"] = []
+
+    def audio_da_riascoltare():
+        conversazioni.salva_audio(cartella_dati(), ident, wav)
+        voce["audio"] = True
+
     try:
-        for tipo, v in radio_ai.chiedi(chiave_radio(), wav, testo, in_pista):
+        prima = _ultima_risposta if time.time() - _ultima_risposta.get("t", 0) < 180 else None
+        for tipo, v in radio_ai.chiedi(chiave_radio(), wav, testo, in_pista, prima, tentativi):
             if tipo == "capito":
                 voce["capito"] = v[:300]
                 yield {"capito": v}
             elif tipo == "frase":
                 yield {"frase": v}
             else:
-                voce.update(tipo=v["tipo"], radio=v["radio"][:300], capito=v["capito"][:300], modello=v["modello"],
+                voce.update(tipo=v["tipo"], radio=v["radio"][:600], capito=v["capito"][:600], modello=v["modello"],
                             ms_primo=v["ms_primo"], ms_frase=v["ms_frase"], ms_totale=v["ms_totale"])
                 for k in ("sensazione", "azione", "avvisa"):
                     if v.get(k):
                         voce[k] = v[k]
                 radio_azioni(st, v, in_pista)
+                _ultima_risposta.clear()
+                _ultima_risposta.update(t=time.time(), tipo=v["tipo"], radio=v["radio"])
+                if v["tipo"] == "non_capito":
+                    audio_da_riascoltare()
                 with _radio_ai_lock:
                     _radio_ai_attesa[ident] = {"titolo": titolo, "capito": v["capito"], "radio": v["radio"], "tipo": v["tipo"]}
                     for k in sorted(_radio_ai_attesa)[:-10]:
                         del _radio_ai_attesa[k]
-                    radio_ai.registra(_file_radio("radio_ai.jsonl"), voce)
+                    _registra_radio(voce)
                 yield {"fine": {"box": v["box"], "tipo": v["tipo"]}}
     except radio_ai.Errore as e:
         voce.update(tipo="errore", errore=e.codice, ms_totale=int((time.time() - t0) * 1000))
-        with _radio_ai_lock:
-            radio_ai.registra(_file_radio("radio_ai.jsonl"), voce)
+        audio_da_riascoltare()
+        _registra_radio(voce)
         scrivi_log("radio AI: errore %s" % e.codice)
         yield {"errore": e.codice}
 
@@ -1088,23 +1134,14 @@ def radio_ai_misura(d):
     ident = int(d.get("id") or 0)
     with _radio_ai_lock:
         attesa = _radio_ai_attesa.pop(ident, None)
-        righe = radio_ai.leggi_registro(_file_radio("radio_ai.jsonl"), radio_ai.REGISTRO_MAX)
-        riga = next((r for r in righe if r.get("id") == ident), None)
-        if riga is None:
-            riga = {"id": ident, "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "capito": str(d.get("capito") or "")[:300]}
-            righe.append(riga)
-        if d.get("comando"):
-            riga["tipo"] = "comando"
-        else:
-            dal_tasto = time.time() - _ptt.rilasciato_t
-            ms = int(dal_tasto * 1000) if d.get("tasto") and 0 < dal_tasto < 30 else int(d.get("ms") or 0)
-            riga["ms_voce"] = ms        # rilascio del tasto -> la voce comincia
-            riga["ricevuto"] = bool(d.get("ricevuto"))
-        try:
-            with open(_file_radio("radio_ai.jsonl"), "w", encoding="utf-8") as f:
-                f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in righe[-radio_ai.REGISTRO_MAX:]))
-        except OSError:
-            pass
+    riga = {"id": ident}      # si aggiunge in coda: le righe con lo stesso id si uniscono quando si leggono
+    if d.get("comando"):
+        riga.update(tipo="comando", capito=str(d.get("capito") or "")[:600], ora=time.strftime("%Y-%m-%d %H:%M:%S"))
+    else:
+        dal_tasto = time.time() - _ptt.rilasciato_t
+        ms = int(dal_tasto * 1000) if d.get("tasto") and 0 < dal_tasto < 30 else int(d.get("ms") or 0)
+        riga.update(ms_voce=ms, ricevuto=bool(d.get("ricevuto")))      # rilascio del tasto -> la voce comincia
+    _registra_radio(riga)
     if attesa and not d.get("comando") and attesa["tipo"] != "non_capito":
         radio_ai.Memoria(_file_radio("radio_memoria.json")).aggiungi(attesa["titolo"], attesa["capito"], attesa["radio"])
 
@@ -1785,7 +1822,16 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/micro":
             try:
-                _radio.esito(self._corpo_json().get("esito"))
+                esito = self._corpo_json().get("esito")
+                _radio.esito(esito)
+                if esito == "niente":
+                    radio_sentito_niente()
+                self._invia(200, json.dumps({"ok": True}), "application/json")
+            except Exception:
+                self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/radio-detto":
+            try:
+                radio_detto(self._corpo_json().get("testo"))
                 self._invia(200, json.dumps({"ok": True}), "application/json")
             except Exception:
                 self._invia(200, json.dumps({"ok": False}), "application/json")
@@ -2126,7 +2172,7 @@ class Gestore(BaseHTTPRequestHandler):
                 except Exception:
                     pass
                 diag = {"versione": VERSIONE, "ora": time.strftime("%Y-%m-%d %H:%M:%S"),
-                        "stato_attuale": _lettore.stato(), "f1": getattr(getattr(_lettore, "f1", None), "diag", lambda: None)(), "setup": elenco_setup(), "setup_contenuto": contenuti_setup(), "stile": registro_stile().profilo(), "giri_registrati": len(registro_stile().giri), "funzioni": funzioni(), "mappe": mappe.leggi(cartella_dati(), _lettore.stato().get("auto") or ""), "report": crea_report(registro_stile().giri, None, registro_stile().profilo()), "sessioni": elenco_sessioni(registro_stile().giri)[:20], "dettaglio_sessioni": [dettaglio_sessione(registro_stile().giri, x["id"], None) for x in elenco_sessioni(registro_stile().giri)[:3]], "log": coda_log(), "radio_ai": radio_ai.leggi_registro(_file_radio("radio_ai.jsonl"), radio_ai.REGISTRO_MAX), "gemini_configurato": bool(chiave_radio()), "radio": {"tasto": _ptt.tasto, "ultimi_premuti": _ptt.ultimi, "volante": _ptt.diagnostica(), "microfono": _radio.info}, "tasti_registro": _tasti.coda(), "simapex_amministratore": registro_tasti.simapex_amministratore(), "carriera": carriera.carica(cartella_dati()), "giri_coach": [dict(x, frenate=len(x.get("frenate") or [])) for x in misure().giri[-60:]]}
+                        "stato_attuale": _lettore.stato(), "f1": getattr(getattr(_lettore, "f1", None), "diag", lambda: None)(), "setup": elenco_setup(), "setup_contenuto": contenuti_setup(), "stile": registro_stile().profilo(), "giri_registrati": len(registro_stile().giri), "funzioni": funzioni(), "mappe": mappe.leggi(cartella_dati(), _lettore.stato().get("auto") or ""), "report": crea_report(registro_stile().giri, None, registro_stile().profilo()), "sessioni": elenco_sessioni(registro_stile().giri)[:20], "dettaglio_sessioni": [dettaglio_sessione(registro_stile().giri, x["id"], None) for x in elenco_sessioni(registro_stile().giri)[:3]], "log": coda_log(), "radio_numeri": dialoghi.analizza(conversazioni.leggi(_file_radio("radio_ai.jsonl"))), "radio_analisi": dict(_analisi_radio), "gemini_configurato": bool(chiave_radio()), "radio": {"tasto": _ptt.tasto, "ultimi_premuti": _ptt.ultimi, "volante": _ptt.diagnostica(), "microfono": _radio.info}, "tasti_registro": _tasti.coda(), "simapex_amministratore": registro_tasti.simapex_amministratore(), "carriera": carriera.carica(cartella_dati()), "giri_coach": [dict(x, frenate=len(x.get("frenate") or [])) for x in misure().giri[-60:]]}
                 ora = invio.invia_risultati(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], pacchetto, diag, automatico)
                 self._invia(200, json.dumps({"ok": True, "ora": ora}), "application/json")
             except RuntimeError as e:
@@ -2261,6 +2307,45 @@ SPLASH = """<!doctype html><meta charset="utf-8"><meta name="viewport" content="
 <script>setInterval(async()=>{try{const r=await fetch("/api/stato");const j=await r.json();if(!j.aggiornando)location.reload()}catch(e){}},1500)</script>"""
 
 
+_analisi_radio = {"ultima": "", "errore": "", "prossima": 0.0, "pulito": 0.0}
+
+
+def controlla_conversazioni(ora=None):
+    """A sessione finita (mai mentre si guida): analisi, archivio privato e solo dopo cancellazione."""
+    ora = ora or time.time()
+    try:
+        imp = carica_impostazioni()
+        token, chiave = imp.get("gh_token"), chiave_radio()
+        if not token or ora < _analisi_radio["prossima"]:
+            return
+        st = _lettore.stato()
+        collegato = bool(st.get("collegato"))
+        if collegato and not st.get("in_box") and (st.get("velocita") or 0) >= 5:
+            return
+        repo = imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO)
+        cart = cartella_dati()
+        if ora - _analisi_radio["pulito"] > 3600:
+            _analisi_radio["pulito"] = ora
+            conversazioni.pulisci_analizzate(cart, repo, token)
+        righe = [r for r in conversazioni.leggi(_file_radio("radio_ai.jsonl")) if r.get("ora")]
+        if not chiave or not conversazioni.finita(righe, collegato, False, ora):
+            return
+        v = conversazioni.chiudi_sessione(cart, chiave, repo, token, VERSIONE, ora)
+        if v:
+            _analisi_radio.update(ultima=v["sessione"], errore="")
+            scrivi_log("radio: sessione analizzata (%d scambi) e conversazione archiviata" % v["scambi"])
+    except Exception as e:
+        _analisi_radio.update(errore=str(e)[:200], prossima=ora + conversazioni.RIPROVA)
+        scrivi_log("radio: analisi di fine sessione non riuscita, riprovo: " + str(e)[:200])
+
+
+def _ciclo_conversazioni():
+    time.sleep(40)
+    while True:
+        controlla_conversazioni()
+        time.sleep(60)
+
+
 def main(apri_browser=True):
     if sys.stdout is None:
         sys.stdout = open(os.devnull, "w")
@@ -2364,6 +2449,7 @@ def main(apri_browser=True):
     avvia_rete()
     threading.Thread(target=_invio_telefono, daemon=True).start()
     threading.Thread(target=_campionatore, daemon=True).start()
+    threading.Thread(target=_ciclo_conversazioni, daemon=True).start()
     _fermati.wait()
     srv.shutdown()
     ferma_rete()

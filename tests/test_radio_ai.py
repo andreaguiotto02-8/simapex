@@ -44,13 +44,5 @@ class TestRadioAi(unittest.TestCase):
             self.assertIn("Barra davanti meno uno.", testo)
             self.assertEqual(m.turni(t, ora=1000 + 7 * 3600), [])
 
-    def test_registro(self):
-        with tempfile.TemporaryDirectory() as d:
-            p = os.path.join(d, "r.jsonl")
-            for i in range(3):
-                radio_ai.registra(p, {"id": i})
-            self.assertEqual([r["id"] for r in radio_ai.leggi_registro(p, 2)], [1, 2])
-
-
 if __name__ == "__main__":
     unittest.main()

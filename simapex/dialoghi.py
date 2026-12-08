@@ -54,6 +54,8 @@ def unisci(righe):
 
 def analizza(righe):
     righe = unisci(righe)
+    detti = [r for r in righe if r.get("tipo") == "detto"]
+    righe = [r for r in righe if r.get("tipo") != "detto"]
     c = {"frasi": len(righe), "capite": 0, "non_capite": 0, "errori": {}, "comandi": 0, "domande_dell_ingegnere": 0,
          "dette_di_nuovo": 0, "in_pista": 0, "temi": {}, "temi_non_riusciti": {}}
     attese, prima = [], None
@@ -83,6 +85,9 @@ def analizza(righe):
                 if tipo == "non_capito" or ripetuta:
                     c["temi_non_riusciti"][n] = c["temi_non_riusciti"].get(n, 0) + 1
         prima = r
+    c["avvisi_spontanei"] = len(detti)
+    c["avvisi_ripetuti"] = sum(1 for i, r in enumerate(detti) if any(
+        _norma(p.get("radio")) == _norma(r.get("radio")) and _quando(r) - _quando(p) <= 300 for p in detti[max(0, i - 20):i]))
     c["temi"] = dict(sorted(c["temi"].items(), key=lambda x: -x[1]))
     c["attesa_voce_ms"] = {"tipica": _percentile(attese, 0.5), "nove_su_dieci": _percentile(attese, 0.9), "misurate": len(attese)}
     c["dal"] = righe[0].get("ora") if righe else None

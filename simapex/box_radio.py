@@ -99,13 +99,15 @@ def scheda(d, giri=(), consiglio=None, tratti=20):
     unita = "kg" if d.get("gioco") == "F1 25" else "litri"
     if carb is not None:
         b = "%d %s" % (round(carb), unita)
-        if cons:
-            n = carb / cons
-            b += ", consumo %.1f a giro, bastano per %d giri" % (cons, int(n))
+        del_gioco = d.get("giri_carburante_gioco") if d.get("gioco") == "F1 25" else None
+        if cons or del_gioco is not None:
+            n = del_gioco if del_gioco is not None else carb / cons       # il conto del gioco vale più del nostro
+            b += ", bastano per %d giri" % int(n) if del_gioco is not None else ", consumo %.1f a giro, bastano per %d giri" % (cons, int(n))
             tot, fatti = d.get("giri_totali"), d.get("giri_completati")
             if tot and fatti is not None and d.get("sessione") == 2:
                 m = n - (tot - fatti)
-                b += "; in gara mancano %d giri: %s" % (tot - fatti, "basta" if m >= 0.3 else "NON basta, mancano %.1f giri di benzina" % abs(m))
+                esito = "basta, ne avanzano %.1f" % m if m >= 0.3 else "al limite, risparmia" if m >= 0 else "NON basta, mancano %.1f giri di benzina" % abs(m)
+                b += "; in gara mancano %d giri: %s" % (tot - fatti, esito)
         else:
             b += " (consumo a giro non ancora misurato)"
         if d.get("energia_virtuale") is not None:
@@ -145,7 +147,10 @@ def scheda(d, giri=(), consiglio=None, tratti=20):
             a.append("%s %s" % (n, d[k]))
     r.append("AVVERSARI E GARA: " + ", ".join(a))
     danni = d.get("danni")
-    if danni:
+    if d.get("danni_f1") is not None:
+        colpiti = ["%s %d%%" % (n, x) for n, x in d["danni_f1"].items() if x > 0]
+        r.append("DANNI: " + (", ".join(colpiti) if colpiti else "il gioco non segna danni alla carrozzeria"))
+    elif danni:
         colpiti = [DANNI[i] for i, x in enumerate(danni[:5]) if x > 0.5]
         r.append("DANNI: " + ("il gioco segna danni %s" % ", ".join(colpiti) if colpiti else
                              "il gioco non segna danni alla carrozzeria (sospensioni non le leggi)"))

@@ -226,6 +226,10 @@ class LettoreF1:
             elif pid == DANNI:
                 u = struct.unpack_from("<4f", b, o)
                 self.d["usura_gomme"] = [round(x, 1) for x in _ruote(u)]
+                if o + 34 <= len(b):     # F1 25: dopo usura, danni gomme, freni e bolle (28 byte) ci sono le percentuali della carrozzeria
+                    fs, fd, ala, fondo, diff, fiancata = struct.unpack_from("<6B", b, o + 28)
+                    self.d["danni_f1"] = {"ala davanti sinistra": fs, "ala davanti destra": fd, "ala dietro": ala,
+                                          "fondo": fondo, "diffusore": diff, "fiancata": fiancata}
             elif pid == MOTO:
                 x, y, z = struct.unpack_from("<fff", b, o)
                 self.d["coordinate"] = [round(x, 1), round(y, 1), round(z, 1)]
@@ -356,6 +360,12 @@ class LettoreF1:
         d.update({"collegato": True, "gioco": "F1 25", "stato_codice": 2, "stato_gioco": "in pista",
                   "auto": "f1_" + (self.squadra or "auto"), "pista": self.pista_nome or "circuito",
                   "ultimo_giro": "", "miglior_giro": ""})
+        # In gara il gioco non dà i giri di benzina che restano, ma quanti ne AVANZANO al traguardo (il «+2,1» sul volante):
+        # visto nei dati dell'8/12 (40 kg, 23 giri di gara, valore 2,0). Tutto il resto del programma vuole il totale.
+        if d.get("sessione") == 2 and d.get("giri_totali") and d.get("giri_carburante_gioco") is not None:
+            rimasti = max(0, d["giri_totali"] - (d.get("giri_completati") or 0))
+            d["margine_carburante_giri"] = d["giri_carburante_gioco"]
+            d["giri_carburante_gioco"] = round(rimasti + d["giri_carburante_gioco"], 1)
         from .telemetria import formatta_tempo
         d["ultimo_giro"] = formatta_tempo(d.get("ultimo_giro_ms"))
         d["miglior_giro"] = formatta_tempo(d.get("miglior_giro_ms"))

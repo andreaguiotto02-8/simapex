@@ -41,18 +41,18 @@ def _richiesta(metodo, url, token=None, corpo=None):
         raise RuntimeError("nessuna connessione a internet o GitHub non raggiungibile.")
 
 
-def carica_file(repo, token, percorso, testo, messaggio):
+def carica_file(repo, token, percorso, testo, messaggio, ramo=None):
     """Scrive un file nel deposito. Se GitHub risponde 409/422 (il file è cambiato nel frattempo) rilegge e riprova."""
     with _LOCK:
         for tentativo in range(TENTATIVI):
-            if _carica_una_volta(repo, token, percorso, testo, messaggio, ultimo=tentativo == TENTATIVI - 1):
+            if _carica_una_volta(repo, token, percorso, testo, messaggio, ultimo=tentativo == TENTATIVI - 1, ramo=ramo):
                 return
             time.sleep(1.0 + tentativo)
 
 
-def _carica_una_volta(repo, token, percorso, testo, messaggio, ultimo=True):
+def _carica_una_volta(repo, token, percorso, testo, messaggio, ultimo=True, ramo=None):
     url = "%s/repos/%s/contents/%s" % (base_api(), repo, percorso)
-    codice, info = _richiesta("GET", url, token)
+    codice, info = _richiesta("GET", url + ("?ref=" + ramo if ramo else ""), token)
     sha = None
     if codice == 200 and isinstance(info, dict):
         sha = info.get("sha")
@@ -65,6 +65,8 @@ def _carica_una_volta(repo, token, percorso, testo, messaggio, ultimo=True):
     corpo = {"message": messaggio, "content": base64.b64encode(testo.encode("utf-8")).decode("ascii")}
     if sha:
         corpo["sha"] = sha
+    if ramo:
+        corpo["branch"] = ramo
     codice, _ = _richiesta("PUT", url, token, corpo)
     if codice in (200, 201):
         return True

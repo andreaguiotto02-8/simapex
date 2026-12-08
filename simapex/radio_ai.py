@@ -5,17 +5,22 @@ import base64
 import http.client
 import json
 import os
+import queue
 import re
+import socket
 import threading
 import time
 from urllib.parse import urlsplit
 
 # in ordine: il più veloce che capisce bene (misure del 05/12/2026), poi i ripieghi se Google è occupato
-MODELLI = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"]
+MODELLI = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite"]      # 08/12: il 3.1 anche 20 s
 TEMPO_MAX = 8          # secondi senza dati: oltre si prova il modello dopo
 TEMPO_TOTALE = 12      # oltre questo non si insiste: una risposta radio in ritardo non serve
+ATTESA_RISERVA = 3.0   # niente risposta dopo tanti secondi: parte anche il modello di riserva e vince il primo
+NON_SENTITO = "Non ti ho sentito bene, ripeti."
+ANCORA_NON_SENTITO = "Ancora non ti sento: tieni premuto il tasto mentre parli."
+ANCORA_RICEVUTO = "Ricevuto ancora: è la prima cosa che sistemo ai box."
 MEMORIA_TURNI = 8
-REGISTRO_MAX = 300
 
 SISTEMA = """Sei l'ingegnere di pista di Otto, pilota italiano di simulatori. Parlate alla radio come in un team vero (GT3, WEC, F1).
 Ricevi l'audio di Otto (italiano, con rumore del motore) e la SCHEDA con i dati veri, già controllati e giudicati.
@@ -39,7 +44,12 @@ COSA SAI E COSA NO
 - Punti di frenata ed errori: se la scheda ha la riga FRENATE E CURVE usala (è la telemetria dei suoi giri) e di' UNA correzione. Mai dire che non leggi la telemetria.
 - Consigli di guida: parti da FRENATE E CURVE, altrimenti da ESERCIZIO DI OGGI.
 - Non puoi cambiare la grafica o il programma durante la chiamata: non promettere mai di sistemare schermate. Se segnala un colore o un dato sbagliato: «Annotato per il programma.»
-- Force feedback fastidioso: «Nel gioco abbassa la forza del volante di dieci punti e riprova.»
+- Force feedback (fastidioso, o chiede cosa cambiare): «Nel gioco abbassa la forza del volante di dieci punti e riprova.» Mai SENSAZIONE per il force feedback.
+- Se chiede solo se lo senti: «Forte e chiaro.» e nient'altro.
+- Non sai aprire schermate, cambiare modalità o dare il via: non dire mai di averlo fatto, niente «semaforo verde». Se chiede una schermata: «Di' solo: apri guida.»
+- Se hai trascritto delle parole, TIPO non è non_capito: rispondi a quelle. Se si arrabbia o contesta un numero: niente difese e non dire che i dati sono giusti: ridai subito il numero della scheda.
+- Strategia: usa BENZINA, usura gomme e giri mancanti. Solo se la scheda dice «gioco non collegato»: «Non sono ancora collegato al gioco.»
+- Se chiede di aspettare mentre lui cambia qualcosa: «Ti aspetto.»
 - Non sai la forma delle curve: se chiede di fare il navigatore o le note da rally, di' chiaramente che le note curva per curva non le puoi dare,
   e che a ogni giro puoi dirgli il tempo e in che tratto perde (AVVISA: tempi).
 - Se Otto parla di un problema del programma o di una funzione che vorrebbe (o dice «per Claude»), rispondi «Annotato per il programma.»
@@ -115,35 +125,11 @@ class Memoria:
                 pass
 
 
-def registra(percorso, voce):
-    """Una riga per ogni frase alla radio: serve a vedere dai dati quanto capisce e quanto è veloce."""
-    try:
-        righe = leggi_registro(percorso, REGISTRO_MAX - 1) + [voce]
-        with open(percorso, "w", encoding="utf-8") as f:
-            f.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in righe))
-    except OSError:
-        pass
-
-
-def leggi_registro(percorso, n=60):
-    out = []
-    try:
-        with open(percorso, "r", encoding="utf-8") as f:
-            for riga in f.read().splitlines()[-n:]:
-                try:
-                    out.append(json.loads(riga))
-                except ValueError:
-                    pass
-    except OSError:
-        pass
-    return out
-
-
 def _tempo(ms):
     return "%d:%06.3f" % (ms // 60000, ms % 60000 / 1000.0) if ms else ""
 
 
-def contesto(stato, fatti=(), setup=(), turni=()):
+def contesto(stato, fatti=(), setup=(), turni=(), regole=()):
     """Testo breve con la situazione vera: più è corto, più la risposta è veloce."""
     d = stato or {}
     in_pista = bool(d.get("collegato")) and not d.get("in_box") and (d.get("velocita") or 0) > 20
@@ -157,6 +143,8 @@ def contesto(stato, fatti=(), setup=(), turni=()):
         testa.append("sessione %s" % ("prove libere", "qualifica", "gara")[d["sessione"]])
     r.append("SCHEDA: " + ", ".join(testa))
     r += list(fatti) + list(setup)
+    if regole:
+        r.append("Imparato dalle sessioni passate (vale solo se non contraddice le regole fisse): " + " | ".join(regole))
     if turni:       # poco e tagliato: se vede le sue frasi intere il modello veloce le ricopia
         r.append("Detto poco fa (solo per capire a cosa si riferisce):")
         r += ["- Otto: %s | tu avevi risposto: %s..." % (t["pilota"][:120], " ".join(t["ingegnere"].split()[:6])) for t in turni[-3:]]
@@ -167,13 +155,20 @@ def contesto(stato, fatti=(), setup=(), turni=()):
 # un avviso si attiva solo se Otto l'ha chiesto o l'ingegnere l'ha promesso a voce
 CHIESTO = re.compile(r"avvis|aggiorn|tieni|ogni|quando|fammi (sapere|da )|navigat|basta|smett|stop|zitto", re.I)
 PROMESSO = re.compile(r"ti (avviso|dico|aggiorno)|a ogni giro", re.I)
+# parole con cui un pilota descrive l'auto: senza, la frase non è una sensazione da portare nel setup
+SULL_AUTO = re.compile(r"sotto|sovra|scivol|pattin|trazion|blocc|fren|gir[ao]|entra|dritt|allarg|nervos|instab|dietro|davanti|posteriore|anteriore|"
+                       r"muso|tocc|pression|gomm|megli|peggi|bene|male|inguidab|curva|uscita|ingresso|stabil|ball|perd|parte|molle|dur[ao]|"
+                       r"morbid|salt|rimbalz|veloc|lent|macchina|auto|aderenza|grip", re.I)
+FFB = re.compile(r"force ?feed|feedback", re.I)
+VUOLE_SETUP = re.compile(r"setup|assetto|prepara|modific|cambia|sistema|regola", re.I)
 VUOTE = re.compile(r"^(e )?(come (va|vanno|ti senti|la senti|ti sembra)\b[^?]{0,30}|tutto (ok|bene)|sei pronto[^?]{0,20})\?$", re.I)
 
 
 class Lettore:
     """Legge la risposta mentre arriva e restituisce gli eventi: ("capito", testo), ("frase", testo), ("tipo", t)."""
 
-    def __init__(self, in_pista):
+    def __init__(self, in_pista, prima=None):
+        self.prima = prima or {}      # l'ultima risposta data, per non ripetersi: {"tipo", "radio"}
         self.max_frasi = 2 if in_pista else 3
         self.in_pista = in_pista
         self.testo = ""
@@ -192,6 +187,11 @@ class Lettore:
         resto = self.testo[m.end():]
         if nome == "BOX":
             return resto, chiuso
+        if nome == "RADIO":      # la frase può andare a capo: finisce solo alla voce successiva
+            m = re.search(r"\n[ \t*]*[A-Z][A-Z ]{2,}[ \t*]*:", resto)      # anche righe della scheda ricopiate
+            if m:
+                return " ".join(resto[:m.start()].split()), True
+            return resto.replace("\n", " "), chiuso
         f = resto.find("\n")
         if f < 0:
             return resto, chiuso
@@ -210,7 +210,12 @@ class Lettore:
             if ok:
                 self.tipo = re.sub(r"[^a-z_]", "", v.lower())
         v, ok = self._voce("RADIO", chiuso)
-        if v is not None:
+        if v is not None and self.capito == "":      # non ha sentito niente: non si risponde a caso
+            if not self.frasi:
+                self.tipo = "non_capito"
+                self.frasi.append(ANCORA_NON_SENTITO if self.prima.get("tipo") == "non_capito" else NON_SENTITO)
+                ev.append(("frase", self.frasi[0]))
+        elif v is not None:
             nuovo = v[self._fatto:]
             while len(self.frasi) < self.max_frasi:
                 m = re.search(r"[.!?…]+(?=\s)", nuovo)
@@ -223,7 +228,11 @@ class Lettore:
                 nuovo = nuovo[taglio:]
                 self._fatto += taglio
                 frase = pezzo_.replace("*", "").strip().strip("«»\"")
-                if frase and self.frasi and self.tipo != "domanda" and VUOTE.match(frase):
+                if not self.frasi and frase.startswith("Annotato") and self.prima.get("radio", "").startswith(frase) and "programma" not in frase:
+                    self.frasi.append(ANCORA_RICEVUTO)      # insiste sullo stesso problema: non la stessa frase
+                    ev.append(("frase", ANCORA_RICEVUTO))
+                    self.max_frasi = 1
+                elif frase and self.frasi and self.tipo != "domanda" and VUOTE.match(frase):
                     self._dette += 1
                 elif frase:
                     self.frasi.append(frase)
@@ -236,8 +245,11 @@ class Lettore:
             if not (CHIESTO.search(self.capito or "") or PROMESSO.search(" ".join(self.frasi))):
                 self.avvisa = ""
             # sta ancora chiarendo, o è Otto che chiede: niente da annotare
-            if self.tipo == "domanda" or (self.capito or "").rstrip().endswith("?"):
+            detto = self.capito or ""
+            if self.tipo == "domanda" or detto.rstrip().endswith("?") or not SULL_AUTO.search(detto) or FFB.search(detto):
                 self.sensazione = []
+            if self.azione == "prepara_setup" and not (self.sensazione or VUOLE_SETUP.search(detto)):
+                self.azione = ""
             v, _ = self._voce("BOX", True)
             if v and not self.in_pista:
                 self.box = v.replace("*", "").strip()[:600]
@@ -245,31 +257,38 @@ class Lettore:
 
 
 class _Rete:
-    """Un collegamento tenuto aperto: si risparmia il tempo di stretta di mano a ogni domanda."""
+    """Un collegamento tenuto pronto: si risparmia la stretta di mano. Ogni richiesta usa il suo, nessuna fa la coda."""
 
     def __init__(self):
-        self.conn = None
+        self.pronto = None
+        self.da = None            # indirizzo del collegamento pronto
         self.usato = 0.0
-        self.lock = threading.Lock()
+        self.lock = threading.Lock()      # solo per prendere e rendere, mai durante una richiesta
 
-    def apri(self, tempo):
+    def prendi(self, tempo):
+        """(collegamento, già aperto da poco)."""
         u = urlsplit(os.environ.get("SIMAPEX_GEMINI_API", "https://generativelanguage.googleapis.com"))
         cl = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
-        if self.conn is None or time.time() - self.usato > 45:
-            self.chiudi()
-            self.conn = cl(u.netloc, timeout=tempo)
-        self.conn.timeout = tempo
-        if self.conn.sock:
-            self.conn.sock.settimeout(tempo)
-        return self.conn
+        with self.lock:
+            c, self.pronto = self.pronto, None
+        if c is not None and (time.time() - self.usato > 45 or self.da != u.netloc):
+            c.close()
+            c = None
+        caldo = c is not None
+        if c is None:
+            c = cl(u.netloc, timeout=tempo)
+            c.indirizzo = u.netloc
+        c.timeout = tempo
+        if c.sock:
+            c.sock.settimeout(tempo)
+        return c, caldo
 
-    def chiudi(self):
-        if self.conn:
-            try:
-                self.conn.close()
-            except Exception:
-                pass
-        self.conn = None
+    def rendi(self, c):
+        with self.lock:
+            if self.pronto is None:
+                self.pronto, self.da, self.usato = c, c.indirizzo, time.time()
+                return
+        c.close()
 
 
 RETE = _Rete()
@@ -277,18 +296,16 @@ RETE = _Rete()
 
 def scalda(chiave):
     """Alla pressione del tasto apre il collegamento, mentre il pilota sta ancora parlando."""
-    if not chiave or not RETE.lock.acquire(blocking=False):
+    if not chiave:
         return
+    c, caldo = RETE.prendi(5)
     try:
-        c = RETE.apri(5)
-        if time.time() - RETE.usato > 45:
+        if not caldo:
             c.request("GET", "/v1beta/models/%s" % MODELLI[0], headers={"x-goog-api-key": chiave})
             c.getresponse().read()
-            RETE.usato = time.time()
+        RETE.rendi(c)
     except Exception:
-        RETE.chiudi()
-    finally:
-        RETE.lock.release()
+        c.close()
 
 
 def corpo(testo_contesto, wav):
@@ -301,30 +318,34 @@ def corpo(testo_contesto, wav):
 class Errore(Exception):
     """codice: chiave, occupato, rete."""
 
-    def __init__(self, codice):
+    def __init__(self, codice, stato=None):
         Exception.__init__(self, codice)
         self.codice = codice
+        self.stato = stato        # numero della risposta di Google, per capire dal registro cosa è successo
 
 
-def _flusso(chiave, modello, dati):
-    """Pezzi di testo man mano che Gemini li scrive."""
+def _flusso(chiave, modello, dati, aperti=None):
+    """Pezzi di testo man mano che Gemini li scrive. `aperti` riceve il collegamento, per poterlo interrompere."""
     for tentativo in (1, 2):
-        c = RETE.apri(TEMPO_MAX)
+        c, _ = RETE.prendi(TEMPO_MAX)
+        if aperti is not None:
+            aperti.append(c)
         try:
             c.request("POST", "/v1beta/models/%s:streamGenerateContent?alt=sse" % modello, body=dati,
                       headers={"x-goog-api-key": chiave, "content-type": "application/json"})
             r = c.getresponse()
             break
-        except (http.client.HTTPException, OSError) as e:
-            RETE.chiudi()
+        except (http.client.HTTPException, OSError, AttributeError) as e:
+            c.close()
             if tentativo == 2 or isinstance(e, TimeoutError) or "timed out" in str(e).lower():
                 raise Errore("rete")
+    intera = False
     try:
         if r.status != 200:
             testo = r.read().decode("utf-8", "replace")
             if r.status in (401, 403) or "API_KEY_INVALID" in testo:
                 raise Errore("chiave")
-            raise Errore("occupato")
+            raise Errore("occupato", r.status)
         while True:
             riga = r.readline()
             if not riga:
@@ -335,12 +356,23 @@ def _flusso(chiave, modello, dati):
                     for p in (cand.get("content") or {}).get("parts") or []:
                         if p.get("text") and not p.get("thought"):
                             yield p["text"]
-        RETE.usato = time.time()
-    except (http.client.HTTPException, OSError, ValueError):
+        intera = True
+    except (http.client.HTTPException, OSError, ValueError, AttributeError):
         raise Errore("rete")
     finally:
-        if not r.isclosed():      # risposta lasciata a metà: il collegamento non si può riusare
-            RETE.chiudi()
+        if intera and r.isclosed() and not r.will_close:
+            RETE.rendi(c)
+        else:                     # risposta lasciata a metà: il collegamento non si può riusare
+            c.close()
+
+
+def _interrompi(aperti):
+    for c in aperti:
+        try:
+            if c.sock:
+                c.sock.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
 
 
 def commento(chiave, dati):
@@ -349,43 +381,103 @@ def commento(chiave, dati):
                                                           "in italiano semplice, senza gergo: perché la cosa da migliorare conta e come provarci. Non inventare numeri o curve."}]},
                  "contents": [{"role": "user", "parts": [{"text": dati}]}],
                  "generationConfig": {"maxOutputTokens": 400, "temperature": 0.4, "thinkingConfig": {"thinkingLevel": "minimal"}}}
-    with RETE.lock:
-        return "".join(_flusso(chiave, MODELLI[0], json.dumps(richiesta).encode("utf-8"))).replace("*", "").strip()
+    return "".join(_flusso(chiave, MODELLI[0], json.dumps(richiesta).encode("utf-8"))).replace("*", "").strip()
 
 
-def chiedi(chiave, wav, testo_contesto, in_pista):
-    """Generatore di eventi: capito, frase..., fine (con il riassunto). Alza Errore se nessun modello risponde."""
+def chiedi(chiave, wav, testo_contesto, in_pista, prima=None, tentativi=None):
+    """Generatore di eventi: capito, frase..., fine (con il riassunto). Alza Errore se nessun modello risponde.
+
+    Se il primo modello tarda parte anche la riserva e si ascolta chi risponde prima. `tentativi` si riempie con
+    [modello, esito, millisecondi] di ogni richiesta."""
     inizio = time.time()
     dati = json.dumps(corpo(testo_contesto, wav)).encode("utf-8")
-    ultimo = Errore("occupato")
-    with RETE.lock:
-        for modello in MODELLI:
-            lettore = Lettore(in_pista)
-            ms_primo = ms_frase = None
-            detto = False
+    tentativi = [] if tentativi is None else tentativi
+    coda = queue.Queue()
+    prossimi = list(MODELLI)
+    vivi = {}           # numero -> collegamenti aperti
+    ms = lambda: int((time.time() - inizio) * 1000)
+
+    def lancia():
+        n, modello, aperti = len(tentativi), prossimi.pop(0), []
+        tentativi.append([modello, "in attesa", ms()])
+        vivi[n] = aperti
+
+        def lavoro():
             try:
-                for pezzo in _flusso(chiave, modello, dati):
-                    if ms_primo is None:
-                        ms_primo = int((time.time() - inizio) * 1000)
-                    for ev in lettore.aggiungi(pezzo):
-                        detto = True
-                        if ev[0] == "frase" and ms_frase is None:
-                            ms_frase = int((time.time() - inizio) * 1000)
-                        yield ev
-                for ev in lettore.aggiungi("", chiuso=True):
-                    detto = True
-                    if ev[0] == "frase" and ms_frase is None:
-                        ms_frase = int((time.time() - inizio) * 1000)
-                    yield ev
-                if not lettore.frasi:
-                    raise Errore("occupato")
-                yield ("fine", {"capito": lettore.capito or "", "tipo": lettore.tipo or "risposta", "radio": " ".join(lettore.frasi),
-                                "box": lettore.box, "sensazione": lettore.sensazione, "azione": lettore.azione,
-                                "avvisa": lettore.avvisa, "modello": modello, "ms_primo": ms_primo, "ms_frase": ms_frase,
-                                "ms_totale": int((time.time() - inizio) * 1000)})
-                return
+                for pezzo in _flusso(chiave, modello, dati, aperti):
+                    coda.put((n, "pezzo", pezzo))
+                coda.put((n, "chiuso", None))
             except Errore as e:
-                ultimo = e
-                if e.codice == "chiave" or detto or time.time() - inizio > TEMPO_TOTALE:
+                coda.put((n, "errore", e))
+            except Exception:
+                coda.put((n, "errore", Errore("rete")))
+
+        threading.Thread(target=lavoro, daemon=True).start()
+        return time.time()
+
+    ultimo = Errore("rete")
+    lanciato = lancia()
+    scelto, lettore, ms_primo, ms_frase, detto = None, None, None, None, False
+    try:
+        while vivi or prossimi:
+            if not vivi:
+                lanciato = lancia()
+            if scelto is None:
+                resto = TEMPO_TOTALE - (time.time() - inizio)
+                if resto <= 0:
                     break
+                attesa = min(resto, max(0.0, lanciato + ATTESA_RISERVA - time.time())) if prossimi else resto
+            else:
+                attesa = TEMPO_MAX
+            try:
+                n, cosa, v = coda.get(timeout=attesa + 0.01)
+            except queue.Empty:
+                if scelto is None and prossimi and time.time() >= lanciato + ATTESA_RISERVA:
+                    lanciato = lancia()
+                    continue
+                ultimo = Errore("rete")
+                break
+            if n not in vivi:
+                continue
+            if cosa == "errore":
+                tentativi[n][1:] = ["%s %s" % (v.codice, v.stato) if v.stato else v.codice, ms()]
+                del vivi[n]
+                ultimo = v
+                if v.codice == "chiave" or detto:
+                    break
+                if scelto == n:
+                    scelto = None
+                if scelto is None and prossimi:
+                    lanciato = lancia()
+                continue
+            if scelto is None:
+                scelto, lettore, ms_primo = n, Lettore(in_pista, prima), ms()
+                for altro in [k for k in vivi if k != n]:
+                    tentativi[altro][1:] = ["lasciato", ms()]
+                    _interrompi(vivi.pop(altro))
+            for ev in lettore.aggiungi(v or "", chiuso=cosa == "chiuso"):
+                detto = True
+                if ev[0] == "frase" and ms_frase is None:
+                    ms_frase = ms()
+                yield ev
+            if cosa != "chiuso":
+                continue
+            tentativi[n][1:] = ["ok" if lettore.frasi else "vuoto", ms()]
+            del vivi[n]
+            if not lettore.frasi:
+                ultimo = Errore("occupato")
+                if detto:
+                    break
+                scelto = None
+                continue
+            yield ("fine", {"capito": lettore.capito or "", "tipo": lettore.tipo or "risposta", "radio": " ".join(lettore.frasi),
+                            "box": lettore.box, "sensazione": lettore.sensazione, "azione": lettore.azione,
+                            "avvisa": lettore.avvisa, "modello": tentativi[n][0], "ms_primo": ms_primo, "ms_frase": ms_frase,
+                            "ms_totale": ms()})
+            return
+    finally:
+        for k, aperti in list(vivi.items()):
+            if tentativi[k][1] == "in attesa":
+                tentativi[k][1:] = ["interrotto", ms()]
+            _interrompi(aperti)
     raise ultimo
