@@ -31,6 +31,7 @@ _limite_rete = rete.Limitatore()
 _rete = {"srv": None, "visti": {}, "sse": 0}
 _cache_breve = {"t": 0.0, "d": {}}
 _cache_consulta = {"t": 0.0, "d": None}
+_cache_telefono = {"t": 0.0, "d": None}
 
 
 def cartella_dati():
@@ -1149,6 +1150,24 @@ def consulta_ora():
     return _cache_consulta["d"]
 
 
+def telefono_ora():
+    """Oggi, piste e calendario per il telefono collegato: al massimo ogni 30 secondi e mai calcolati mentre si guida."""
+    if in_pista_ora():
+        return _cache_telefono["d"]
+    if _cache_telefono["d"] is None or time.time() - _cache_telefono["t"] > 30:
+        _cache_telefono["d"] = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE)
+        _cache_telefono["t"] = time.time()
+    return _cache_telefono["d"]
+
+
+def gare_ora():
+    """Gare della community per il telefono; a guida in corso non si scarica niente."""
+    if in_pista_ora():
+        return {"occupato": True}
+    ev, ok = calendario.eventi(cartella_dati())
+    return {"online": ok, "eventi": calendario.filtra(ev)}
+
+
 def info_rete(con_chiave=True):
     ips = rete.indirizzi_locali()
     d = {"attiva": rete_attiva(), "in_ascolto": _rete["srv"] is not None, "porta": rete.PORTA_RETE, "nome_pc": rete.nome_pc(),
@@ -1332,6 +1351,15 @@ class Gestore(BaseHTTPRequestHandler):
         elif p == "/api/m/consulta":
             d = consulta_ora()
             self._invia(200, json.dumps(d if d is not None else {"occupato": True}, separators=(",", ":")), "application/json")
+        elif p == "/api/m/telefono":
+            d = telefono_ora()
+            self._invia(200, json.dumps(d if d is not None else {"occupato": True}, separators=(",", ":")), "application/json")
+        elif p == "/api/m/gare":
+            try:
+                self._invia(200, json.dumps(gare_ora()), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"online": False, "eventi": []}), "application/json")
         elif p == "/api/confronto/elenco":
             if in_pista_ora():
                 self._invia(200, json.dumps({"occupato": True}), "application/json")

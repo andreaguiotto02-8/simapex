@@ -128,7 +128,7 @@ class Porta(unittest.TestCase):
         return r.status, b
 
     def test_senza_chiave_niente(self):
-        for p in ("/api/stato", "/api/adesso", "/api/confronto/elenco", "/api/m/consulta"):
+        for p in ("/api/stato", "/api/adesso", "/api/confronto/elenco", "/api/m/consulta", "/api/m/telefono", "/api/m/gare"):
             self.assertEqual(self.chiedi(p, chiave=False)[0], 401, p)
         self.assertEqual(self.chiedi("/api/m/vista", {"cruscotto": True}, chiave=False)[0], 401)
         for p in ("/m", "/confronto.js", "/api/m/ping"):
@@ -162,6 +162,31 @@ class Porta(unittest.TestCase):
             fh.write("{rotto")
         self.assertEqual(server.chiave_rete(), "")
         self.assertEqual(self.chiedi("/api/stato")[0], 401)
+
+
+class SchermateDiPrima(unittest.TestCase):
+    """08/12: il telefono-comando aveva perso Oggi, Piste, Calendario e community. Non deve ricapitare."""
+
+    def setUp(self):
+        with open(server.percorso_telefono("index.html"), encoding="utf-8") as f:
+            self.pagina = f.read()
+
+    def test_menu_e_schermate(self):
+        for pezzo in ('id="hamb"', "Controllo PC", "Le tue cose", "Piano della sera", "Ultima pista", "Prossimo in calendario",
+                      "Primo della community", "Tu rispetto al primo", "p.obiettivo.fase", "Ancora vuoto.",
+                      "const HUB=['box','setup','carriera','giri','imp']",
+                      "COSE=['oggi','piste','calendario','gare','storico','setupv']"):
+            self.assertIn(pezzo, self.pagina, pezzo)
+
+    def test_a_guida_in_corso_non_si_calcola_e_non_si_scarica(self):
+        with mock.patch.object(server, "in_pista_ora", return_value=True), \
+                mock.patch.object(server.telefono, "costruisci") as costruisci, \
+                mock.patch.object(server.calendario, "eventi") as eventi, \
+                mock.patch.dict(server._cache_telefono, {"t": 0.0, "d": None}):
+            self.assertIsNone(server.telefono_ora())
+            self.assertEqual(server.gare_ora(), {"occupato": True})
+        costruisci.assert_not_called()
+        eventi.assert_not_called()
 
 
 if __name__ == "__main__":
