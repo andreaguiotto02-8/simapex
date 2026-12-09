@@ -152,11 +152,11 @@ def _salva(cartella, voci):
         json.dump(voci, f, ensure_ascii=False, indent=1)
 
 
-def aggiungi(cartella, quando, titolo, tipo="sessione", online=False, nota=""):
+def aggiungi(cartella, quando, titolo, tipo="sessione", online=False, nota="", gioco="Le Mans Ultimate"):
     voci = carica(cartella)
     nuovo = max([x.get("id", 0) for x in voci] + [int(time.time() * 1000) - 1]) + 1
     v = {"id": nuovo, "quando": str(quando)[:16], "titolo": str(titolo)[:120], "tipo": tipo,
-         "online": bool(online), "nota": str(nota)[:200], "fatto": False}
+         "online": bool(online), "nota": str(nota)[:200], "fatto": False, "gioco": gioco}
     voci.append(v)
     voci.sort(key=lambda x: x["quando"])
     _salva(cartella, voci)
@@ -175,7 +175,7 @@ def segna_fatto(cartella, id_):
     _salva(cartella, voci)
 
 
-def proponi_prossima(cartella, auto, pista, obiettivo_testo, adesso=None):
+def proponi_prossima(cartella, auto, pista, obiettivo_testo, adesso=None, gioco="Le Mans Ultimate"):
     """Dopo una sessione: propone la prossima (domani sera 21:00, o 3 giorni dopo se domani è già pieno) con l'obiettivo."""
     adesso = adesso or datetime.datetime.now()
     occupati = {v["quando"][:10] for v in carica(cartella) if not v.get("fatto")}
@@ -183,4 +183,4 @@ def proponi_prossima(cartella, auto, pista, obiettivo_testo, adesso=None):
     while d.strftime("%Y-%m-%d") in occupati:
         d += datetime.timedelta(days=1)
     t = "%s - %s" % (pista or "pista", auto or "auto")
-    return aggiungi(cartella, d.strftime("%Y-%m-%d %H:%M"), t, "proposta", False, obiettivo_testo or "")
+    return aggiungi(cartella, d.strftime("%Y-%m-%d %H:%M"), t, "proposta", False, obiettivo_testo or "", gioco)

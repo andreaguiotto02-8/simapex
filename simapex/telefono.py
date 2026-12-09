@@ -4,7 +4,7 @@ Viene mandato al deposito dati ogni 2-3 minuti mentre Simapex è aperto (solo le
 import json
 import time
 
-from . import community, obiettivi
+from . import community, giochi, obiettivi
 from .telemetria import formatta_tempo
 
 FILE_DATI = "pc/telefono.json"
@@ -26,7 +26,7 @@ def costruisci(cartella, giri, versione, adesso=None):
             gg = time.strftime("%Y-%m-%d", time.localtime(x.get("ts") or 0))
             giorni[gg] = min(giorni.get(gg, 10 ** 9), x["tempo_ms"])
         progressi = [{"giorno": k, "migliore_ms": giorni[k]} for k in sorted(giorni)][-8:]
-        voce = {"auto": auto, "pista": pista, "giri": len(lst), "migliore_ms": mig, "migliore": formatta_tempo(mig),
+        voce = {"auto": auto, "pista": pista, "gioco": giochi.di(lst[-1]), "giri": len(lst), "migliore_ms": mig, "migliore": formatta_tempo(mig),
                 "ultimo": formatta_tempo(lst[-1]["tempo_ms"]), "ultimi_ms": ultimi, "progressi": progressi,
                 "ultimo_ts": lst[-1].get("ts") or 0}
         c = community.stato(cartella, auto, pista, mig)
@@ -38,12 +38,15 @@ def costruisci(cartella, giri, versione, adesso=None):
             voce["obiettivo"] = {"fase": o.get("fase"), "titolo": o.get("titolo"), "testo": o.get("testo"), "esito": ob.get("esito", "")}
         piste.append(voce)
     piste.sort(key=lambda x: -x["ultimo_ts"])
-    prossimo = ""
-    if piste and piste[0].get("obiettivo"):
-        prossimo = piste[0]["obiettivo"]["testo"]
-    elif piste:
-        prossimo = "Fai 5 giri puliti di fila."
-    return {"aggiornato": int(adesso), "versione": versione, "piste": piste, "prossimo_passo": prossimo,
+    def passo(p):
+        if p.get("obiettivo"):
+            return p["obiettivo"]["testo"]
+        return "Fai 5 giri puliti di fila."
+    prossimo = passo(piste[0]) if piste else ""
+    per_gioco = {}
+    for p in piste:      # piste è già dalla più recente: il primo di ogni gioco è l'ultimo guidato in quel gioco
+        per_gioco.setdefault(p["gioco"], passo(p))
+    return {"aggiornato": int(adesso), "versione": versione, "piste": piste, "prossimo_passo": prossimo, "prossimo_per_gioco": per_gioco,
             "calendario": carica_calendario(cartella)}
 
 

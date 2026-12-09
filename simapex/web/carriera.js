@@ -52,7 +52,7 @@ function disegnaCarriera(){const C=AD&&AD.carriera;if(!C)return;const b=C.briefi
  ${b.gioco==="Le Mans Ultimate"?'<div class="row"><button data-vai="corso">Lezioni extra sulle hypercar</button></div>':""}</div>`);}
 ["s-adesso","s-carriera"].forEach(i=>$(i).addEventListener("toggle",e=>{const id=e.target.dataset&&e.target.dataset.apri;if(id)e.target.open?carAperti.add(id):carAperti.delete(id)},true));
 ["s-adesso","s-carriera"].forEach(i=>$(i).addEventListener("click",async e=>{const x=e.target.closest("button");if(!x)return;const C=AD&&AD.carriera;if(!C)return;
- if(x.dataset.cg){if(x.dataset.cg!==GSEL){GSEL=x.dataset.cg;try{localStorage.setItem("simapex_gioco",GSEL)}catch(e){}PASSO=1;sesAperta=null;pistaMappa=null;tracciato=null;applicaGioco();disegnaAdesso(true)}return}
+ if(x.dataset.cg){if(x.dataset.cg!==GSEL){PASSO=1;impostaGioco(x.dataset.cg,"mano")}return}
  if(x.dataset.car){const a=x.dataset.car;if(a==="visto")PASSO=1;const j=await carAzione(a);if(a==="chiudi"&&j&&j.carriera.debrief)emetti(testoDebrief(j.carriera.debrief),false)}
  else if(x.dataset.passo){PASSO=Math.max(1,Math.min(4,PASSO+ +x.dataset.passo));disegnaCarriera();scrollTo(0,0)}
  else if(x.dataset.via){const s=C.scuola.ora;PASSO=1;emetti("Briefing. "+C.briefing.pista+". Obiettivo: "+s.titolo+". "+s.testa+" Ti parlo in rettilineo.",false);vai("guida")}

@@ -5,6 +5,8 @@ import math
 import os
 import time
 
+from . import giochi
+
 NOMI_RUOTE = ["ant_sx", "ant_dx", "post_sx", "post_dx"]
 
 
@@ -64,6 +66,7 @@ class RegistroStile:
         self.pista = d.get("pista") if d else None
         self.giro = d.get("giri_completati") if d else None
         self.sess = d.get("sessione") if d else None
+        self.gioco = d.get("gioco") if d else None
 
     def alimenta(self, d):
         """Chiamato ~10 volte al secondo con lo stato letto da ACC."""
@@ -142,7 +145,7 @@ class RegistroStile:
             return
         n = float(self.n)
         self.giri.append({
-            "auto": self.auto, "pista": self.pista, "tempo_ms": tempo, "ts": int(time.time()),
+            "auto": self.auto, "pista": self.pista, "gioco": giochi.normalizza(self.gioco) or giochi.da_chiavi(self.auto, self.pista) or giochi.ACC, "tempo_ms": tempo, "ts": int(time.time()),
             "giro": self.giro + 1, "sess": self.sess, "pos": d.get("posizione"), "carburante": round(self.carb, 1) if self.carb is not None else None, "gomme": self._gomme_giro(), "blocchi": self.blocchi[:20],
             "freno_medio": round(self.s["freno"] / n, 3), "freno_max": round(self.max_freno, 2),
             "tempo_in_frenata": round(self.c["freno"] / n, 3),

@@ -143,6 +143,8 @@ class Vista:
                     v = str(v)[:40]
                     if k == "schermo" and v not in SCHERMI:
                         continue
+                    if k == "gioco" and v not in ("", "Le Mans Ultimate", "ACC", "F1 25"):
+                        continue
                 elif tipo is dict:
                     if not isinstance(v, dict):
                         continue

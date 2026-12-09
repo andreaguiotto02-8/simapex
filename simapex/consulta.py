@@ -4,9 +4,9 @@ Viene costruito a PC fermo (mai mentre si guida) e mandato al deposito dati; il 
 import json
 import time
 
-from . import circuito, confronto, tracce
+from . import circuito, confronto, giochi, tracce
 
-MAX_PISTE = 10
+MAX_PISTE = 5            # per gioco
 MAX_BYTE = 900000
 
 
@@ -48,12 +48,17 @@ def _confronti_pronti(tr, giri, auto, pista, cartella_piste):
     return out
 
 
-def costruisci(tr, giri, cartella_piste, carriera=None, setup=None, rete=None, versione="", adesso=None):
+def costruisci(tr, giri, cartella_piste, carriera=None, setup=None, rete=None, versione="", adesso=None,
+               carriere=None, ultimo_gioco="", nota_giochi=""):
+    """Un pacchetto solo, ma ogni pista, setup e carriera porta il suo gioco: il telefono mostra solo quello scelto."""
     adesso = adesso or time.time()
-    piste, viste = [], set()
+    piste, viste, per_gioco = [], set(), {}
     for g in reversed(giri):
         k = (g.get("auto"), g.get("pista"))
         if not k[0] or not k[1] or k in viste:
+            continue
+        gioco = giochi.di(g)
+        if per_gioco.get(gioco, 0) >= MAX_PISTE:
             continue
         viste.add(k)
         confronti = _confronti_pronti(tr, giri, k[0], k[1], cartella_piste)
@@ -61,13 +66,13 @@ def costruisci(tr, giri, cartella_piste, carriera=None, setup=None, rete=None, v
         tempi = [x["tempo_ms"] for x in giri if (x.get("auto"), x.get("pista")) == k and x.get("tempo_ms")]
         if not tempi:
             continue
-        piste.append({"auto": k[0], "pista": k[1], "gioco": g.get("gioco") or "", "giri": len(tempi), "migliore_ms": min(tempi),
+        piste.append({"auto": k[0], "pista": k[1], "gioco": gioco, "giri": len(tempi), "migliore_ms": min(tempi),
                       "ultimo_ms": tempi[-1], "ultimo_ts": g.get("ts") or 0,
                       "disegno": {"x": [round(a) for a in t["x"]], "z": [round(a) for a in t["z"]], "lunghezza_m": t.get("lunghezza_m")} if t else None,
                       "confronti": confronti})
-        if len(piste) >= MAX_PISTE:
-            break
-    d = {"aggiornato": int(adesso), "versione": versione, "piste": piste, "carriera": carriera or {}, "setup": setup or [], "rete": rete or {}}
+        per_gioco[gioco] = per_gioco.get(gioco, 0) + 1
+    d = {"aggiornato": int(adesso), "versione": versione, "piste": piste, "carriera": carriera or {}, "setup": setup or [], "rete": rete or {},
+         "carriere": carriere or {}, "ultimo_gioco": ultimo_gioco, "nota_giochi": nota_giochi}
     testo = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
     while len(testo) > MAX_BYTE and d["piste"]:      # troppo grande: si tolgono le piste meno recenti
         d["piste"].pop()

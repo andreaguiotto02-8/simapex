@@ -11,7 +11,7 @@ function disegnaCorsoDati(){const A=AD;if(!A)return;const c=A.corso;disegnaCarri
 async function disegnaAdesso(forza){if(!forza&&(inPista()||Date.now()-adT<4000))return;adT=Date.now();/* in pista non si chiede niente: il gioco ha la precedenza */
  try{AD=await api("/api/adesso?g="+encodeURIComponent(GSEL));disegnaCorsoDati();if(window.dopoAdesso)window.dopoAdesso()}catch(e){if(!AD)$("adCosa").textContent="Il programma non risponde."}}
 async function muoviCorso(verso){if(!AD)return;try{const j=await api("/api/corso",{verso,lezione:AD.corso.indice,g:GSEL});if(j.ok){AD=j;disegnaCorsoDati();if(window.dopoAdesso)window.dopoAdesso()}}catch(e){}}
-function scegliLMU(){GSEL="Le Mans Ultimate";try{localStorage.setItem("simapex_gioco",GSEL)}catch(e){}applicaGioco();disegnaAdesso(true)}
+function scegliLMU(){impostaGioco("Le Mans Ultimate","mano")}
 ["s-corso"].forEach(i=>$(i).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.corso)muoviCorso(b.dataset.corso);else if(b.dataset.lmu)scegliLMU();else if(b.dataset.vai)vai(b.dataset.vai)}));
 $("tabAltro").onclick=e=>{e.stopPropagation();menuAperto()?menuChiudi():menuApri()};
 setInterval(()=>disegnaAdesso(),5000);

@@ -24,7 +24,7 @@ function tvRicevi(v){const p=TV;TV=v;
  if(v.da!=="tel")return;
  tvApplico=true;
  try{
-  if(v.gioco&&v.gioco!==p.gioco){GSEL=v.gioco;try{localStorage.setItem("simapex_gioco",GSEL)}catch(e){}sesAperta=null;pistaMappa=null;tracciato=null;applicaGioco();if(window.disegnaAdesso)window.disegnaAdesso(true)}
+  if(v.gioco&&v.gioco!==p.gioco)impostaGioco(v.gioco,"tel");
   if(v.voce!==p.voce){ING.voce=v.voce;$("ingVoce").checked=v.voce;try{localStorage.setItem("simapex_voce",v.voce?"1":"0")}catch(e){}}
   if(v.cruscotto!==p.cruscotto)cruscotto(v.cruscotto);
   if(v.segui&&!v.cruscotto&&(v.schermo!==p.schermo||v.cruscotto!==p.cruscotto||v.segui!==p.segui)&&v.schermo!==schermo){vai(v.schermo);okSchede()}
@@ -38,7 +38,7 @@ function tvAscolta(){tvEs=new EventSource("/api/m/eventi");
  tvEs.onerror=()=>{if(tvEs.readyState===2){tvEs.close();setTimeout(tvAscolta,3000)}}}
 tvAscolta();
 /* nel cruscotto si segue il gioco che sta girando davvero, anche se ne era scelto un altro */
-setInterval(()=>{if(inCruscotto()&&ST.altro_gioco){GSEL=ST.altro_gioco;applicaGioco()}},2000);
+setInterval(()=>{if(inCruscotto()&&ST.altro_gioco)impostaGioco(ST.altro_gioco,"auto")},2000);
 /* scheda «Telefono» nelle Impostazioni */
 let tvInfo=null;
 function tvDisegnaInfo(i){tvInfo=i;const q=$("telQr");if(q.dataset.s!==(i.attiva?i.qr:"")){q.dataset.s=i.attiva?i.qr:"";q.innerHTML=i.attiva?i.qr||"":""}

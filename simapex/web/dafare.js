@@ -24,8 +24,8 @@ function daFareHtml(){const D=DF;if(!D||D.vuoto)return'<h2>Setup da fare</h2><di
  return h}
 function daFareMostra(){const el=$("dfCorpo"),h=daFareHtml();if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
 function daFareRicevi(j){const k=JSON.stringify(j.da_fare||null)+j.titolo;if(k!==dfChiave){dfChiave=k;dfPasso=-1}DF=j;daFareMostra()}
-window.disegnaDaFare=async function(){try{daFareRicevi(await api("/api/dafare"))}catch(e){if(!DF)$("dfCorpo").textContent="Il programma non risponde."}};
-async function daFareAzione(azione){try{const j=await api("/api/dafare",{azione});if(j.ok)daFareRicevi(j)}catch(e){}}
+window.disegnaDaFare=async function(){try{daFareRicevi(await api("/api/dafare?g="+encodeURIComponent(GSEL||"")))}catch(e){if(!DF)$("dfCorpo").textContent="Il programma non risponde."}};
+async function daFareAzione(azione){try{const j=await api("/api/dafare",{azione,g:GSEL});if(j.ok)daFareRicevi(j)}catch(e){}}
 function daFareDi(t){try{speechSynthesis.cancel()}catch(e){}parlaNormale(t,false)}
 function daFareLeggi(){const P=passiDaFare();if(!P.length)return false;
  if(dfPasso>=P.length-1){daFareAzione("fatto");daFareDi("Segnato fatto. Fai due o tre giri e rientra.");return true}
@@ -57,7 +57,7 @@ function annuncioGira(){const a=ST.annuncio,ora=Date.now();
  try{aiPrepara()}catch(e){return}
  if((parlaPot.fine||0)>AC.currentTime){ANN.fine=ora+((parlaPot.fine-AC.currentTime)*1000)+900;return}
  if(ANN.id!==a.id){ANN.id=a.id;ANN.i=0;ANN.attesa=0;dfPasso=-1;if(typeof inCruscotto==="function"&&inCruscotto())ANN.crusc=true;vai("dafare");window.disegnaDaFare();ANN.fine=ora+800;return}
- if(ANN.i>=a.righe.length){try{localStorage.setItem("simapex_ann",a.id)}catch(e){}api("/api/dafare",{azione:"sentito",id:a.id}).catch(()=>{});ANN.detta=false;return}
+ if(ANN.i>=a.righe.length){try{localStorage.setItem("simapex_ann",a.id)}catch(e){}api("/api/dafare",{azione:"sentito",id:a.id,g:GSEL}).catch(()=>{});ANN.detta=false;return}
  const r=a.righe[ANN.i++];ING.msgs.unshift({t:new Date(),testo:r.t});emetti.ultimo=ora;
  if(r.p!=null){dfPasso=r.p;daFareMostra();if(typeof tvDici==="function")tvDici({df_passo:dfPasso})}
  /* la frase dopo parte solo quando questa si è sentita, con una pausa: l'ingegnere parla con calma */

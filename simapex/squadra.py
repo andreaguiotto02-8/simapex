@@ -942,7 +942,7 @@ class Squadra:
             self._salva()
             return {"gioco": c["info"]["gioco"], "nome": f["salva"]}
 
-    def riepilogo_setup(self, massimo=12):
+    def riepilogo_setup(self, massimo=6):
         """Setup salvati e provati, per la consultazione dal telefono (solo lettura, i piu recenti prima)."""
         with self._l:
             out = []
@@ -958,13 +958,38 @@ class Squadra:
                                         "modifiche": ["%s: %s" % (m.get("voce", ""), m.get("nuovo", "")) for m in p.get("modifiche", [])][:4]}
                                        for p in reversed(passi[-5:])]})
             out.sort(key=lambda x: -x["ultimo"])
-            return out[:massimo]
+            per, tenuti = {}, []
+            for x in out:       # al massimo «massimo» per gioco: così ogni gioco ha i suoi
+                per[x["gioco"]] = per.get(x["gioco"], 0) + 1
+                if per[x["gioco"]] <= massimo:
+                    tenuti.append(x)
+            return tenuti
 
-    def vista(self, info_live=None):
-        """Tutto quello che serve alla schermata."""
+    def _ultima_di(self, gioco):
+        """L'ultima auto/pista su cui si è lavorato in quel gioco (le combinazioni sono salvate in ordine di arrivo)."""
+        u = self.d["combo"].get(self.d.get("ultima") or "")
+        if u and (u.get("info") or {}).get("gioco") == gioco:
+            return u
+        for c in reversed(list(self.d["combo"].values())):
+            if (c.get("info") or {}).get("gioco") == gioco:
+                return c
+        return None
+
+    def scegli_ultima(self, gioco):
+        """I comandi della schermata agiscono sul lavoro del gioco scelto."""
         with self._l:
-            if info_live and info_live.get("gioco") in MENU and info_live.get("auto") and info_live.get("pista"):
+            c = self._ultima_di(gioco)
+            if c and c.get("info"):
+                i = c["info"]
+                self.d["ultima"] = "%s|%s|%s" % (i["gioco"], i["auto"], i["pista"])
+
+    def vista(self, info_live=None, gioco=None):
+        """Tutto quello che serve alla schermata. Con «gioco» si vede solo il lavoro di quel gioco (mai quello di un altro)."""
+        with self._l:
+            if info_live and info_live.get("gioco") in MENU and info_live.get("auto") and info_live.get("pista")                     and (not gioco or info_live.get("gioco") == gioco):
                 c = self._combo(info_live)
+            elif gioco:
+                c = self._ultima_di(gioco)
             else:
                 c = self.d["combo"].get(self.d.get("ultima") or "")
             if not c:

@@ -16,7 +16,7 @@ from .stile import RegistroStile, ruota_bloccata
 from . import box_radio, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
-from . import confronto, consulta, rete
+from . import confronto, consulta, rete, giochi
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -486,9 +486,34 @@ def box_squadra():
 _avvisi = box_radio.Avvisi()      # le promesse dell'ingegnere («ti avviso io»)
 
 
-def vista_squadra():
+def vista_squadra(gioco=""):
     st = _lettore.stato()
-    return box_squadra().vista(st if st.get("collegato") else None)
+    return box_squadra().vista(st if st.get("collegato") else None, giochi.normalizza(gioco) or None)
+
+
+_nota_giochi = {"t": 0.0, "v": ""}
+
+
+def nota_giochi():
+    """La riga sulla divisione dei dati per le Novità (letta da file al massimo ogni 30 secondi)."""
+    if time.time() - _nota_giochi["t"] > 30:
+        _nota_giochi.update(t=time.time(), v=giochi.nota_novita(cartella_dati()))
+    return _nota_giochi["v"]
+
+
+def gioco_da(path):
+    """Il gioco scelto dalla schermata (?g=...): '' se non c'è."""
+    from urllib.parse import parse_qs, urlparse
+    return giochi.normalizza((parse_qs(urlparse(path).query).get("g") or [""])[0][:40])
+
+
+def giri_di(gioco):
+    """I giri di quel gioco (tutti se non è indicato): un giro ACC non conta mai per LMU."""
+    return giochi.filtra(registro_stile().giri, gioco)
+
+
+def _gioco_voce(x):
+    return giochi.normalizza(x.get("gioco")) or giochi.LMU
 
 
 _lunghezze = {}
@@ -535,7 +560,7 @@ def adesso(scelto=""):
     titolo["tappa"] = "%s, %s" % (b["nome_tappa"], b["pista"])
     if not titolo["pista"] or not live:
         titolo.update(auto=b["auto"], pista=b["pista"])      # senza gioco aperto si parla della prossima sessione
-    return {"carriera": car, "corso": c, "titolo": titolo, "fine": a.fine, "commenti": list(reversed(corso.commenti(cart)[-15:]))}
+    return {"carriera": car, "corso": c, "titolo": titolo, "fine": a.fine, "commenti": list(reversed(giochi.filtra(corso.commenti(cart), gioco, _gioco_voce)[-15:]))}
 
 
 
@@ -587,12 +612,15 @@ def programma_sessione(path):
     try:
         q = parse_qs(urlparse(path).query)
         st = _lettore.stato()
-        g = registro_stile().giri
-        auto, pista, gioco = st.get("auto"), st.get("pista"), st.get("gioco") or (q.get("g") or [""])[0]
+        gq = giochi.normalizza((q.get("g") or [""])[0])
+        g = giri_di(gq)
+        if gq and st.get("gioco") != gq:
+            st = {}          # un altro gioco è aperto: qui si parla solo del gioco scelto
+        auto, pista, gioco = st.get("auto"), st.get("pista"), st.get("gioco") or gq
         if (not auto or not pista) and g:
             auto, pista = g[-1]["auto"], g[-1]["pista"]
         if not gioco and pista:
-            gioco = "Le Mans Ultimate" if str(pista).startswith("lmu_") else ""
+            gioco = giochi.da_chiavi(auto, pista)
         tipo = programma.tipo_da_numero((q.get("t") or [st.get("sessione") if st.get("collegato") else 0])[0])
         ultimo = None
         sessioni = [x for x in reversed(tutte_le_sessioni(g)) if x and x[0].get("auto") == auto and x[0].get("pista") == pista]
@@ -604,7 +632,7 @@ def programma_sessione(path):
                 cr = (coach.riepilogo(sess, seg) or {}).get("righe")
             except Exception:
                 cr = None
-            ultimo = programma.riepilogo(sess, carica_quaderno(), cr)
+            ultimo = programma.riepilogo(sess, giochi.filtra(carica_quaderno(), gioco), cr)
             if ultimo:
                 ultimo["quando"] = time.strftime("%d/%m %H:%M", time.localtime(sess[-1].get("ts") or 0))
         pendente = None
@@ -1206,15 +1234,20 @@ def consulta_ora():
         return _cache_consulta["d"]
     if _cache_consulta["d"] is None or time.time() - _cache_consulta["t"] > 30:
         giri = registro_stile().giri
-        try:
-            car = consulta.riassunto_carriera(adesso(""))
-        except Exception:
-            car = {}
+        carriere = {}
+        for gg in giochi.GIOCHI:
+            try:
+                carriere[gg] = consulta.riassunto_carriera(adesso(gg))
+            except Exception:
+                carriere[gg] = {}
         try:
             setup = box_squadra().riepilogo_setup()
         except Exception:
             setup = []
-        _cache_consulta["d"] = consulta.costruisci(tracce_giri(), giri, os.path.join(cartella_dati(), "piste"), car, setup, info_rete(False), VERSIONE)
+        ultimo = giochi.di(giri[-1]) if giri else ""
+        _cache_consulta["d"] = consulta.costruisci(tracce_giri(), giri, os.path.join(cartella_dati(), "piste"), carriere.get(ultimo) or {}, setup,
+                                                   info_rete(False), VERSIONE, carriere=carriere, ultimo_gioco=ultimo,
+                                                   nota_giochi=giochi.nota_novita(cartella_dati()))
         _cache_consulta["t"] = time.time()
     return _cache_consulta["d"]
 
@@ -1433,7 +1466,7 @@ class Gestore(BaseHTTPRequestHandler):
             if in_pista_ora():
                 self._invia(200, json.dumps({"occupato": True}), "application/json")
             else:
-                self._invia(200, json.dumps({"coppie": confronto.elenco(tracce_giri(), registro_stile().giri, os.path.join(cartella_dati(), "piste"))}), "application/json")
+                self._invia(200, json.dumps({"coppie": confronto.elenco(tracce_giri(), giri_di(gioco_da(self.path)), os.path.join(cartella_dati(), "piste"))}), "application/json")
         elif p == "/api/confronto":
             if in_pista_ora():
                 self._invia(200, json.dumps({"occupato": True}), "application/json")
@@ -1541,6 +1574,7 @@ class Gestore(BaseHTTPRequestHandler):
                 d["ptt_visti"] = _ptt.ultimi
                 d["ptt_diag"] = _ptt.diagnostica()
                 d["gioco_aperto"] = gioco_aperto()
+                d["nota_giochi"] = nota_giochi()
                 if not d["gioco_aperto"] and lmu_aperto():
                     d["gioco_aperto"] = "Le Mans Ultimate"
                     try:
@@ -1573,7 +1607,7 @@ class Gestore(BaseHTTPRequestHandler):
                     time.sleep(0.01)
                 self._invia(200, json.dumps({"premuto": _ptt.premuto}), "application/json")
             elif self.path.startswith("/api/dafare"):
-                self._invia(200, json.dumps(vista_squadra()), "application/json")
+                self._invia(200, json.dumps(vista_squadra(gioco_da(self.path))), "application/json")
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
@@ -1592,7 +1626,7 @@ class Gestore(BaseHTTPRequestHandler):
                     t = dict(t, box={"x": bx["x"], "z": bx["z"]})
                 self._invia(200, json.dumps({"pista": t}), "application/json")
             elif self.path.startswith("/api/sessioni"):
-                self._invia(200, json.dumps({"sessioni": elenco_sessioni(registro_stile().giri)[:50]}), "application/json")
+                self._invia(200, json.dumps({"sessioni": elenco_sessioni(giri_di(gioco_da(self.path)))[:50]}), "application/json")
             elif self.path.startswith("/api/sessione?"):
                 from urllib.parse import parse_qs, urlparse
                 q = parse_qs(urlparse(self.path).query)
@@ -1637,9 +1671,12 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/obiettivo"):
                 try:
                     st = _lettore.stato()
-                    o = obiettivi.stato(cartella_dati(), registro_stile().giri, st.get("auto"), st.get("pista"), _perdita_tratto(st.get("auto"), st.get("pista")))
+                    gq = gioco_da(self.path)
+                    if gq and st.get("gioco") != gq:
+                        st = {}
+                    o = obiettivi.stato(cartella_dati(), giri_di(gq), st.get("auto"), st.get("pista"), _perdita_tratto(st.get("auto"), st.get("pista"))) if st.get("auto") else None
                     if o is None:
-                        g = registro_stile().giri
+                        g = giri_di(gq)
                         if g:
                             o = obiettivi.stato(cartella_dati(), g, g[-1]["auto"], g[-1]["pista"], _perdita_tratto(g[-1]["auto"], g[-1]["pista"]))
                     self._invia(200, json.dumps({"ok": True, "obiettivo": o}), "application/json")
@@ -1648,9 +1685,10 @@ class Gestore(BaseHTTPRequestHandler):
                     self._invia(200, json.dumps({"ok": False, "obiettivo": None}), "application/json")
             elif self.path.startswith("/api/community"):
                 try:
-                    g = registro_stile().giri
+                    gq = gioco_da(self.path)
+                    g = giri_di(gq)
                     st = _lettore.stato()
-                    auto, pista = st.get("auto"), st.get("pista")
+                    auto, pista = (st.get("auto"), st.get("pista")) if not gq or st.get("gioco") == gq else (None, None)
                     if (not auto or not pista) and g:
                         auto, pista = g[-1]["auto"], g[-1]["pista"]
                     mio = min([x["tempo_ms"] for x in g if x.get("auto") == auto and x.get("pista") == pista and x.get("tempo_ms")] or [0]) or None
@@ -1662,15 +1700,17 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/eventi"):
                 try:
                     ev, ok = calendario.eventi(cartella_dati(), forza="forza=1" in self.path)
-                    self._invia(200, json.dumps({"ok": True, "online": ok, "eventi": calendario.filtra(ev)}), "application/json")
+                    gq = gioco_da(self.path)
+                    solo_acc = gq not in ("", giochi.ACC)      # il calendario della community è di ACC
+                    self._invia(200, json.dumps({"ok": True, "online": ok, "solo_acc": solo_acc, "eventi": [] if solo_acc else calendario.filtra(ev)}), "application/json")
                 except Exception:
                     scrivi_log(traceback.format_exc())
                     self._invia(200, json.dumps({"ok": False, "eventi": []}), "application/json")
             elif self.path.startswith("/api/calendario"):
-                self._invia(200, json.dumps({"ok": True, "voci": calendario.carica(cartella_dati())}), "application/json")
+                self._invia(200, json.dumps({"ok": True, "voci": giochi.filtra(calendario.carica(cartella_dati()), gioco_da(self.path), _gioco_voce)}), "application/json")
             elif self.path.startswith("/api/coach"):
                 try:
-                    g = registro_stile().giri
+                    g = giri_di(gioco_da(self.path))
                     sess = ultima_sessione(g) if g else []
                     seg = None
                     if sess:
@@ -1730,9 +1770,11 @@ class Gestore(BaseHTTPRequestHandler):
                 except Exception:
                     scrivi_log(traceback.format_exc())
                 aggiorna_esiti()
-                self._invia(200, json.dumps({"gomme": riepilogo_gomme(), "quaderno": carica_quaderno()[-8:], "stile": registro_stile().profilo(), "giri_registrati": len(registro_stile().giri)}), "application/json")
+                self._invia(200, json.dumps({"gomme": riepilogo_gomme(), "quaderno": giochi.filtra(carica_quaderno(), gioco_da(self.path))[-8:], "stile": registro_stile().profilo(), "giri_registrati": len(registro_stile().giri)}), "application/json")
             elif self.path.startswith("/api/setup"):
-                self._invia(200, json.dumps(elenco_setup()), "application/json")
+                gq = gioco_da(self.path)
+                d = elenco_setup() if gq in ("", giochi.ACC) else {"cartella": None, "file": []}       # i file di setup li ha solo ACC
+                self._invia(200, json.dumps(d), "application/json")
             else:
                 self._invia(404, "non trovato", "text/plain")
         except Exception:
@@ -1746,6 +1788,11 @@ class Gestore(BaseHTTPRequestHandler):
         if self.path == "/api/chiudi":
             self._invia(200, "{}", "application/json")
             _fermati.set()
+        elif self.path == "/api/giochi-visto":
+            giochi.segna_vista(cartella_dati())
+            _nota_giochi.update(t=time.time(), v="")
+            _cache_consulta["t"] = 0.0
+            self._invia(200, json.dumps({"ok": True}), "application/json")
         elif self.path == "/api/chiave":
             try:
                 d = self._corpo_json()
@@ -1874,17 +1921,19 @@ class Gestore(BaseHTTPRequestHandler):
                 d = self._corpo_json()
                 a = d.get("azione")
                 if a == "aggiungi":
-                    calendario.aggiungi(cartella_dati(), d["quando"], d["titolo"], d.get("tipo", "sessione"), d.get("online", False), d.get("nota", ""))
+                    calendario.aggiungi(cartella_dati(), d["quando"], d["titolo"], d.get("tipo", "sessione"), d.get("online", False), d.get("nota", ""),
+                                        giochi.normalizza(d.get("gioco")) or giochi.LMU)
                 elif a == "togli":
                     calendario.togli(cartella_dati(), d["id"])
                 elif a == "fatto":
                     calendario.segna_fatto(cartella_dati(), d["id"])
                 elif a == "proponi":
-                    g = registro_stile().giri
+                    gq = giochi.normalizza(d.get("gioco"))
+                    g = giri_di(gq)
                     auto, pista = (g[-1]["auto"], g[-1]["pista"]) if g else (None, None)
                     o = obiettivi.stato(cartella_dati(), g, auto, pista, _perdita_tratto(auto, pista)) if g else None
-                    calendario.proponi_prossima(cartella_dati(), auto, pista, (o or {}).get("testo", "") if isinstance(o, dict) else "")
-                self._invia(200, json.dumps({"ok": True, "voci": calendario.carica(cartella_dati())}), "application/json")
+                    calendario.proponi_prossima(cartella_dati(), auto, pista, (o or {}).get("testo", "") if isinstance(o, dict) else "", gioco=gq or giochi.LMU)
+                self._invia(200, json.dumps({"ok": True, "voci": giochi.filtra(calendario.carica(cartella_dati()), giochi.normalizza(d.get("gioco")), _gioco_voce)}), "application/json")
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False}), "application/json")
@@ -2062,7 +2111,10 @@ class Gestore(BaseHTTPRequestHandler):
                 x = self._corpo_json()
                 azione = x.get("azione")
                 sq = box_squadra()
-                v = vista_squadra()
+                gx = giochi.normalizza(x.get("g"))
+                v = vista_squadra(gx)
+                if gx and not v.get("vuoto"):
+                    sq.scegli_ultima(gx)      # i comandi agiscono sul lavoro del gioco scelto, non su quello di un altro
                 if azione == "partenza" and not v.get("vuoto"):
                     sq.partenza(v["info"])
                 elif azione == "sentito":
@@ -2073,7 +2125,7 @@ class Gestore(BaseHTTPRequestHandler):
                     r = sq.conferma(azione == "fatto")
                     if r:
                         corso.salva_setup(cartella_dati(), r["gioco"], r["nome"])
-                self._invia(200, json.dumps(dict(vista_squadra(), ok=True)), "application/json")
+                self._invia(200, json.dumps(dict(vista_squadra(gx), ok=True)), "application/json")
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False}), "application/json")
@@ -2365,6 +2417,11 @@ def main(apri_browser=True):
             apri_finestra("http://127.0.0.1:%d/" % PORTA)
         return
     scrivi_log("avviato versione " + VERSIONE)
+    try:
+        r = giochi.migra(cartella_dati(), VERSIONE)
+        scrivi_log("dati divisi per gioco: %s (da rivedere: %s)" % (r.get("assegnati"), r.get("da_rivedere")))
+    except Exception:
+        scrivi_log(traceback.format_exc())
     try:
         if hasattr(_lettore, "f1") and _lettore.f1.avvia():
             scrivi_log("F1 25: in ascolto sulla porta %d" % f1.PORTA)
