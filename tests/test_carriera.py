@@ -91,6 +91,24 @@ class TestCarriera(unittest.TestCase):
             self.assertIn("Programma finito", c.radio(d, serie(1100, n)))
             self.assertIsNone(c.radio(d, serie(1100, 1)))
 
+    def test_carriere_separate_e_profilo_unico(self):
+        with tempfile.TemporaryDirectory() as d:
+            s = c.stato(d, c.ACC, [], adesso=1000)
+            self.assertEqual((s["briefing"]["livelli"], s["scala"][-1]["nome"]), (4, "GT3 da campionato"))
+            self.assertEqual([x["livelli"] for x in s["carriere"]], [5, 4, 3])
+            self.assertNotEqual(s["domanda"]["id"], "auto")       # le domande sulle auto di LMU non si fanno in ACC
+            f = c.stato(d, c.F1, [], adesso=1000)
+            self.assertTrue(f["briefing"]["solo_dati"])
+            self.assertIn("raccolgono i dati", f["briefing"]["setup_testo"])
+            # un punto debole visto in un gioco diventa il consiglio dell'ingegnere anche negli altri
+            frenata = [{"pos": 0.2, "vin": 250, "vmin": 90, "gas": 0.25, "blocco": 0, "pattina": False}]
+            giri = serie(1100, 6, gioco=c.ACC, pista="monza", auto="porsche_991ii_gt3_r", classe="GT3", frenate=frenata, lung=5793)
+            c.azione(d, c.ACC, giri, "chiudi", adesso=giri[-1]["ts"] + 60)
+            altro = c.stato(d, c.LMU, [], adesso=giri[-1]["ts"] + 100)
+            self.assertEqual(altro["pilota"]["debole"], "frenata (ruote bloccate)")
+            self.assertIn("bloccare le ruote", altro["briefing"]["coach"])
+            self.assertEqual(altro["pilota"]["giochi"], [c.ACC])
+
     def test_piste(self):
         self.assertTrue(c.pista_e("Spa", {"pista": "lmu_circuit_de_spa_francorchamps"}))
         self.assertTrue(c.pista_e("Spa", {"pista": "Spa"}))

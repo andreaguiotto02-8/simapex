@@ -24,10 +24,12 @@ ESERCIZI = {
         [_es("puliti", 5), _es("frenata", 4, 25), _es("blocchi", 4)],
         [_es("puliti", 8), _es("frenata", 5, 18), _es("gas", 5), _es("passo", 6, 0.9)],
         [_es("puliti", 12), _es("frenata", 8, 12), _es("passo", 12, 0.7)],
+        [_es("blocchi", 8), _es("gas", 8), _es("passo", 15, 0.6)],
     ],
     "F1 25": [
-        [_es("puliti", 5), _es("frenata", 4, 25), _es("blocchi", 4)],
+        [_es("puliti", 5), _es("puliti", 8)],      # all'inizio solo guida e raccolta dati: niente esercizi di tecnica
         [_es("puliti", 8), _es("gas", 6), _es("frenata", 5, 15), _es("passo", 8, 0.8)],
+        [_es("puliti", 12), _es("gas", 8), _es("passo", 12, 0.6)],
     ],
 }
 

@@ -5,6 +5,7 @@ Solo calcoli sui giri già salvati (analisi.py): niente letture in più dal gioc
 Scala, soglie e punti sono IPOTESI da tarare sui giri veri (vedi CARRIERA.md)."""
 import json
 import os
+import re
 import threading
 import time
 
@@ -41,10 +42,12 @@ SCALE = {
         _liv("GT3 base", "GT3", "Ferrari 296 GT3", ["Monza", "Misano", "Imola"], 1.2, 75, 2.5, "Giri puliti con una GT3."),
         _liv("GT3 passo gara", "GT3", "La tua GT3", ["Spa", "Barcelona", "Zandvoort"], 0.9, 85, 1.5, "Passo costante."),
         _liv("GT3 endurance", "GT3", "La tua GT3", ["Spa", "Paul Ricard", "Monza"], 0.7, 90, 1.0, "Gare lunghe stile GTWC."),
+        _liv("GT3 da campionato", "GT3", "La tua GT3", ["Nürburgring", "Brands Hatch", "Silverstone"], 0.6, 92, 0.8, "Piste difficili, gare pulite a livello GT World Challenge."),
     ],
     F1: [
-        _liv("F1 con aiuti", "F1", "Una squadra di metà gruppo", ["Austria", "Monza", "Bahrain"], 1.2, 75, 3.0, "Prendere le misure alla Formula 1."),
+        dict(_liv("F1 con aiuti", "F1", "Una squadra di metà gruppo", ["Austria", "Monza", "Bahrain"], 1.8, 60, 4.0, "Guidare e lasciare che Simapex raccolga i dati: nessun setup da toccare."), solo_dati=True),
         _liv("F1 senza aiuti", "F1", "La squadra che preferisci", ["Spagna", "Silverstone", "Suzuka"], 0.8, 85, 2.0, "Togliere un aiuto alla volta."),
+        _liv("F1 distanza gara", "F1", "La squadra che preferisci", ["Spa", "Interlagos", "Austin"], 0.6, 90, 1.5, "Gare lunghe, gomme e benzina sotto controllo."),
     ],
 }
 
@@ -55,7 +58,8 @@ CHIAVI_PISTA = {
     "Le Mans": ["sarthe", "le_mans", "lemans", "24_heures"], "COTA": ["americas", "cota", "texas"], "Qatar": ["lusail", "qatar", "losail"],
     "Misano": ["misano"], "Barcelona": ["barcelona", "catalun"], "Zandvoort": ["zandvoort"], "Paul Ricard": ["ricard"],
     "Austria": ["austria", "red_bull", "spielberg"], "Spagna": ["spain", "spagna", "catalun", "barcelona"],
-    "Silverstone": ["silverstone"], "Suzuka": ["suzuka"],
+    "Silverstone": ["silverstone"], "Suzuka": ["suzuka"], "Nürburgring": ["nurburg", "nuerburg"],
+    "Brands Hatch": ["brands"], "Austin": ["austin", "cota", "americas"],
 }
 
 DOMANDE = [
@@ -67,6 +71,7 @@ DOMANDE = [
     {"id": "minuti", "testo": "Quanti minuti giochi di solito per volta?", "multi": False, "scelte": ["30", "45", "60", "90"]},
     {"id": "obiettivo", "testo": "Cosa ti interessa di più?", "multi": False, "scelte": ["Gare vere online", "Fare tempi", "Divertirmi"]},
 ]
+SOLO_LMU = ("auto", "piste", "livello")      # le altre risposte (minuti, obiettivo) valgono per il pilota in ogni gioco
 LIVELLO_DA_RISPOSTA = {"Da zero": 0, "Me la cavo con le GT3": 1, "Guido già le hypercar": 3}
 
 _lucchetto = threading.RLock()
@@ -94,6 +99,55 @@ def carica(cartella, adesso=None):
     s.setdefault("giochi", {})
     s.setdefault("traguardi", [])
     return s
+
+
+# IL PROFILO DA PILOTA è uno solo (come guidi, punto debole, costanza, storico) e vale in tutti i giochi.
+# Il tipo di problema non dipende dalla pista: così un punto debole visto in un gioco aiuta l'ingegnere negli altri.
+DEBOLEZZE = {
+    "blocco": "tendi a bloccare le ruote in frenata: premi forte subito, poi alleggerisci il pedale mentre giri.",
+    "pattina": "in uscita di curva le ruote dietro pattinano: apri il gas più piano, tutto gas solo con il volante quasi dritto.",
+    "presto": "freni troppo presto: sposta la frenata un po' più in là, di pochi metri alla volta.",
+    "tardi": "freni troppo tardi e perdi velocità in curva: anticipa un filo la frenata.",
+    "lento": "in curva sei più piano del tuo meglio: rilascia il freno più dolcemente.",
+    "gas": "apri il gas in ritardo in uscita: raddrizza il volante prima e apri.",
+}
+NOMI_DEBOLEZZE = {"blocco": "frenata (ruote bloccate)", "pattina": "uscita di curva (ruote che pattinano)", "presto": "frenata troppo presto",
+                   "tardi": "frenata troppo tardi", "lento": "velocità in curva", "gas": "gas in uscita"}
+
+
+def _tipi_problemi(miei):
+    """Quante volte, nei giri della sessione, compare ogni tipo di problema (senza il numero della curva)."""
+    puliti = [x for x in miei if x.get("tempo_ms")]
+    if len(miei) < 2 or not puliti:
+        return {}
+    rif = min(puliti, key=lambda x: x["tempo_ms"])
+    out = {}
+    for x in miei:
+        for k in {re.sub(r"\d+", "", p["k"]) for p in analisi.problemi(x, rif)}:
+            out[k] = out.get(k, 0) + 1
+    return out
+
+
+def _pilota_aggiorna(s, gioco, miei, m, adesso):
+    p = s.setdefault("pilota", {})
+    v = p.setdefault("sessioni", [])
+    v.append({"gioco": gioco, "ts": int(adesso), "giri": len(miei), "tipi": _tipi_problemi(miei), "costanza": m.get("costanza")})
+    p["sessioni"] = v[-15:]
+
+
+def pilota(s):
+    """Il profilo condiviso: punto debole (il tipo di errore più frequente nelle ultime sessioni, in qualunque gioco) e costanza."""
+    v = (s.get("pilota") or {}).get("sessioni") or []
+    peso = {}
+    for x in v:
+        for k, n in (x.get("tipi") or {}).items():
+            if k in DEBOLEZZE:
+                peso[k] = peso.get(k, 0) + n / float(max(1, x.get("giri") or 1))
+    debole = max(peso, key=peso.get) if peso and max(peso.values()) >= 0.5 else None
+    cost = [x["costanza"] for x in v[-6:] if x.get("costanza") is not None]
+    return {"sessioni": len(v), "giochi": sorted({x["gioco"] for x in v}), "debole": NOMI_DEBOLEZZE.get(debole),
+            "consiglio": ("Il tuo punto debole, in ogni gioco: " + DEBOLEZZE[debole]) if debole else "",
+            "costanza": round(sum(cost) / len(cost), 2) if cost else None}
 
 
 def _gioco(s, gioco, adesso):
@@ -333,10 +387,13 @@ def briefing(s, gioco, giri, setup, adesso, live=None):
         passi = ["Nel gioco: Gara contro il computer, difficoltà che ti lascia lottare.", "Carburante per %d giri più 2." % n,
                  "Primi 2 giri prudenti, poi il tuo ritmo.", "Meglio finire pulito che rischiare un sorpasso."]
         guarda = "Costanza, errori, consumo e usura gomme."
-    coach = g["focus"] or {"prove": "Guarda lontano e frena sempre nello stesso punto.",
+    coach = g["focus"] or pilota(s)["consiglio"] or {"prove": "Guarda lontano e frena sempre nello stesso punto.",
                            "qualifica": "Frena forte all'inizio e rilascia piano mentre giri.",
                            "gara": "Gas progressivo in uscita: tutto gas solo con il volante quasi dritto."}[tappa]
-    if setup:
+    if liv.get("solo_dati"):
+        base = "Lascia il setup del gioco com'è: per ora si guida e si raccolgono i dati."
+        obiettivo = "Fai %d giri e guida come ti viene: Simapex raccoglie i dati, non c'è niente da toccare." % n if tappa != "qualifica" else obiettivo
+    elif setup:
         base = "Carica «%s», quello che hai salvato." % setup
     elif gioco == F1:
         base = "Setup bilanciato proposto dal gioco."
@@ -352,7 +409,7 @@ def briefing(s, gioco, giri, setup, adesso, live=None):
             "tappa": tappa, "nome_tappa": NOMI_TAPPA[tappa], "fonte": k["fonte"], "nota": nota,
             "pista": pista, "auto": auto, "giri": n, "minimo": minimo(tappa, n), "obiettivo": obiettivo, "passi": passi,
             "guarda": guarda, "coach": coach, "setup": titolo_setup(setup, pista, auto), "setup_testo": base,
-            "da_provare": g["modifica"], "manca_auto": k["fonte"] == "consiglio" and manca_auto(s, gioco, g["livello"]),
+            "da_provare": "" if liv.get("solo_dati") else g["modifica"], "solo_dati": bool(liv.get("solo_dati")), "manca_auto": k["fonte"] == "consiglio" and manca_auto(s, gioco, g["livello"]),
             "classe": k["classe"], "rec_ms": rec}
 
 
@@ -459,6 +516,7 @@ def chiudi_sessione(s, gioco, giri, setup, adesso):
     b = briefing(s, gioco, giri, setup, adesso)
     tappa, liv, liv_n = b["tappa"], SCALE[gioco][g["livello"]], g["livello"]
     m = misura(miei)
+    _pilota_aggiorna(s, gioco, miei, m, adesso)
     auto, pista = miei[-1].get("auto"), miei[-1].get("pista")
     nome_auto, nome_pista = miei[-1].get("nome_auto") or auto, miei[-1].get("nome_pista") or pista
     rec_prima = _record(giri, auto, pista, g["dal"])
@@ -560,8 +618,11 @@ def stato(cartella, gioco, giri, setup="", adesso=None, live=None):
     viste = sorted({classe_di(x) for x in giri if x.get("gioco") == LMU})
     note = {"auto": [("Hypercar" if c == "Hyper" else c) for c in viste],
             "piste": [p for p in DOMANDE[1]["scelte"] if any(x.get("gioco") == LMU and pista_e(p, x) for x in giri)]}
-    domanda = next((dict(d, gia=note.get(d["id"], [])) for d in DOMANDE if d["id"] not in s["profilo"]), None)
-    return {"gioco": gioco, "briefing": b, "fatti": len(miei), "numeri": misura(miei) if miei else None,
+    domanda = next((dict(d, gia=note.get(d["id"], [])) for d in DOMANDE
+                    if d["id"] not in s["profilo"] and (gioco == LMU or d["id"] not in SOLO_LMU)), None)
+    carriere = [{"gioco": n, "livello_n": (s["giochi"].get(n) or {}).get("livello", 0) + 1, "livelli": len(SCALE[n]),
+                 "punti": (s["giochi"].get(n) or {}).get("punti", 0)} for n in GIOCHI]
+    return {"gioco": gioco, "carriere": carriere, "pilota": pilota(s), "briefing": b, "fatti": len(miei), "numeri": misura(miei) if miei else None,
             "debrief": g["ultimo_debrief"], "punti": g["punti"], "scala": scala, "scelte": {"piste": piste_gioco(gioco), "classi": CLASSI[gioco]},
             "criteri": criteri_livello(g, liv), "storico": list(reversed(g["storico"][-12:])), "traguardi": list(reversed(s["traguardi"][-12:])),
             "profilo": s["profilo"], "domanda": domanda, "scuola": scheda_liv}

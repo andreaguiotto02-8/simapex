@@ -517,7 +517,8 @@ def adesso(scelto=""):
     st = _lettore.stato()
     a = misure()
     c = corso.stato(cart, list(a.giri))
-    live = bool(st.get("collegato"))
+    scelto = scelto if scelto in carriera.GIOCHI else ""
+    live = bool(st.get("collegato")) and (not scelto or st.get("gioco") == scelto)     # si guarda la carriera scelta, anche se un altro gioco è aperto
     miei = [g for g in a.giri if not scelto or g.get("gioco") == scelto]
     ultimo = miei[-1] if miei else {}
     base = st if live else ultimo
@@ -2081,7 +2082,7 @@ class Gestore(BaseHTTPRequestHandler):
                 x = self._corpo_json()
                 g = str(x.get("g") or "")[:40]
                 live = _lettore.stato()
-                if live.get("collegato") and live.get("gioco"):
+                if not g and live.get("collegato") and live.get("gioco"):
                     g = live["gioco"]
                 gioco = g if g in carriera.GIOCHI else carriera.LMU
                 carriera.azione(cartella_dati(), gioco, list(misure().giri), x.get("azione"), x.get("valore"),
