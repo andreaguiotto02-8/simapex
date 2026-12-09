@@ -1486,6 +1486,12 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps(v), "application/json")
             except Exception:
                 self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/m/uso":
+            try:
+                c = self._corpo_json() if int(self.headers.get("Content-Length") or 0) <= 20000 else {}
+                self._invia(200, json.dumps({"ok": registra_uso(c)}), "application/json")
+            except Exception:
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/m/rete" and self.locale:
             try:
                 c = self._corpo_json()
@@ -2245,7 +2251,7 @@ class GestoreRete(Gestore):
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
               "/api/coach", "/api/programma", "/api/m/", "/api/confronto")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
-               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista")
+               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso")
 
     def _controlla(self, metodo):
         from urllib.parse import parse_qs, urlparse
@@ -2278,7 +2284,7 @@ class GestoreRete(Gestore):
         if not (u.path in ok if metodo == "POST" else any(u.path == x or u.path.startswith(x) for x in ok)):
             self._invia(403, "non permesso", "text/plain")
             return False
-        if metodo == "POST" and u.path.startswith("/api/m/") and u.path != "/api/m/vista":
+        if metodo == "POST" and u.path.startswith("/api/m/") and u.path not in ("/api/m/vista", "/api/m/uso"):
             self._invia(403, "non permesso", "text/plain")
             return False
         _rete["visti"][ip] = time.time()
@@ -2291,6 +2297,46 @@ class GestoreRete(Gestore):
     def do_POST(self):
         if self._controlla("POST"):
             Gestore.do_POST(self)
+
+
+_USO_APP = ("simapex", "simapex-comando")
+
+
+def pulisci_uso(c):
+    """Contatori d'uso del telefono (d03): solo nomi fissi brevi e numeri, mai testi. None se non validi."""
+    import re
+    if not isinstance(c, dict):
+        return None
+    app, giorno, dati = c.get("app"), str(c.get("giorno") or ""), c.get("dati")
+    if app not in _USO_APP or not re.match(r"^\d{4}-\d{2}-\d{2}$", giorno) or not isinstance(dati, dict):
+        return None
+    nome = re.compile(r"^[a-z0-9_-]{1,24}$")
+    numero = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x < 1e9
+    out = {}
+    for cat in ("s", "t", "ms", "ok", "ko", "err"):
+        v = dati.get(cat)
+        out[cat] = {k: int(n) for k, n in list(v.items())[:60] if nome.match(str(k)) and numero(n)} if isinstance(v, dict) else {}
+    tc = dati.get("tocchi") if isinstance(dati.get("tocchi"), dict) else {}
+    out["tocchi"] = {k: [int(v[0]), int(v[1])] for k, v in list(tc.items())[:60]
+                     if nome.match(str(k)) and isinstance(v, list) and len(v) == 2 and all(numero(x) for x in v)}
+    return {"app": app, "v": re.sub(r"[^0-9.]", "", str(c.get("v") or ""))[:12], "giorno": giorno, "dati": out}
+
+
+def registra_uso(c):
+    """Manda i contatori di un giorno al deposito dati (uso/<app>-<giorno>.json), in sottofondo. False = il telefono li tiene e riprova."""
+    p = pulisci_uso(c)
+    imp = carica_impostazioni()
+    if not p or not imp.get("gh_token"):
+        return False
+
+    def lavoro():
+        try:
+            invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], "uso/%s-%s.json" % (p["app"], p["giorno"]),
+                              json.dumps(p, separators=(",", ":")), "uso telefono %s %s" % (p["app"], p["giorno"]))
+        except Exception:
+            scrivi_log(traceback.format_exc())
+    threading.Thread(target=lavoro, daemon=True).start()
+    return True
 
 
 def _invio_consulta(imp, ultimo):

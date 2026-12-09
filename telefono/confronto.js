@@ -10,7 +10,7 @@ const ConfrontoSX=(function(){
  .cf-peg em{font-style:normal;font-weight:800;color:var(--ko);font-variant-numeric:tabular-nums;white-space:nowrap}.cf-peg small{display:block;color:var(--mu)}
  .cf-det{background:var(--pan2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-variant-numeric:tabular-nums}
  .cf-det table{width:100%;border-collapse:collapse}.cf-det td,.cf-det th{text-align:right;padding:3px 0}.cf-det td:first-child,.cf-det th:first-child{text-align:left;color:var(--mu)}.cf-det th{color:var(--mu);font-weight:600}
- .cf-gr{background:var(--track);border:1px solid var(--line);border-radius:10px;padding:4px 6px;touch-action:pan-y;cursor:crosshair}.cf-gr span{font-size:.8em;color:var(--mu)}.cf-gr svg{display:block;width:100%}
+ .cf-gr{background:var(--track);border:1px solid var(--line);border-radius:10px;padding:4px 6px;touch-action:pan-y;cursor:crosshair}.cf-gr span{font-size:13px;color:var(--mu)}.cf-gr svg{display:block;width:100%}
  .cf-a{color:var(--ac)}.cf-b{color:var(--bl)}`;
  const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
  const tempo=ms=>{if(!ms||ms<=0)return"-";const m=Math.floor(ms/60000);return m+":"+((ms%60000)/1000).toFixed(3).padStart(6,"0")};
@@ -98,7 +98,7 @@ const ConfrontoSX=(function(){
    const opz=(s)=>v.map(([k,t])=>`<option value="${esc(k)}"${k===s?" selected":""}>${esc(t)}</option>`).join("");
    S.innerHTML=`<select data-x="p" aria-label="Auto e pista">${coppie.map((c,i)=>`<option value="${i}"${i===sel.p?" selected":""}>${esc(bello(c.pista))} · ${esc(bello(c.auto))} · ${gioco(c.auto)}</option>`).join("")}</select>
    <div style="display:flex;gap:8px;flex-wrap:wrap">${pr.map((x,i)=>`<button data-pr="${i}" class="${x[1]===sel.a&&x[2]===sel.b?"pri":""}">${x[0]}</button>`).join("")}</div>
-   <details><summary style="min-height:32px">Scelgo io i due giri</summary><div style="display:grid;gap:6px;margin-top:6px"><label class="cf-a">Giro A<select data-x="a">${opz(sel.a)}</select></label><label class="cf-b">Giro B (confronto)<select data-x="b">${opz(sel.b)}</select></label></div></details>`;
+   <details><summary style="min-height:48px">Scelgo io i due giri</summary><div style="display:grid;gap:6px;margin-top:6px"><label class="cf-a">Giro A<select data-x="a">${opz(sel.a)}</select></label><label class="cf-b">Giro B (confronto)<select data-x="b">${opz(sel.b)}</select></label></div></details>`;
    S.querySelectorAll("[data-pr]").forEach(btn=>btn.onclick=()=>{const x=pr[+btn.dataset.pr];sel.a=x[1];sel.b=x[2];scelte();mostra()});
    S.querySelectorAll("select").forEach(s=>s.onchange=()=>{if(s.dataset.x==="p"){sel={p:+s.value,a:"",b:""};scelte()}else sel[s.dataset.x]=s.value;mostra()})}
   return async function(){try{const j=await leggi("/api/confronto/elenco");

@@ -140,6 +140,30 @@ class Porta(unittest.TestCase):
         self.assertEqual(self.chiedi("/api/m/info")[0], 404)       # il codice di abbinamento si vede solo sul PC
         self.assertEqual(self.chiedi("/api/m/vista", {"cruscotto": True}, intestazioni={"Origin": "http://male.example"})[0], 403)
 
+    def test_contatori_uso_solo_nomi_e_numeri(self):
+        """d03: il telefono manda solo contatori; testi, cifre nei nomi strani e app sconosciute non passano."""
+        inviati, arrivato = [], threading.Event()
+        with mock.patch.object(server.invio, "carica_file", lambda *a: (inviati.append(a), arrivato.set())):
+            corpo = {"app": "simapex", "v": "0.74.0", "giorno": "2026-12-09",
+                     "dati": {"s": {"home": 3, "Ciao Otto, il mio tempo è 1:42": 1}, "t": {"comanda-pc": 2}, "ok": {"comanda-pc": 1},
+                              "tocchi": {"comanda-pc": [1, 1], "x": "testo"}, "err": {"rete": True}, "segreto": {"a": 1}}}
+            s, b = self.chiedi("/api/m/uso", corpo)
+            self.assertEqual((s, json.loads(b)), (200, {"ok": True}))
+            self.assertEqual(self.chiedi("/api/m/uso", dict(corpo, app="altra"))[1], b'{"ok": false}')
+            self.assertEqual(self.chiedi("/api/m/uso", dict(corpo, giorno="oggi"))[1], b'{"ok": false}')
+            self.assertEqual(self.chiedi("/api/m/uso", corpo, chiave=False)[0], 401)
+            self.assertTrue(arrivato.wait(5))
+            time.sleep(0.2)
+        self.assertEqual(len(inviati), 1)
+        percorso, testo = inviati[0][2], inviati[0][3]
+        self.assertEqual(percorso, "uso/simapex-2026-12-09.json")
+        d = json.loads(testo)["dati"]
+        self.assertEqual(d["s"], {"home": 3})
+        self.assertEqual(d["tocchi"], {"comanda-pc": [1, 1]})
+        self.assertEqual(d["err"], {})
+        self.assertNotIn("segreto", d)
+        self.assertNotIn("Otto", testo)
+
     def test_comando_e_confronto(self):
         t0 = time.time()
         s, b = self.chiedi("/api/m/vista", {"df_passo": 1, "leggi": 1})
@@ -172,11 +196,14 @@ class SchermateDiPrima(unittest.TestCase):
             self.pagina = f.read()
 
     def test_menu_e_schermate(self):
-        for pezzo in ('id="hamb"', "Controllo PC", "Le tue cose", "Piano della sera", "Ultima pista", "Prossimo in calendario",
-                      "Primo della community", "Tu rispetto al primo", "p.obiettivo.fase", "Ancora vuoto.",
-                      "const HUB=['box','setup','carriera','giri','imp']",
-                      "COSE=['oggi','piste','calendario','gare','storico','setupv']"):
+        # 10/12 (0.74.0, modello comune): una sola barra Home · Piste · Carriera · Altro; tutte le schermate di prima restano
+        for pezzo in ("const PRINC=['home','piste','carriera','altro']",
+                      "SEZ=PRINC.concat(['comanda','collega','calendario','gare','setup','setupv','giri','storico','imp','novita'])",
+                      "Comanda il PC", "Prossima sessione", "Prossima gara", "Ultima pista", "Come funziona", "Annulla",
+                      "Primo della community", "Tu rispetto al primo", "p.obiettivo.fase", "Nessuna sessione in programma.",
+                      "DOMANDE=", "data-df=\"fatto\"", "data-segui", "data-voce", "/api/m/gare", "ConfrontoSX.selettore"):
             self.assertIn(pezzo, self.pagina, pezzo)
+        self.assertNotIn('id="hamb"', self.pagina)       # niente più tre lineette: una sola navigazione
 
     def test_a_guida_in_corso_non_si_calcola_e_non_si_scarica(self):
         with mock.patch.object(server, "in_pista_ora", return_value=True), \
