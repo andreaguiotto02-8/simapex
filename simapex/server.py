@@ -16,7 +16,7 @@ from .stile import RegistroStile, ruota_bloccata
 from . import box_radio, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
-from . import confronto, consulta, rete, giochi
+from . import confronto, consulta, rete, giochi, profilo
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -565,7 +565,7 @@ def adesso(scelto=""):
     titolo["tappa"] = "%s, %s" % (b["nome_tappa"], b["pista"])
     if not titolo["pista"] or not live:
         titolo.update(auto=b["auto"], pista=b["pista"])      # senza gioco aperto si parla della prossima sessione
-    return {"carriera": car, "corso": c, "titolo": titolo, "fine": a.fine, "commenti": list(reversed(giochi.filtra(corso.commenti(cart), gioco, _gioco_voce)[-15:]))}
+    return {"carriera": car, "profilo": profilo.breve(_cache_profilo["d"]), "corso": c, "titolo": titolo, "fine": a.fine, "commenti": list(reversed(giochi.filtra(corso.commenti(cart), gioco, _gioco_voce)[-15:]))}
 
 
 
@@ -1252,9 +1252,32 @@ def consulta_ora():
         ultimo = giochi.di(giri[-1]) if giri else ""
         _cache_consulta["d"] = consulta.costruisci(tracce_giri(), giri, os.path.join(cartella_dati(), "piste"), carriere.get(ultimo) or {}, setup,
                                                    info_rete(False), VERSIONE, carriere=carriere, ultimo_gioco=ultimo,
-                                                   nota_giochi=nota_dati(cartella_dati()))
+                                                   nota_giochi=nota_dati(cartella_dati()), profilo=profilo_ora())
         _cache_consulta["t"] = time.time()
     return _cache_consulta["d"]
+
+
+_cache_profilo = {"k": None, "d": None}
+
+
+def profilo_ora():
+    """Il profilo pilota (0.77): si ricalcola solo quando ci sono giri nuovi o la carriera è cambiata, e mai mentre si guida."""
+    if in_pista_ora():
+        return _cache_profilo["d"]
+    cart = cartella_dati()
+    coach, stile_g = list(misure().giri), list(registro_stile().giri)
+    try:
+        mt = os.path.getmtime(os.path.join(cart, "carriera.json"))
+    except OSError:
+        mt = 0
+    k = (len(coach), coach[-1]["ts"] if coach else 0, len(stile_g), stile_g[-1].get("ts") if stile_g else 0, mt, time.strftime("%Y-%m-%d"))
+    if k != _cache_profilo["k"]:
+        try:
+            _cache_profilo["d"] = profilo.aggiorna(cart, coach, stile_g, lunghezza=lunghezza_pista)
+            _cache_profilo["k"] = k
+        except Exception as e:
+            scrivi_log("profilo pilota: %s" % e)
+    return _cache_profilo["d"]
 
 
 def telefono_ora():
