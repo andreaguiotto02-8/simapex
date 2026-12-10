@@ -20,6 +20,33 @@ const ConfrontoSX=(function(){
  const attorno=(p,i)=>{let s=0;for(let k=-2;k<=2;k++)s+=p[(i+k+p.length)%p.length]||0;return s};
  const tono=v=>v>=12?["var(--ko)",9]:v<=-12?["var(--ok)",6]:["var(--neutro)",4];
 
+ /* q10: ROTAZIONE DEI CIRCUITI, una per pista, uguale su PC e telefono. Si salva qui (stessa chiave che usava il PC)
+    con l'ora della modifica; chi usa questo file decide come mandarla online (onRot). Per pista vince la più recente. */
+ const RK="simapex_rot_",RT="simapex_rot_t";
+ const gradi=v=>((Math.round(+v||0)%360)+360)%360;
+ function rotTempi(){try{return JSON.parse(localStorage.getItem(RT)||"{}")||{}}catch(e){return{}}}
+ function rotGet(p){try{return gradi(localStorage.getItem(RK+p))}catch(e){return 0}}
+ function rotSet(p,d,t){if(!p)return;d=gradi(d);try{localStorage.setItem(RK+p,String(d));const T=rotTempi();T[p]=t||Date.now();localStorage.setItem(RT,JSON.stringify(T))}catch(e){}
+  if(!t&&api.onRot)try{api.onRot(p,d)}catch(e){}}
+ /* tutte le rotazioni di questo apparecchio, nel formato dei dati online: {piste:{pista:{g,t}}} */
+ function rotTutte(){const T=rotTempi(),o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf(RK)===0&&k!==RT){const p=k.slice(RK.length);o[p]={g:rotGet(p),t:+T[p]||0}}}}catch(e){}return{piste:o}}
+ /* unisce rotazioni arrivate da fuori (PC o dati online): cambia solo le piste modificate più di recente altrove. true = qualcosa è cambiato */
+ function rotUnisci(d){const P=d&&d.piste,T=rotTempi();let cambiato=false;if(!P||typeof P!=="object")return false;
+  Object.keys(P).forEach(p=>{const v=P[p];if(!v||typeof v!=="object")return;const t=+v.t||0;if(t>(+T[p]||0)||(T[p]==null&&rotGet(p)!==gradi(v.g))){if(rotGet(p)!==gradi(v.g))cambiato=true;rotSet(p,v.g,t||1)}});return cambiato}
+ function ruota(X,Z,d){if(!d)return[X,Z];const r=d*Math.PI/180,c=Math.cos(r),sn=Math.sin(r);return[X.map((x,i)=>x*c-Z[i]*sn),X.map((x,i)=>x*sn+Z[i]*c)]}
+ /* tasti sotto un disegno: ↺ 90° · ↻ 90° · Originale, più un cursore per la rotazione libera */
+ function tastiRot(p){const g=rotGet(p);return`<div class="cf-rot" data-rotp="${esc(p)}" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px">
+  <button type="button" data-rotd="-90" aria-label="Ruota a sinistra di 90 gradi">↺ 90°</button><button type="button" data-rotd="90" aria-label="Ruota a destra di 90 gradi">↻ 90°</button>
+  <button type="button" data-rotd="0"${g?"":" disabled"}>Originale</button>
+  <label style="flex:1 1 140px;display:flex;gap:8px;align-items:center;font-size:.85em;color:var(--mu)">Libera<input type="range" min="0" max="359" step="1" value="${g}" data-rotr="1" aria-label="Rotazione libera, in gradi" style="flex:1"></label><span class="num" style="min-width:3.2em;text-align:right">${g}°</span></div>`}
+ /* collega i tasti di rotazione dentro el; ridisegna(p) viene chiamata dopo ogni cambio */
+ function legaRot(el,ridisegna){el._rotFai=ridisegna;if(el.dataset.rotLegato)return;el.dataset.rotLegato="1";
+  el.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-rotd]"),box=b&&b.closest("[data-rotp]");if(!box||e._rot)return;e._rot=1;const p=box.dataset.rotp,v=+b.dataset.rotd;
+   rotSet(p,v===0?0:rotGet(p)+v);el._rotFai(p)});
+  el.addEventListener("input",e=>{const r=e.target.closest&&e.target.closest("[data-rotr]"),box=r&&r.closest("[data-rotp]");if(!box||e._rot)return;e._rot=1;
+   const p=box.dataset.rotp,s=box.querySelector(".num");if(s)s.textContent=gradi(r.value)+"°";try{localStorage.setItem(RK+p,String(gradi(r.value)))}catch(x){}el._rotFai(p,true)});
+  el.addEventListener("change",e=>{const r=e.target.closest&&e.target.closest("[data-rotr]"),box=r&&r.closest("[data-rotp]");if(!box||e._rot)return;e._rot=1;rotSet(box.dataset.rotp,r.value);el._rotFai(box.dataset.rotp)})}
+
  function disegnoPista(c){
   const d=c.disegno,N=c.passo.length;
   if(!d||!d.x||d.x.length<10){      // senza disegno della pista: il giro steso in una riga
@@ -29,7 +56,7 @@ const ConfrontoSX=(function(){
     nota:"Disegno della pista non ancora disponibile: il giro è steso in una riga, dalla partenza all'arrivo.",
     punto:(svg,e)=>{const r=svg.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))},
     segna:(svg,f)=>{const l=svg.querySelector(".cf-cur");l.setAttribute("x1",f*N*3);l.setAttribute("x2",f*N*3)}}}
-  const X=d.x,Z=d.z,n=X.length,mx=Math.min(...X),Mx=Math.max(...X),mz=Math.min(...Z),Mz=Math.max(...Z);
+  const R=ruota(d.x,d.z,c.pista?rotGet(c.pista):0),X=R[0],Z=R[1],n=X.length,mx=Math.min(...X),Mx=Math.max(...X),mz=Math.min(...Z),Mz=Math.max(...Z);
   const k=560/Math.max(Mx-mx,Mz-mz,1),W=(Mx-mx)*k+60,H=(Mz-mz)*k+60;
   const P=X.map((x,i)=>[+((x-mx)*k+30).toFixed(1),+((Mz-Z[i])*k+30).toFixed(1)]);
   const at=f=>P[Math.max(0,Math.min(n-1,Math.round(f*n)%n))];
@@ -55,7 +82,7 @@ const ConfrontoSX=(function(){
   const marce=a.m||b.m;
   el.innerHTML=`<div class="cf">
   <div class="cf-tempi"><div><span class="cf-a">● Giro A</span><br><b>${tempo(a.tempo_ms)}</b></div><div><span class="cf-b">● Giro B (confronto)</span><br><b>${tempo(b.tempo_ms)}</b></div><div class="cf-tot ${tot>0?"ko":"ok"}">${diff(tot)} s</div></div>
-  <div class="cf-pista">${P.svg}</div>
+  <div class="cf-pista">${P.svg}${c.pista&&c.disegno&&c.disegno.x&&c.disegno.x.length>=10?tastiRot(c.pista):""}</div>
   <div class="cf-leg"><span><i style="height:8px;background:var(--ko)"></i>A perde</span><span><i style="height:5px;background:var(--ok)"></i>A guadagna</span><span><i style="height:3px;background:var(--neutro)"></i>uguale</span></div>
   <div class="cf-det" aria-live="polite"></div>
   <h3 style="margin:4px 0 0">Dove perdi di più</h3><div class="cf-peg">${peg}</div>
@@ -64,15 +91,19 @@ const ConfrontoSX=(function(){
   ${marce?grafico("Marcia",a.m,b.m,70,0,Math.max(1,...(a.m||[0]),...(b.m||[0])),true):'<p class="mu">Marcia non registrata in questi giri: compare nei giri fatti da questa versione in poi.</p>'}
   <p class="mu">${P.nota}</p></div>`;
   const svg=el.querySelector(".cf-pista svg"),det=el.querySelector(".cf-det");
-  function vai(f){f=Math.max(0,Math.min(0.999,f));const i=Math.floor(f*N),seg=c.segmenti[Math.floor(f*c.segmenti.length)]||0;
+  if(c.pista)legaRot(el,(p,solo)=>{const box=el.querySelector(".cf-pista");if(!box)return;const Q=disegnoPista(c);
+   const vecchio=box.querySelector("svg");vecchio.outerHTML=Q.svg;const nuovo=box.querySelector("svg");Object.assign(P,Q);nuovo.addEventListener("click",e=>{const f=P.punto(nuovo,e);if(f!=null)vai(f)});
+   if(!solo){const r=box.querySelector(".cf-rot");if(r)r.outerHTML=tastiRot(p)}vai(ultimo)});
+  let ultimo=0;
+  function vai(f){f=Math.max(0,Math.min(0.999,f));ultimo=f;const svg=el.querySelector(".cf-pista svg");const i=Math.floor(f*N),seg=c.segmenti[Math.floor(f*c.segmenti.length)]||0;
    P.segna(svg,f);el.querySelectorAll(".cf-vl").forEach(l=>{l.setAttribute("x1",f*600);l.setAttribute("x2",f*600)});
    let fin=0;for(let k=0;k<=i;k++)fin+=c.passo[k];
    const riga=(n,x,y)=>`<tr><td>${n}</td><td>${x}</td><td>${y}</td></tr>`,pc=x=>Math.round((x||0)*100)+"%";
    det.innerHTML=`<b>${c.lunghezza_m?"A "+Math.round(f*c.lunghezza_m)+" m":"Al "+Math.round(f*100)+"% del giro"}</b> · in questo tratto ${diff(seg,2)} s · fin qui ${diff(fin,2)} s
    <table><tr><th></th><th class="cf-a">A</th><th class="cf-b">B</th></tr>${riga("km/h",a.v[i],b.v[i])}${riga("Freno",pc(a.f[i]),pc(b.f[i]))}${riga("Gas",pc(a.g[i]),pc(b.g[i]))}${riga("Marcia",marcia(a.m&&a.m[i]),marcia(b.m&&b.m[i]))}</table>`}
-  svg.addEventListener("click",e=>{const f=P.punto(svg,e);if(f!=null)vai(f)});
+  svg.addEventListener("click",e=>{const f=P.punto(el.querySelector(".cf-pista svg"),e);if(f!=null)vai(f)});
   el.querySelectorAll(".cf-gr").forEach(g=>{const sposta=e=>{const r=g.querySelector("svg").getBoundingClientRect();vai((e.clientX-r.left)/r.width)};g.addEventListener("click",sposta);g.addEventListener("pointermove",e=>{if(e.pointerType==="mouse")sposta(e)})});
-  el.querySelectorAll("[data-peg]").forEach(btn=>btn.addEventListener("click",()=>{const p=c.peggiori[+btn.dataset.peg];el.querySelectorAll("[data-peg]").forEach(x=>x.classList.toggle("sel",x===btn));vai((p.da+p.a)/2);svg.scrollIntoView({block:"nearest",behavior:"smooth"})}));
+  el.querySelectorAll("[data-peg]").forEach(btn=>btn.addEventListener("click",()=>{const p=c.peggiori[+btn.dataset.peg];el.querySelectorAll("[data-peg]").forEach(x=>x.classList.toggle("sel",x===btn));vai((p.da+p.a)/2);el.querySelector(".cf-pista svg").scrollIntoView({block:"nearest",behavior:"smooth"})}));
   const p0=c.peggiori[0];vai(p0?(p0.da+p0.a)/2:0)}
 
  /* q09: lo stesso conto di confronto.py, fatto qui (anche fuori casa) con i giri scaricati: f e g arrivano in centesimi */
@@ -110,7 +141,7 @@ const ConfrontoSX=(function(){
   async function mostra(){const p=coppie[sel.p],n=++giro;if(!p||!sel.a||!sel.b){C.innerHTML='<p class="mu">Servono almeno due giri registrati su questa pista.</p>';return}
    C.innerHTML='<p class="mu">Un attimo...</p>';
    try{const j=await leggi("/api/confronto?auto="+encodeURIComponent(p.auto)+"&pista="+encodeURIComponent(p.pista)+"&a="+encodeURIComponent(sel.a)+"&b="+encodeURIComponent(sel.b));if(n!==giro)return;
-    if(j.occupato)C.innerHTML='<p class="mu">Sei in pista: il confronto si apre ai box, per non pesare sul gioco.</p>';else monta(C,j.confronto)}catch(e){C.innerHTML='<p class="mu">Il PC non risponde.</p>'}}
+    if(j.occupato)C.innerHTML='<p class="mu">Sei in pista: il confronto si apre ai box, per non pesare sul gioco.</p>';else monta(C,j.confronto?Object.assign({},j.confronto,{pista:p.pista}):j.confronto)}catch(e){C.innerHTML='<p class="mu">Il PC non risponde.</p>'}}
   function scelte(){const p=coppie[sel.p],v=voci(p),pr=pronti(p);if(!sel.a){sel.a=pr[0]?pr[0][1]:"";sel.b=pr[0]?pr[0][2]:""}
    const opz=(s)=>v.map(([k,t])=>`<option value="${esc(k)}"${k===s?" selected":""}>${esc(t)}</option>`).join("");
    S.innerHTML=`<select data-x="p" aria-label="Auto e pista">${coppie.map((c,i)=>`<option value="${i}"${i===sel.p?" selected":""}>${esc(bello(c.pista))} · ${esc(bello(c.auto))} · ${gioco(c.auto)}</option>`).join("")}</select>
@@ -124,4 +155,5 @@ const ConfrontoSX=(function(){
     if(!coppie.length){S.innerHTML="";C.innerHTML='<p class="mu">Ancora nessun giro registrato: fai qualche giro completo, poi torna qui.</p>';return}
     const i=prima?coppie.findIndex(c=>c.auto===prima.auto&&c.pista===prima.pista):-1;sel={p:i<0?0:i,a:"",b:""};scelte();mostra()}
    catch(e){if(!coppie.length)C.innerHTML='<p class="mu">Il PC non risponde.</p>'}}}
- return{monta,selettore,calcola,tempo,bello,gioco,quando,esc}})();
+ const api={monta,selettore,calcola,tempo,bello,gioco,quando,esc,rotGet,rotSet,rotTutte,rotUnisci,ruota,tastiRot,legaRot,onRot:null};
+ return api})();

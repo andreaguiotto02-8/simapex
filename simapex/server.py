@@ -14,7 +14,7 @@ from . import squadra, aggiorna, analisi, assistente, assistente_f1, claude_api,
 from . import circuito, classi, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import box_radio, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
+from . import box_radio, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import confronto, consulta, rete, giochi, profilo
@@ -1564,6 +1564,8 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"online": False, "eventi": []}), "application/json")
+        elif p == "/api/rotazioni":       # q10: rotazione dei disegni dei circuiti, una per pista
+            self._invia(200, json.dumps(rotazioni.leggi(cartella_dati()), ensure_ascii=False), "application/json")
         elif p == "/api/confronto/elenco":
             if in_pista_ora():
                 self._invia(200, json.dumps({"occupato": True}), "application/json")
@@ -2322,6 +2324,17 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": True, "assegnati": imp["assegnati"]}), "application/json")
             except Exception:
                 self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/rotazioni":
+            try:
+                x = self._corpo_json()
+                pista = str(x.get("pista") or "").strip()
+                if not pista:
+                    raise ValueError("pista")
+                d = rotazioni.imposta(cartella_dati(), pista, x.get("g"))
+                _rot_online["cambiate"] = True      # va online al prossimo giro del ciclo (mai mentre si guida)
+                self._invia(200, json.dumps(d, ensure_ascii=False), "application/json")
+            except Exception:
+                self._invia(400, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/richieste/risposta":
             try:
                 x = self._corpo_json()
@@ -2376,9 +2389,9 @@ class GestoreRete(Gestore):
     locale = False
     LIBERI = ("/m", "/m/", "/m/manifest.json", "/m/icona-192.png", "/m/icona-512.png", "/api/m/ping", "/confronto.js", "/m/confronto.js", "/favicon.ico")
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
-              "/api/coach", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste")
+              "/api/coach", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
-               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/richieste/risposta")
+               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/richieste/risposta", "/api/rotazioni")
 
     def _controlla(self, metodo):
         from urllib.parse import parse_qs, urlparse
@@ -2515,12 +2528,58 @@ def _invio_giri(imp, fatti):
         scrivi_log("giri per il telefono: invio non riuscito (%s)" % e)
 
 
+_rot_online = {"cambiate": True, "letto": 0.0}
+OGNI_ROT = 600          # le rotazioni scelte dal telefono arrivano al PC entro 10 minuti (subito se cambiate sul PC)
+OGNI_GARE = 1800        # le gare online per il telefono: al massimo ogni 30 minuti
+
+
+def _invio_rotazioni(imp, ora=None):
+    """q10: mette in pari la rotazione dei circuiti fra PC e telefono (pc/rotazioni.json). Mai mentre si guida."""
+    ora = ora or time.time()
+    if not _rot_online["cambiate"] and ora - _rot_online["letto"] < OGNI_ROT:
+        return
+    try:
+        repo, tok = imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"]
+        testo = invio.leggi_file(repo, tok, rotazioni.ONLINE)
+        _, nuovo = rotazioni.sincronizza(cartella_dati(), testo)
+        if nuovo is not None:
+            invio.carica_file(repo, tok, rotazioni.ONLINE, nuovo, "rotazione circuiti " + time.strftime("%Y-%m-%d_%H%M"))
+        _rot_online.update(cambiate=False, letto=ora)
+    except Exception as e:
+        _rot_online["letto"] = ora
+        scrivi_log("rotazione circuiti: sincronizzazione non riuscita (%s)" % e)
+
+
+def _invio_gare(imp, stato, ora=None):
+    """q10: le gare online vanno nei dati privati (pc/gare.json), cosi il telefono le vede anche fuori casa e a PC spento.
+    Si scrive solo se l'elenco cambia (o ogni 6 ore, per dire quando e' stato controllato); mai un elenco vuoto per errore di rete."""
+    ora = ora or time.time()
+    if ora - stato.get("t", 0) < OGNI_GARE:
+        return
+    stato["t"] = ora
+    try:
+        d = gare_ora()
+        if d.get("occupato") or (not d.get("online") and not d.get("eventi")):
+            return
+        firma = json.dumps(d.get("eventi"), sort_keys=True)
+        if firma == stato.get("firma") and ora - stato.get("scritto", 0) < 6 * 3600:
+            return
+        testo = json.dumps({"aggiornato": int(ora), "online": bool(d.get("online")), "eventi": d.get("eventi") or []},
+                           ensure_ascii=False, separators=(",", ":"))
+        invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], "pc/gare.json", testo,
+                          "gare online " + time.strftime("%Y-%m-%d_%H%M"))
+        stato.update(firma=firma, scritto=ora)
+    except Exception as e:
+        scrivi_log("gare per il telefono: invio non riuscito (%s)" % e)
+
+
 def _invio_telefono():
     """Ogni ~2,5 minuti manda il riassunto per il telefono al deposito dati (solo se cambia). Non disturba mai il resto."""
     ultimo = [None]
     errore = [0]
     ultima_consulta = [None]
     giri_mandati = {}
+    gare = {}
     while not _fermati.wait(150):
         try:
             imp = carica_impostazioni()
@@ -2530,6 +2589,10 @@ def _invio_telefono():
                 continue
             _invio_consulta(imp, ultima_consulta)
             _invio_giri(imp, giri_mandati)
+            if not in_pista_ora():
+                _invio_rotazioni(imp)
+            if not in_pista_ora():
+                _invio_gare(imp, gare)
             d = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE)
             if not d["piste"]:
                 continue
