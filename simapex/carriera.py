@@ -709,7 +709,60 @@ def chiudi_sessione(s, gioco, giri, setup, adesso):
     g["ultimo_debrief"] = {"id": voce["ts"], "titolo": "%s a %s" % (NOMI_TAPPA[tappa], nome_pista), "punti": [punto1, punto2, punto3],
                            "prossimo": prossimo, "guadagnati": punti, "numeri": m, "bene": bene, "migliora": male,
                            "esercizio": "%s. %s" % (ora["titolo"], ora["fare"]), "promosso": promosso or "", "visto": False}
+    # «Com'è andata» sul telefono (0.79): una scheda per sessione, in parole semplici, tenuta nella lista «Sessioni passate»
+    prima_setup = next((x.get("setup") for x in reversed(g["storico"][:-1]) if x.get("auto_id") == auto and x.get("pista_id") == pista), None)
+    g["sessioni_passate"] = (g.get("sessioni_passate", []) + [com_e_andata(
+        voce, miei, m, rec_prima, superati, prima_setup, completa, centrato, frase, bene, male, prossimo, ora, pilota(s)["consiglio"])])[-MAX_PASSATE:]
     return g["ultimo_debrief"]
+
+
+MAX_PASSATE = 30
+
+
+def com_e_andata(voce, miei, m, rec_prima, superati, prima_setup, completa, centrato, frase, bene, male, prossimo, ora, consiglio_pilota=""):
+    """La scheda «Com'è andata»: progressi, cosa abbiamo concluso, due righe dell'ingegnere, cosa fare la prossima volta. Niente termini tecnici."""
+    progressi = []
+    n_puliti = int(round(m.get("giri", 0) * (m.get("validi") or 0) / 100.0))
+    progressi.append("%d giri, %d puliti." % (m.get("giri", 0), n_puliti))
+    if m.get("migliore"):
+        if rec_prima and m["migliore"] < rec_prima:
+            progressi.append("Nuovo record personale: %s (prima %s, %s più veloce)." % (
+                _tempo(m["migliore"]), _tempo(rec_prima), _secondi(rec_prima - m["migliore"])))
+        elif rec_prima:
+            progressi.append("Giro migliore %s: il tuo record resta %s (ti mancano %s)." % (
+                _tempo(m["migliore"]), _tempo(rec_prima), _secondi(m["migliore"] - rec_prima)))
+        else:
+            progressi.append("Primo tempo su questa pista con questa auto: %s." % _tempo(m["migliore"]))
+    tempi = [x["tempo_ms"] for x in miei if x.get("valido", True)]
+    if len(tempi) >= 4:
+        a, b = min(tempi[:len(tempi) // 2]), min(tempi[len(tempi) // 2:])
+        if b < a - 100:
+            progressi.append("Nella seconda metà sei andato più forte di %s." % _secondi(a - b))
+    for x in superati or []:
+        progressi.append("Esercizio superato: %s." % str(x.get("titolo") if isinstance(x, dict) else x).rstrip("."))
+    if voce.get("setup") and prima_setup and voce["setup"] != prima_setup:
+        progressi.append("Setup cambiato: %s." % voce["setup"])
+    if voce.get("modifica") and voce.get("verdetto"):
+        progressi.append("Modifica provata «%s»: %s" % (voce["modifica"], voce["verdetto"]))
+    if not completa:
+        concluso = "Sessione breve: troppi pochi giri per dire se l'obiettivo è raggiunto."
+    else:
+        concluso = ("Obiettivo raggiunto. " if centrato else "Obiettivo non ancora raggiunto. ") + (frase or "")
+    if voce.get("weekend"):
+        concluso = "Weekend di gara: " + concluso[0].lower() + concluso[1:]
+    ingegnere = [str(x) for x in (list(bene or [])[:2] + list(male or [])[:1])]
+    prossima = [prossimo] if prossimo else []
+    if ora and ora.get("titolo"):
+        prossima.append("Allenamento: %s. %s" % (ora["titolo"].rstrip("."), ora.get("fare", "")))
+    if consiglio_pilota:
+        prossima.append(consiglio_pilota)
+    return {"id": voce["ts"], "quando": voce["quando"], "titolo": "%s a %s" % (NOMI_TAPPA[voce["tappa"]], voce["pista"]),
+            "pista": voce["pista"], "auto": voce["auto"], "progressi": progressi[:6], "concluso": concluso.strip(),
+            "ingegnere": ingegnere, "parole": "", "prossima": prossima[:3], "record": bool(m.get("migliore") and rec_prima and m["migliore"] < rec_prima)}
+
+
+def _secondi(ms):
+    return ("%.1f secondi" % (ms / 1000.0)).replace(".", ",") if ms >= 1000 else ("%d decimi" % max(1, round(ms / 100.0)))
 
 
 def _chiudi_finite(s, gioco, giri, setup, adesso, live=None):
@@ -762,7 +815,7 @@ def stato(cartella, gioco, giri, setup="", adesso=None, live=None):
     carriere = [{"gioco": n, "livello_n": (s["giochi"].get(n) or {}).get("livello", 0) + 1, "livelli": len(SCALE[n]),
                  "punti": (s["giochi"].get(n) or {}).get("punti", 0)} for n in GIOCHI]
     return {"gioco": gioco, "carriere": carriere, "pilota": pilota(s), "briefing": b, "fatti": len(miei), "numeri": misura(miei) if miei else None,
-            "debrief": g["ultimo_debrief"], "punti": g["punti"], "scala": scala, "scelte": {"piste": piste_gioco(gioco), "classi": CLASSI[gioco]},
+            "debrief": g["ultimo_debrief"], "sessioni_passate": list(reversed(g.get("sessioni_passate", []))), "punti": g["punti"], "scala": scala, "scelte": {"piste": piste_gioco(gioco), "classi": CLASSI[gioco]},
             "criteri": criteri_livello(g, liv), "storico": list(reversed(g["storico"][-12:])), "traguardi": list(reversed(s["traguardi"][-12:])),
             "profilo": s["profilo"], "domanda": domanda, "scuola": scheda_liv}
 
@@ -849,4 +902,7 @@ def salva_parole(cartella, gioco, ident, testo):
         d = (s["giochi"].get(gioco) or {}).get("ultimo_debrief")
         if d and d.get("id") == ident:
             d["parole"] = testo[:500]
+            for x in (s["giochi"].get(gioco) or {}).get("sessioni_passate") or []:
+                if x.get("id") == ident:
+                    x["parole"] = testo[:500]
             _scrivi(cartella, s)

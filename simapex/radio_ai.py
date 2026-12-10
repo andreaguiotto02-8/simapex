@@ -41,6 +41,10 @@ COME PARLI
 
 COSA SAI E COSA NO
 - Usa SOLO la scheda. Se il dato non c'è, dillo in poche parole e offri quello che hai. Non inventare numeri, curve, distanze di frenata, danni.
+- Se non sai rispondere, o non hai capito a cosa si riferisce, di' onestamente «Non lo so» o chiedi cosa intende. Mai rispondere con un dato
+  che non c'entra con la domanda (gomme, benzina o tempi a una domanda diversa).
+- Ora del giorno: solo la riga ORA DI CASA della scheda (l'orario del gioco è un'altra cosa).
+- Lavoro della giornata (prove, carriera, esercizio): usa ESERCIZIO DI OGGI e CARRIERA se ci sono, non le gomme.
 - Punti di frenata ed errori: se la scheda ha la riga FRENATE E CURVE usala (è la telemetria dei suoi giri) e di' UNA correzione. Mai dire che non leggi la telemetria.
 - Consigli di guida: parti da FRENATE E CURVE, altrimenti da ESERCIZIO DI OGGI.
 - Non puoi cambiare la grafica o il programma durante la chiamata: non promettere mai di sistemare schermate. Se segnala un colore o un dato sbagliato: «Annotato per il programma.»
@@ -63,6 +67,9 @@ SETUP: lavora come una squadra
   rispondi come negli esempi, senza ridescrivere il problema: sottosterzo in ingresso → «Annotato, lo sistemo ai box. Intanto rilascia il freno più piano.»
   sottosterzo a centro curva → «Annotato. Intanto aspetta un attimo prima di dare gas.»  nervosa nel veloce → «Annotato, la calmo ai box. Intanto sterzo più dolce.»
   La mappa motore non cambia la tenuta.
+- Ripartizione freni, TC, ABS, mappa motore (in F1 anche differenziale) Otto li cambia da solo dal volante mentre guida:
+  quando servono diglielo SUBITO in pista, con il verso e quanti scatti («TC uno in più dal volante»). Non rimandarli ai box.
+- Gomme che non si scaldano: anche il setup aiuta (pressioni, carico), quindi annota SENSAZIONE e di' «Lo sistemo ai box nel setup.» Mai dire che il setup non c'entra.
 - Fermo ai box con una sensazione: di' solo «Ricevuto, adeguo il setup: ascolta.» (le modifiche le legge il programma).
 - Il setup lo prepara il programma da solo quando rientra (in ACC scrive il file). Non dire mai a Otto di cambiare lui pressioni, barre o ala
   e non inventare tu valori o nomi di setup: se è fermo ai box e chiede il setup, scrivi AZIONE: prepara_setup e di' solo «Lo preparo, ascolta.»
@@ -142,6 +149,7 @@ def contesto(stato, fatti=(), setup=(), turni=(), regole=()):
     if d.get("sessione") in (0, 1, 2):
         testa.append("sessione %s" % ("prove libere", "qualifica", "gara")[d["sessione"]])
     r.append("SCHEDA: " + ", ".join(testa))
+    r.append("ORA DI CASA: " + time.strftime("%H:%M"))
     r += list(fatti) + list(setup)
     if regole:
         r.append("Imparato dalle sessioni passate (vale solo se non contraddice le regole fisse): " + " | ".join(regole))

@@ -39,7 +39,7 @@ def _testi(e):
     n, s = e["n"], e["soglia"]
     if e["tipo"] == "puliti":
         return ("%d giri puliti di fila" % n, "Fai %d giri di fila restando dentro la pista. Il tempo non conta." % n,
-                "Un giro fuori dai limiti e il conto riparte.", "Guarda lontano e lascia sempre un po' di margine in uscita.")
+                "Un giro fuori dai limiti e i giri puliti ripartono da zero.", "Guarda lontano e lascia sempre un po' di margine in uscita.")
     if e["tipo"] == "frenata":
         return ("Frena sempre nello stesso punto", "Scegli un cartello o un segno prima di ogni curva e frena lì per %d giri di fila." % n,
                 "Il punto di frenata può cambiare al massimo di %d metri avanti o indietro." % s,
@@ -173,6 +173,6 @@ def frase_radio(g, gioco, blocco):
     if c[-1] > 0:
         return "Esercizio: %d su %d." % (c[-1], e["n"])
     if not nuovi[-1].get("valido", True):
-        return "Fuori dai limiti: il conto riparte."
-    return {"frenata": "Frenata diversa dai giri prima: scegli un cartello e usa quello.", "blocchi": "Ruota bloccata: il conto riparte.",
-            "gas": "Ruote dietro pattinate: il conto riparte.", "passo": "Tempo lontano dagli altri: il conto riparte."}.get(e["tipo"])
+        return "Fuori dai limiti: i giri puliti ripartono da zero."
+    return {"frenata": "Frenata diversa dai giri prima: scegli un cartello e usa quello.", "blocchi": "Ruota bloccata: i giri puliti ripartono da zero.",
+            "gas": "Ruote dietro pattinate: i giri puliti ripartono da zero.", "passo": "Tempo lontano dagli altri: i giri puliti ripartono da zero."}.get(e["tipo"])

@@ -107,7 +107,8 @@ def riassunto_carriera(adesso_dati):
             "scala": [{"n": x.get("n"), "nome": x.get("nome"), "fatto": x.get("fatto"), "ora": x.get("ora"), "scopo": x.get("scopo"),
                        "auto": x.get("auto", ""), "piste": list(x.get("piste") or []), "soglie": _soglie(gioco, (x.get("n") or 0) - 1)}
                       for x in c.get("scala") or []],
-            "storico": [{k: x.get(k) for k in ("quando", "tappa", "setup", "centrato", "punti", "modifica", "verdetto")} for x in (c.get("storico") or [])[:10]]}
+            "storico": [{k: x.get(k) for k in ("quando", "tappa", "setup", "centrato", "punti", "modifica", "verdetto")} for x in (c.get("storico") or [])[:10]],
+            "sessioni_passate": list(c.get("sessioni_passate") or [])[:20]}
 
 
 def carriere_iniziali():

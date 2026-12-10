@@ -99,7 +99,7 @@ def problemi(giro, rif):
                         "testo": "Frenata %d: blocchi %s%s. Premi un po' meno sul finale." % (n, "l'" if f["blocco"] < 2 else "la ", RUOTE[f["blocco"]])})
         if f.get("pattina"):
             out.append({"k": "pattina%d" % n, "n": n, "peso": 55,
-                        "testo": "Uscita curva %d: le ruote dietro pattinano. Apri il gas più piano." % n})
+                        "testo": "Uscita curva %d: le ruote dietro pattinano. Apri il gas più piano o alza il TC di uno dal volante." % n})
         if r is None:
             continue
         prima = (r["pos"] - f["pos"]) * lung            # positivo: freni prima del riferimento

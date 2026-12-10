@@ -860,8 +860,8 @@ class Squadra:
                 carica = salva
                 nota = (nota + " Parte da «%s», che resta com'è." % sorgente[:-5]).strip()
         else:
-            piccole = all(m["id"] in PICCOLE and abs(m["passi"]) <= 1 for m in scelte)
-            sovrascrive = bool(piccole and scelte and str(c["caricato"] or "").startswith("SMX-") and tipo == "correzione")
+            # 10/12: Otto non vuole un nome nuovo ogni volta: se ha già un setup di Simapex lo salva sopra, e gli diciamo quale
+            sovrascrive = bool(scelte and str(c["caricato"] or "").startswith("SMX-"))
             if sovrascrive:
                 salva, numero = c["caricato"], c["numero"]
             else:
@@ -936,11 +936,59 @@ class Squadra:
                 "quando": time.strftime("%d/%m %H:%M"), "tipo": f["tipo"], "nome": f["salva"],
                 "da": None if f["tipo"] == "partenza" and c["info"]["gioco"] != ACC else c["caricato"],
                 "sovrascritto": f["sovrascrive"], "ritorno": f["tipo"] == "ritorno",
-                "modifiche": [{"id": m["id"], "passi": m["passi"], "voce": m["voce"], "nuovo": m["nuovo"]} for m in f["modifiche"]],
-                "prima": prima, "esito": None}])[-30:]
+                "modifiche": [{"id": m["id"], "passi": m["passi"], "voce": m["voce"], "nuovo": m["nuovo"],
+                               "attuale": m.get("attuale"), "motivo": m.get("motivo"), "a_mano": m.get("a_mano", True)}
+                              for m in f["modifiche"]],
+                "carica": f.get("carica"), "prima": prima, "esito": None}])[-30:]
             c["caricato"], c["numero"] = f["salva"], max(c["numero"], f["numero"])
             self._salva()
             return {"gioco": c["info"]["gioco"], "nome": f["salva"]}
+
+    def _scheda(self, c):
+        """«Setup ai box» (0.79): le modifiche una sotto l'altra, nell'ordine del menu del gioco.
+        Resta anche dopo che si è usciti dai box (si prende l'ultimo setup provato). None se non c'è niente da mostrare."""
+        if not c or not c.get("info"):
+            return None
+        info, f = c["info"], c.get("da_fare")
+        gioco = info.get("gioco")
+        if f and not f.get("errore") and (f.get("modifiche") or f.get("carica")):
+            mod, stato, nome = f.get("modifiche") or [], "da_fare", f.get("salva") or f.get("carica")
+            quando, carica, salva = c.get("diagnosi", {}).get("quando", "") if c.get("diagnosi") else "", f.get("carica"), f.get("salva")
+            sovrascrive = f.get("sovrascrive")
+        else:
+            p = next((x for x in reversed(c.get("passi") or []) if x.get("modifiche")), None)
+            if not p:
+                return None
+            mod, stato, nome, quando, carica, salva, sovrascrive = p["modifiche"], "fatto", p.get("nome"), p.get("quando", ""), p.get("carica"), None, False
+        ordine = {k: v[0] for k, v in MENU.get(gioco, {}).items()}
+        righe = []
+        for m in sorted(mod, key=lambda x: ordine.get(x.get("id"), 99)):
+            voce = str(m.get("voce") or "")
+            prima = m.get("attuale")
+            righe.append({"parametro": voce.replace(">", "›"), "prima": prima if prima not in (None, "quello che vedi") else "",
+                          "nuovo": str(m.get("nuovo") or ""), "motivo": str(m.get("motivo") or "")[:120],
+                          "volante": m.get("id") in VOLANTE, "gia_nel_file": gioco == ACC and m.get("a_mano") is False})
+        auto = info.get("nome_auto") or str(info.get("auto") or "").replace("lmu_", "").replace("f1_", "").replace("_", " ")
+        firma = ",".join("%s:%+d" % (m.get("id"), m.get("passi") or 0) for m in mod)     # uguale prima e dopo l'uscita dai box
+        return {"id": "%s|%s|%s|%s|%s" % (gioco, info.get("auto"), info.get("pista"), nome, firma), "stato": stato,
+                "gioco": gioco, "auto": auto, "pista": info.get("nome_pista") or pista_corta(info.get("pista") or ""),
+                "nome": nome or "", "quando": quando, "carica": carica or "", "salva": salva or "",
+                "sovrascrive": bool(sovrascrive), "righe": righe}
+
+    def scheda_box(self, gioco):
+        """La scheda «Setup ai box» dell'ultimo lavoro di quel gioco (per il pacchetto del telefono)."""
+        with self._l:
+            return self._scheda(self._ultima_di(gioco))
+
+    def spuntato(self):
+        """Dal telefono: tutte le caselle spuntate = il setup nuovo è nel gioco (come averlo sentito tutto)."""
+        with self._l:
+            c = self.d["combo"].get(self.d.get("ultima") or "")
+            if c and c.get("da_fare") and not c["da_fare"].get("errore"):
+                c["sentito"] = True
+                self._salva()
+                return True
+            return False
 
     def riepilogo_setup(self, massimo=6):
         """Setup salvati e provati, per la consultazione dal telefono (solo lettura, i piu recenti prima)."""
@@ -1010,7 +1058,7 @@ class Squadra:
             elif diag and len([p for p in c["passi"] if p.get("prima")]) >= MAX_USCITE:
                 prova = "Già %d prove: tieni il migliore e guida. Il resto è più guida che setup." % MAX_USCITE
             detto = self.annuncio["righe"][0]["t"] if self.annuncio and not c.get("da_fare") else None
-            return {"vuoto": False, "detto": detto, "titolo": "Setup: %s, %s, %s" % (c["caricato"] or "senza nome", auto, pista),
+            return {"vuoto": False, "detto": detto, "scheda": self._scheda(c), "titolo": "Setup: %s, %s, %s" % (c["caricato"] or "senza nome", auto, pista),
                     "gioco": info["gioco"], "caricato": c["caricato"], "da_fare": c.get("da_fare"), "diagnosi": diag,
                     "giri_ora": self.raccolta.giri, "guidabile": guidabile, "funziona": funziona, "prova": prova,
                     "storia": [{"quando": p["quando"], "nome": p["nome"], "esito": p["esito"], "tipo": p["tipo"],

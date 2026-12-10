@@ -141,6 +141,13 @@ def _txt(b):
         return ""
 
 
+def _temp_gomma(kelvin):
+    """Media delle 3 letture (gradi Kelvin) in gradi C. Letture impossibili (gomma non letta = -273, o sopra 160) -> None:
+    il 10/12 l'ingegnere ha detto «gomme a 194 gradi» per un valore sballato."""
+    c = _num(sum(kelvin) / 3 - 273.15, 1)
+    return c if c is not None and -10 < c < 160 else None
+
+
 def _num(x, cifre=3):
     try:
         x = float(x)
@@ -188,7 +195,7 @@ def decodifica(leggi, riga_nota=None):
         "tc": t.mTC, "abs": t.mABS, "mappa": t.mMotorMap, "ripartizione_freno": _num((1 - t.mRearBrakeBias) * 100, 1),
         "gap_davanti": _num(t.mTimeGapCarAhead, 2), "gap_dietro": _num(t.mTimeGapCarBehind, 2),
         "giro_annullato": bool(t.mLapInvalidated), "delta_migliore": _num(t.mDeltaBest),
-        "gomme": [{"pressione": _num(w.mPressure, 1), "temp": _num(sum(w.mTemperature) / 3 - 273.15, 1),
+        "gomme": [{"pressione": _num(w.mPressure, 1), "temp": _temp_gomma(w.mTemperature),
                    "usura": _num((1 - w.mWear) * 100 if w.mWear <= 1 else None, 1), "freno": _num(w.mBrakeTemp, 0)}
                   for w in t.mWheels],
         "mescola": _txt(t.mFrontTireCompoundName),
