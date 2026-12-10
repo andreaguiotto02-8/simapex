@@ -37,6 +37,63 @@ def elenco(tr, giri, cartella_piste=None):
     return out
 
 
+PAUSA_SESSIONE = 1200      # più di 20 minuti tra due giri = sessione nuova
+PISTE_ONLINE = 8           # per gioco: le auto/piste più recenti con i giri da scegliere sul telefono
+
+
+def file_giri(auto, pista):
+    return "%s__%s.json" % (circuito.nome_file(auto), circuito.nome_file(pista))
+
+
+def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None):
+    """Tutti i giri salvati di un'auto su una pista (ultimi 50 + il migliore di sempre), con le tracce in numeri interi,
+    per scegliere e confrontare dal telefono quelli che si vuole (anche di sessioni e giorni diversi)."""
+    d = tr.carica(auto, pista)
+    rec = d.get("migliore")
+    giri = [g for g in (d.get("giri") or []) if len(g.get("t") or []) == N + 1 and len(g.get("v") or []) == N]
+    if rec and len(rec.get("t") or []) == N + 1 and len(rec.get("v") or []) == N and not any(tracce.chiave_giro(g) == tracce.chiave_giro(rec) for g in giri):
+        giri = [rec] + giri
+    giri.sort(key=lambda g: g.get("ts", 0))
+    out, sess, prima = [], 0, None
+    for g in giri:
+        ts = int(g.get("ts", 0))
+        if prima is None or ts - prima > PAUSA_SESSIONE:
+            sess = ts
+        prima = ts
+        m = _punti(g, "m")
+        out.append({"k": tracce.chiave_giro(g), "ts": ts, "s": sess, "tempo_ms": int(g["tempo_ms"]),
+                    "record": bool(rec and tracce.chiave_giro(rec) == tracce.chiave_giro(g)),
+                    "t": [int(round(x)) for x in g["t"]], "v": [int(round(x)) for x in g["v"]],
+                    "f": [int(round(x * 100)) for x in g["f"]], "g": [int(round(x * 100)) for x in g["g"]],
+                    "m": [int(x) for x in m] if m else None})
+    pista_d = circuito.carica_tracciato(pista, cartella_piste) if cartella_piste else None
+    return {"auto": auto, "pista": pista, "gioco": gioco, "giri": out,
+            "lunghezza_m": (pista_d or {}).get("lunghezza_m") or 0,
+            "disegno": {"x": [round(a) for a in pista_d["x"]], "z": [round(a) for a in pista_d["z"]]} if pista_d else None}
+
+
+def indice_giri(tr, giri, per_gioco=PISTE_ONLINE):
+    """Le auto/piste con giri da scegliere, le più recenti prima (al massimo per_gioco per gioco)."""
+    from . import classi, giochi
+    viste, conta, out = set(), {}, []
+    for g in reversed(giri):
+        k = (g.get("auto"), g.get("pista"))
+        if not k[0] or not k[1] or k in viste:
+            continue
+        viste.add(k)
+        gioco = giochi.di(g)
+        if conta.get(gioco, 0) >= per_gioco:
+            continue
+        lista = tracce.lista_giri(tr, *k)
+        if not lista:
+            continue
+        conta[gioco] = conta.get(gioco, 0) + 1
+        con_classe = next((x for x in reversed(giri) if (x.get("auto"), x.get("pista")) == k and x.get("classe")), g)
+        out.append({"auto": k[0], "pista": k[1], "gioco": gioco, "classe": classi.di(con_classe), "file": file_giri(*k),
+                    "n": len(lista), "migliore_ms": min(x["tempo_ms"] for x in lista), "ultimo_ts": int(g.get("ts") or 0)})
+    return out
+
+
 def tracce_sessioni(tr, giri, auto, pista):
     """Una voce per sessione di quell'auto e pista (la piu recente prima): miglior giro che ha la traccia."""
     out = []

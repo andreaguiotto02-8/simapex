@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -136,29 +137,83 @@ def salva_richieste(d):
         json.dump(d, f, ensure_ascii=False)
 
 
+ESITI_RICHIESTE = ("si", "no", "funziona", "non_funziona", "fatto", "salta")
+CARTELLA_RISPOSTE = "pc/risposte"      # una risposta per file, scritta da PC o telefono: vince la prima (q09)
+
+
+def tipo_richiesta(r):
+    """«idea» e «domanda» = Sì/No; «prova» = Funziona/Non funziona. Le vecchie richieste senza tipo: dal nome."""
+    t = str(r.get("tipo") or "")
+    if t in ("idea", "domanda", "prova"):
+        return t
+    return "idea" if str(r.get("id", "")).startswith(("proposta", "idea")) else "prova"
+
+
+def nome_risposta(rid):
+    return re.sub(r"[^a-zA-Z0-9_-]+", "_", str(rid))[:60] + ".json"
+
+
 def _pulisci_richieste(lista):
     out = []
     for r in lista if isinstance(lista, list) else []:
         try:
             rid = str(r["id"])[:60]
-            out.append({"id": rid, "titolo": str(r.get("titolo", ""))[:160],
+            out.append({"id": rid, "titolo": str(r.get("titolo", ""))[:160], "tipo": tipo_richiesta(r), "riga": bool(r.get("riga")),
                         "passi": [str(p)[:300] for p in (r.get("passi") or [])][:8]})
         except Exception:
             continue
     return out[:5]
 
 
-def aggiorna_richieste(forza=False):
-    """Scarica la lista scritta da Claude (al massimo ogni 5 minuti)."""
+def _risposta_breve(rid, x):
+    return {"id": rid, "esito": x.get("esito"), "testo": str(x.get("testo") or "")[:200], "ora": x.get("ora", ""),
+            "da": x.get("da") or "pc", "versione": x.get("versione", VERSIONE)}
+
+
+def _sincronizza_risposte(d, repo, token):
+    """Risposte in comune tra PC e telefono: quelle date dal telefono entrano qui; quelle del PC vanno online.
+    Se la stessa richiesta e' gia' stata risposta dall'altra parte vince quella online (mai due risposte diverse)."""
+    ids = {r["id"] for r in d["lista"]}
+    online = set(invio.elenco_cartella(repo, token, CARTELLA_RISPOSTE))
+    for rid in ids:
+        nome = nome_risposta(rid)
+        mia = d["risposte"].get(rid)
+        if nome in online and (not mia or not mia.get("inviata")):
+            try:
+                x = json.loads(invio.leggi_file(repo, token, CARTELLA_RISPOSTE + "/" + nome) or "null")
+            except Exception:
+                x = None
+            if isinstance(x, dict) and x.get("esito") in ESITI_RICHIESTE:
+                nuova = dict(mia or {})
+                nuova.update({"esito": x["esito"], "testo": str(x.get("testo") or "")[:200], "ora": x.get("ora", ""), "da": x.get("da") or "telefono",
+                              "inviata": True})
+                d["risposte"][rid] = nuova
+        elif mia and not mia.get("inviata"):
+            if invio.crea_file(repo, token, CARTELLA_RISPOSTE + "/" + nome, json.dumps(_risposta_breve(rid, mia), ensure_ascii=False),
+                               "risposta dal PC: " + rid):
+                mia["inviata"] = True
+            else:      # nel frattempo ha risposto il telefono: si rilegge al giro dopo
+                online.add(nome)
+                mia["inviata"] = False
+                x = json.loads(invio.leggi_file(repo, token, CARTELLA_RISPOSTE + "/" + nome) or "null")
+                if isinstance(x, dict) and x.get("esito") in ESITI_RICHIESTE:
+                    mia.update({"esito": x["esito"], "testo": str(x.get("testo") or "")[:200], "ora": x.get("ora", ""),
+                                "da": x.get("da") or "telefono", "inviata": True})
+
+
+def aggiorna_richieste(forza=False, ogni=300):
+    """Scarica la lista scritta da Claude e mette in pari le risposte con il telefono (al massimo ogni 5 minuti)."""
     with _rich_lock:
         d = carica_richieste()
         imp = carica_impostazioni()
-        if not imp.get("gh_token") or (not forza and time.time() - d.get("t", 0) < 300):
+        if not imp.get("gh_token") or (not forza and time.time() - d.get("t", 0) < ogni):
             return d
+        repo = imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO)
         try:
-            testo = invio.leggi_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], "pc/richieste.json")
+            testo = invio.leggi_file(repo, imp["gh_token"], "pc/richieste.json")
             d["lista"] = _pulisci_richieste(json.loads(testo)) if testo else []
             d["t"] = time.time()
+            _sincronizza_risposte(d, repo, imp["gh_token"])
             salva_richieste(d)
         except Exception as e:
             d["t"] = time.time() - 240   # riprova tra un minuto
@@ -169,9 +224,24 @@ def aggiorna_richieste(forza=False):
         return d
 
 
+def aggiorna_richieste_dopo():
+    """In sottofondo, per non far aspettare chi apre «Richieste» o risponde."""
+    threading.Thread(target=lambda: aggiorna_richieste(True), daemon=True).start()
+
+
 def richieste_aperte(d=None):
     d = d or carica_richieste()
     return [r for r in d["lista"] if r["id"] not in d["risposte"]]
+
+
+def richieste_tutte(d=None):
+    """Lo stesso elenco per PC e telefono: ogni richiesta con la sua risposta (o None)."""
+    d = d or carica_richieste()
+    out = []
+    for r in d["lista"]:
+        x = d["risposte"].get(r["id"])
+        out.append(dict(r, tipo=r.get("tipo") or tipo_richiesta(r), risposta=_risposta_breve(r["id"], x) if x else None))
+    return out
 
 
 def coda_log(n=40):
@@ -1499,6 +1569,19 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"occupato": True}), "application/json")
             else:
                 self._invia(200, json.dumps({"coppie": confronto.elenco(tracce_giri(), giri_di(gioco_da(self.path)), os.path.join(cartella_dati(), "piste"))}), "application/json")
+        elif p == "/api/confronto/indice":      # q09: giri da scegliere dal telefono collegato al PC
+            if in_pista_ora():
+                self._invia(200, json.dumps({"occupato": True}), "application/json")
+            else:
+                self._invia(200, json.dumps({"piste": confronto.indice_giri(tracce_giri(), giri_di(gioco_da(self.path)))}), "application/json")
+        elif p == "/api/confronto/giri":
+            if in_pista_ora():
+                self._invia(200, json.dumps({"occupato": True}), "application/json")
+                return True
+            auto, pista = unquote((q.get("auto") or [""])[0]), unquote((q.get("pista") or [""])[0])
+            gioco = next((x["gioco"] for x in confronto.indice_giri(tracce_giri(), registro_stile().giri, 99) if x["auto"] == auto and x["pista"] == pista), "")
+            self._invia(200, json.dumps(confronto.giri_da_scegliere(tracce_giri(), auto, pista, gioco, os.path.join(cartella_dati(), "piste")),
+                                        separators=(",", ":")), "application/json")
         elif p == "/api/confronto":
             if in_pista_ora():
                 self._invia(200, json.dumps({"occupato": True}), "application/json")
@@ -1769,7 +1852,9 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/richieste"):
                 d = carica_richieste()
                 ap = richieste_aperte(d)
-                self._invia(200, json.dumps({"ok": True, "aperte": ap, "fatte": len(d["risposte"])}), "application/json")
+                if time.time() - d.get("t", 0) > 60:      # le risposte date dal telefono arrivano qui al giro dopo, senza far aspettare
+                    aggiorna_richieste_dopo()
+                self._invia(200, json.dumps({"ok": True, "aperte": ap, "tutte": richieste_tutte(d), "fatte": len(d["risposte"])}), "application/json")
             elif self.path.startswith("/api/comandi"):
                 try:
                     cart = comandi.cartella_controlli()
@@ -2240,16 +2325,23 @@ class Gestore(BaseHTTPRequestHandler):
         elif self.path == "/api/richieste/risposta":
             try:
                 x = self._corpo_json()
-                if x.get("esito") not in ("fatto", "funziona", "non_funziona", "salta"):
+                if x.get("esito") not in ESITI_RICHIESTE:
                     raise ValueError("esito")
+                gia = None
                 with _rich_lock:
                     d = carica_richieste()
-                    if any(r["id"] == str(x.get("id")) for r in d["lista"]):
-                        d["risposte"][str(x["id"])] = {"esito": x["esito"], "ora": time.strftime("%Y-%m-%d %H:%M:%S"),
-                                                       "versione": VERSIONE, "dati": _lettore.stato(),
-                                                       "lmu": lmu_dati(), "lmu_diag": _lmu.diag()}
+                    rid = str(x.get("id"))
+                    if rid in d["risposte"]:          # già risposta (anche dal telefono): mai due risposte diverse
+                        gia = _risposta_breve(rid, d["risposte"][rid])
+                    elif any(r["id"] == rid for r in d["lista"]):
+                        d["risposte"][rid] = {"esito": x["esito"], "testo": str(x.get("testo") or "").strip()[:200],
+                                              "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "da": "telefono" if not self.locale else "pc",
+                                              "inviata": False, "versione": VERSIONE, "dati": _lettore.stato(),
+                                              "lmu": lmu_dati(), "lmu_diag": _lmu.diag()}
                         salva_richieste(d)
-                self._invia(200, json.dumps({"ok": True, "aperte": len(richieste_aperte())}), "application/json")
+                if not gia:
+                    aggiorna_richieste_dopo()         # va online subito, in sottofondo
+                self._invia(200, json.dumps({"ok": not gia, "gia": gia, "aperte": len(richieste_aperte()), "tutte": richieste_tutte()}), "application/json")
             except Exception:
                 self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/invia":
@@ -2284,9 +2376,9 @@ class GestoreRete(Gestore):
     locale = False
     LIBERI = ("/m", "/m/", "/m/manifest.json", "/m/icona-192.png", "/m/icona-512.png", "/api/m/ping", "/confronto.js", "/m/confronto.js", "/favicon.ico")
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
-              "/api/coach", "/api/programma", "/api/m/", "/api/confronto")
+              "/api/coach", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
-               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso")
+               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/richieste/risposta")
 
     def _controlla(self, metodo):
         from urllib.parse import parse_qs, urlparse
@@ -2392,11 +2484,43 @@ def _invio_consulta(imp, ultimo):
         scrivi_log("consulta: invio non riuscito (%s)" % e)
 
 
+def _invio_giri(imp, fatti):
+    """q09: i giri da scegliere e confrontare dal telefono, anche fuori casa (pc/giri/). Solo i file cambiati,
+    al massimo 3 per giro del ciclo, e mai mentre si guida."""
+    try:
+        repo, tok = imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"]
+        tr, giri = tracce_giri(), registro_stile().giri
+        indice = confronto.indice_giri(tr, giri)
+        scritti = 0
+        for x in indice:
+            if in_pista_ora() or scritti >= 3:
+                return
+            try:
+                m = os.path.getmtime(tr._file(x["auto"], x["pista"]))
+            except OSError:
+                continue
+            if fatti.get(x["file"]) == m:
+                continue
+            d = confronto.giri_da_scegliere(tr, x["auto"], x["pista"], x["gioco"], os.path.join(cartella_dati(), "piste"))
+            if invio.carica_se_diverso(repo, tok, "pc/giri/" + x["file"], json.dumps(d, separators=(",", ":")),
+                                       "giri " + x["file"] + " " + time.strftime("%Y-%m-%d_%H%M")):
+                scritti += 1
+            fatti[x["file"]] = m
+        if not in_pista_ora():
+            testo = json.dumps({"piste": indice}, ensure_ascii=False, separators=(",", ":"))
+            if fatti.get("indice") != testo:
+                invio.carica_se_diverso(repo, tok, "pc/giri/indice.json", testo, "giri: indice " + time.strftime("%Y-%m-%d_%H%M"))
+                fatti["indice"] = testo
+    except Exception as e:
+        scrivi_log("giri per il telefono: invio non riuscito (%s)" % e)
+
+
 def _invio_telefono():
     """Ogni ~2,5 minuti manda il riassunto per il telefono al deposito dati (solo se cambia). Non disturba mai il resto."""
     ultimo = [None]
     errore = [0]
     ultima_consulta = [None]
+    giri_mandati = {}
     while not _fermati.wait(150):
         try:
             imp = carica_impostazioni()
@@ -2405,6 +2529,7 @@ def _invio_telefono():
             if in_pista_ora():      # linea rossa: mentre si guida non si calcola e non si manda niente
                 continue
             _invio_consulta(imp, ultima_consulta)
+            _invio_giri(imp, giri_mandati)
             d = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE)
             if not d["piste"]:
                 continue

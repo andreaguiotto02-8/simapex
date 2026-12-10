@@ -79,6 +79,56 @@ def _carica_una_volta(repo, token, percorso, testo, messaggio, ultimo=True, ramo
     raise RuntimeError("GitHub ha risposto con l'errore %s." % codice)
 
 
+def crea_file(repo, token, percorso, testo, messaggio):
+    """Crea un file SOLO se non c'e ancora (vince chi arriva prima: serve alle risposte date da PC e telefono).
+    True = creato ora; False = c'era gia (qualcun altro ha risposto prima)."""
+    url = "%s/repos/%s/contents/%s" % (base_api(), repo, percorso)
+    corpo = {"message": messaggio, "content": base64.b64encode(testo.encode("utf-8")).decode("ascii")}
+    with _LOCK:
+        for tentativo in range(TENTATIVI):
+            codice, _ = _richiesta("PUT", url, token, corpo)
+            if codice in (200, 201):
+                return True
+            if codice == 422:
+                return False
+            if codice == 401:
+                raise RuntimeError("la chiave non è valida o è scaduta.")
+            if codice in (403, 404):
+                raise RuntimeError("la chiave non ha il permesso di scrivere nel deposito dei dati.")
+            if codice != 409:
+                raise RuntimeError("GitHub ha risposto con l'errore %s." % codice)
+            time.sleep(1.0 + tentativo)
+    raise RuntimeError("GitHub occupato: riprovo più tardi.")
+
+
+def elenco_cartella(repo, token, percorso):
+    """Nomi dei file di una cartella del deposito ([] se la cartella non c'e)."""
+    url = "%s/repos/%s/contents/%s" % (base_api(), repo, percorso)
+    codice, info = _richiesta("GET", url, token)
+    if codice == 200 and isinstance(info, list):
+        return [x.get("name") for x in info if isinstance(x, dict) and x.get("type") == "file"]
+    if codice == 404:
+        return []
+    raise RuntimeError("GitHub ha risposto con l'errore %s." % codice)
+
+
+def sha_git(testo):
+    """Impronta che GitHub da a un file con questo contenuto (per non riscrivere un file uguale)."""
+    import hashlib
+    b = testo.encode("utf-8")
+    return hashlib.sha1(b"blob %d\0" % len(b) + b).hexdigest()
+
+
+def carica_se_diverso(repo, token, percorso, testo, messaggio):
+    """Come carica_file, ma non scrive niente se nel deposito c'e gia lo stesso contenuto. True = scritto."""
+    url = "%s/repos/%s/contents/%s" % (base_api(), repo, percorso)
+    codice, info = _richiesta("GET", url, token)
+    if codice == 200 and isinstance(info, dict) and info.get("sha") == sha_git(testo):
+        return False
+    carica_file(repo, token, percorso, testo, messaggio)
+    return True
+
+
 def leggi_file(repo, token, percorso):
     """Testo di un file del deposito dati (None se non esiste)."""
     url = "%s/repos/%s/contents/%s" % (base_api(), repo, percorso)

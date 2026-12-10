@@ -293,3 +293,7 @@ body.cruscotto .g-carb .tempi{grid-template-columns:repeat(4,1fr)}body.cruscotto
 #radioTxt{font-size:1.25em;max-width:min(80%,34em);bottom:2%}
 /* 0.79: ingegnere ai box a richiesta */
 .annBox{border:2px solid var(--ac)}.daFare button.annParla{display:block;width:100%;font-size:30px;padding:.7em;margin:.3em 0}.annDetto{font-size:20px;margin:.5em 0}.annBox ol li{margin:.4em 0;font-size:18px}
+
+/* q09: cronometro viola = giro migliore (disegnato da zero: cerchio, lancetta, pulsante) */
+.crono{display:inline-block;width:1.05em;height:1.05em;vertical-align:-.17em;fill:none;stroke:#b05cff;stroke-width:2.4;stroke-linecap:round}
+.rich.dopo{opacity:.6}.rich.fatta{border-color:var(--line,#333)}

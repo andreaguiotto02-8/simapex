@@ -75,6 +75,23 @@ const ConfrontoSX=(function(){
   el.querySelectorAll("[data-peg]").forEach(btn=>btn.addEventListener("click",()=>{const p=c.peggiori[+btn.dataset.peg];el.querySelectorAll("[data-peg]").forEach(x=>x.classList.toggle("sel",x===btn));vai((p.da+p.a)/2);svg.scrollIntoView({block:"nearest",behavior:"smooth"})}));
   const p0=c.peggiori[0];vai(p0?(p0.da+p0.a)/2:0)}
 
+ /* q09: lo stesso conto di confronto.py, fatto qui (anche fuori casa) con i giri scaricati: f e g arrivano in centesimi */
+ function consiglio(a,b,s,PER){const i0=s*PER,i1=(s+1)*PER,sl=x=>x.slice(i0,i1),som=x=>x.reduce((p,q)=>p+q,0);
+  const dmin=Math.min(...sl(a.v))-Math.min(...sl(b.v)),dfre=(som(sl(a.f))-som(sl(b.f)))/PER,dgas=(som(sl(a.g))-som(sl(b.g)))/PER;
+  if(dfre>0.12)return"Freni più a lungo del riferimento: prova a staccare un po' più tardi e a lasciare il freno prima.";
+  if(dmin<=-4)return"Al punto più lento hai "+Math.abs(Math.round(dmin))+" km/h meno: porta più velocità al centro curva.";
+  if(dgas<-0.12)return"Dai gas più tardi o meno deciso: prova a riaprire prima in uscita.";
+  if(dmin>=4&&dfre<-0.05)return"Qui sei più veloce e freni meno: vedi se puoi tenerlo anche negli altri punti.";
+  return"Differenza piccola e distribuita: guarda i grafici qui sotto."}
+ function calcola(ga,gb,disegno,lunghezza){
+  const sc=g=>({tempo_ms:g.tempo_ms,ts:g.ts||0,t:g.t,v:g.v,f:g.f.map(x=>x/100),g:g.g.map(x=>x/100),m:g.m||null});
+  const a=sc(ga),b=sc(gb),N=a.v.length,S=25,PER=Math.floor(N/S),passo=[],seg=[];
+  if(!N||a.t.length!==N+1||b.t.length!==N+1)return null;
+  for(let i=0;i<N;i++)passo.push((a.t[i+1]-a.t[i])-(b.t[i+1]-b.t[i]));
+  for(let s=0;s<S;s++)seg.push(Math.round((a.t[(s+1)*PER]-a.t[s*PER])-(b.t[(s+1)*PER]-b.t[s*PER])));
+  const peggiori=[];for(const s of [...seg.keys()].sort((x,y)=>seg[y]-seg[x]).slice(0,3)){if(seg[s]<10)break;peggiori.push({seg:s,da:s/S,a:(s+1)/S,ms:seg[s],testo:consiglio(a,b,s,PER)})}
+  return{lunghezza_m:lunghezza||(disegno&&disegno.lunghezza_m)||0,a,b,passo,segmenti:seg,peggiori,totale_ms:a.tempo_ms-b.tempo_ms,disegno:disegno||null}}
+
  const bello=s=>String(s||"").replace(/^(lmu|f1)_/,"").replace(/_/g," ").replace(/\b([a-z])/g,m=>m.toUpperCase()).replace(/\b(Gt\d|Lmgt3|Lmp2|Bmw|Amg|Evo)\b/g,m=>m.toUpperCase());
  const gioco=a=>/^f1_/.test(a||"")?"F1 25":/^lmu_/.test(a||"")?"Le Mans Ultimate":"ACC";
  const quando=ts=>ts?new Date(ts*1000).toLocaleString("it-IT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
@@ -84,7 +101,7 @@ const ConfrontoSX=(function(){
   let coppie=[],sel={p:0,a:"",b:""},giro=0;
   el.innerHTML='<div class="cf-scelta" style="display:grid;gap:8px"></div><div class="cf-corpo" style="margin-top:10px"></div>';
   const S=el.querySelector(".cf-scelta"),C=el.querySelector(".cf-corpo");
-  const voci=p=>{const v=[];p.giri.forEach((g,i)=>v.push([g.k,(i===0?"Ultimo giro · ":g.record?"Il migliore · ":"")+tempo(g.tempo_ms)+" · "+quando(g.ts)]));
+  const voci=p=>{const v=[];p.giri.forEach((g,i)=>v.push([g.k,(i===0?"Ultimo giro · ":g.record?"Giro migliore · ":"")+tempo(g.tempo_ms)+" · "+quando(g.ts)]));
    p.riferimenti.forEach(r=>v.push([r.k,r.nome+" · "+tempo(r.tempo_ms)]));p.sessioni.forEach((s,i)=>v.push([s.k,(i===0?"Migliore dell'ultima sessione":"Migliore della sessione del "+quando(s.id))+" · "+tempo(s.tempo_ms)]));return v};
   function pronti(p){const L=[],u=p.giri[0]&&p.giri[0].k,rec=(p.riferimenti.find(r=>r.k==="@record")||{}).k,rg=p.giri.find(g=>g.record);
    if(u&&rec&&!(rg&&rg.k===u))L.push(["Ultimo contro migliore",u,rec]);else if(p.giri.length>1)L.push(["Ultimo contro il giro prima",u,p.giri[1].k]);
@@ -107,4 +124,4 @@ const ConfrontoSX=(function(){
     if(!coppie.length){S.innerHTML="";C.innerHTML='<p class="mu">Ancora nessun giro registrato: fai qualche giro completo, poi torna qui.</p>';return}
     const i=prima?coppie.findIndex(c=>c.auto===prima.auto&&c.pista===prima.pista):-1;sel={p:i<0?0:i,a:"",b:""};scelte();mostra()}
    catch(e){if(!coppie.length)C.innerHTML='<p class="mu">Il PC non risponde.</p>'}}}
- return{monta,selettore,tempo,bello,gioco,quando,esc}})();
+ return{monta,selettore,calcola,tempo,bello,gioco,quando,esc}})();
