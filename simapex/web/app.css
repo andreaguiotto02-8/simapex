@@ -291,3 +291,5 @@ body.cruscotto .g-carb .tempi{grid-template-columns:repeat(4,1fr)}body.cruscotto
 .ingBtn.zitto{color:var(--mu)}.ingBtn.parla{border-color:var(--ac);background:var(--ac-bg,#2b1a10)}
 #adChiedi summary{cursor:pointer;font-weight:700;min-height:44px;line-height:44px}
 #radioTxt{font-size:1.25em;max-width:min(80%,34em);bottom:2%}
+/* 0.79: ingegnere ai box a richiesta */
+.annBox{border:2px solid var(--ac)}.daFare button.annParla{display:block;width:100%;font-size:30px;padding:.7em;margin:.3em 0}.annDetto{font-size:20px;margin:.5em 0}.annBox ol li{margin:.4em 0;font-size:18px}

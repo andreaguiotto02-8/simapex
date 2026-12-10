@@ -105,3 +105,42 @@ class TestSquadra(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSetupAiBox(unittest.TestCase):
+    """0.79: la scheda «Setup ai box» per il telefono (ordine del gioco, prima/nuovo/motivo, resta dopo i box)."""
+
+    def setUp(self):
+        self.t = tempfile.TemporaryDirectory()
+        self.addCleanup(self.t.cleanup)
+        self.s = squadra.Squadra(self.t.name)
+
+    def test_scheda_da_fare_poi_resta_dopo_i_box(self):
+        for d in guida(True):
+            self.s.alimenta(d)
+        x = self.s.vista()["scheda"]
+        self.assertEqual(x["stato"], "da_fare")
+        self.assertTrue(x["righe"])
+        r = x["righe"][0]
+        self.assertEqual((r["prima"], r["nuovo"]), ("4", "5"))
+        self.assertTrue(r["motivo"] and r["parametro"])
+        ordine = {k: v[0] for k, v in squadra.MENU["Le Mans Ultimate"].items()}
+        voci = {v[1].replace(">", "›"): v[0] for v in squadra.MENU["Le Mans Ultimate"].values()}
+        self.assertEqual([voci[r["parametro"]] for r in x["righe"]], sorted(voci[r["parametro"]] for r in x["righe"]))
+        self.assertTrue(ordine)
+        prima = x["id"]
+        self.s.conferma(True)            # esce dai box con il setup nuovo
+        y = self.s.scheda_box("Le Mans Ultimate")
+        self.assertEqual(y["stato"], "fatto")
+        self.assertEqual(y["id"], prima)                 # le spunte sul telefono restano
+        self.assertEqual(y["righe"][0]["prima"], "4")
+        self.assertIsNone(self.s.scheda_box("ACC"))
+
+    def test_spuntato_vale_come_sentito(self):
+        for d in guida(True):
+            self.s.alimenta(d)
+        self.assertTrue(self.s.spuntato())
+        c = self.s.d["combo"][self.s.d["ultima"]]
+        self.assertTrue(c["sentito"])
+        self.s.conferma(False)
+        self.assertFalse(self.s.spuntato())

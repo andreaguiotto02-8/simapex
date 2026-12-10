@@ -1253,6 +1253,10 @@ def consulta_ora():
         _cache_consulta["d"] = consulta.costruisci(tracce_giri(), giri, os.path.join(cartella_dati(), "piste"), carriere.get(ultimo) or {}, setup,
                                                    info_rete(False), VERSIONE, carriere=carriere, ultimo_gioco=ultimo,
                                                    nota_giochi=nota_dati(cartella_dati()), profilo=profilo_ora())
+        try:      # «Setup ai box» (0.79): l'ultimo setup di ogni gioco, da guardare sul telefono anche a PC spento
+            _cache_consulta["d"]["setup_box"] = {gg: box_squadra().scheda_box(gg) for gg in giochi.GIOCHI}
+        except Exception:
+            pass
         _cache_consulta["t"] = time.time()
     return _cache_consulta["d"]
 
@@ -2154,6 +2158,8 @@ class Gestore(BaseHTTPRequestHandler):
                     sq.partenza(v["info"])
                 elif azione == "sentito":
                     sq.sentito(x.get("id"))
+                elif azione == "spuntato":
+                    sq.spuntato()
                 elif azione == "analizza":
                     sq.analizza_adesso()
                 elif azione in ("fatto", "salta"):
