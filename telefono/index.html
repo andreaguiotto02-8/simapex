@@ -129,13 +129,11 @@ section[hidden]{display:none}[hidden]{display:none!important}
 </script>
 <script>
 "use strict";
-const VER='0.75.0',PCV='__VERSIONE__';
+const VER='0.76.0',PCV='__VERSIONE__';
 /* Novità: si leggono da Altro › Novità (pallino sulla voce Altro), mai sopra la Home. */
-const NOVITA=['Piste divise per classe di auto: scegli la classe (Hypercar, GT3, F1 25…), poi la pista, e vedi i suoi dati.',
- 'In cima a Piste: «Cerca una pista» e le «Ultime usate», così arrivi in 2 tocchi alla pista che usi di più.',
- 'Nei dati della pista: miglior giro, giri recenti, andamento, punti deboli, setup provati, note dell’ingegnere e confronto.',
- 'Le sessioni stanno in fondo: le ultime 5, con «Mostra tutte» e il filtro per auto. In alto c’è sempre dove sei e la freccia per tornare.',
- 'Le classi cambiano col gioco scelto in alto. Le auto di cui non si capisce la classe stanno in «Altre».']
+const NOVITA=['Carriera sempre pronta: per LMU, ACC e F1 25 vedi subito livelli, auto, piste consigliate, cosa serve per salire e «Cosa fare adesso», anche prima di giocare.',
+ '«Inizi da qui» segna il livello di partenza; livello raggiunto, punti e sessioni si aggiungono da soli quando arrivano dal PC.',
+ '«Aggiorna adesso» dice com’è andata: «Aggiornato alle…» oppure il motivo se non riesce (senza rete, chiave da rifare).']
 const $=s=>document.getElementById(s),esc=ConfrontoSX.esc,ms=ConfrontoSX.tempo,bello=ConfrontoSX.bello;
 const leggo=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}};
 const scrivo=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -220,7 +218,7 @@ function clicComune(e){const b=e.target.closest('button');if(!b)return;
  else if(b.dataset.az)azione(b.dataset.az)}
 function azione(a){
  if(a==='tutorial')tutorial(0);
- else if(a==='aggiorna'){if(SUL_PC)caricaCose();else{ultimoCarico=0;carica()}informa('Aggiorno…')}
+ else if(a==='aggiorna'){if(SUL_PC){caricaCose();informa('Aggiorno…')}else aggiornaOra()}
  else if(a==='riprova'){avviso('');if(SUL_PC){apri(TAB);if(!ES)collega()}else carica()}
  else if(a==='ricarica')location.reload();
  else if(a==='acc')scegliGioco('ACC','mano');
@@ -252,7 +250,7 @@ const calDi=G=>((TEL&&TEL.calendario)||[]).filter(x=>(x.gioco||'Le Mans Ultimate
 const carDi=G=>(CONS&&((CONS.carriere&&CONS.carriere[G])||(!CONS.carriere&&CONS.carriera&&CONS.carriera.gioco===G&&CONS.carriera)))||{};
 function dove(){if(!SUL_PC)return'';if(!CHIAVE)return'Telefono non abbinato';const live=STATO.collegato;
  return!live?(STATO.gioco?STATO.gioco+' aperto: entra in pista':'PC collegato, gioco chiuso'):STATO.in_pista?'In pista':'Ai box'}
-function disegnaHome(){const el=$('s-home');if(!el)return;const G=giocoOra(),d=TEL||{},cal=calDi(G),piste=(d.piste||[]).filter(p=>giocoDi(p)===G),c=carDi(G);let h='';
+function disegnaHome(){const el=$('s-home');if(!el)return;const G=giocoOra(),d=TEL||{},cal=calDi(G),piste=(d.piste||[]).filter(p=>giocoDi(p)===G),c=carVista(G);let h='';
  if(!SUL_PC&&!leggo('sx_k',''))h+=`<div class="card"><h2>Collega i tuoi dati</h2><p class="mu" style="margin:0 0 10px">Per vedere qui giri e carriera serve la chiave di Simapex.</p><button class="largo" data-go="imp" data-u="home-chiave">Incolla la chiave</button></div>`;
  else if(!TEL&&!CONS&&SUL_PC)h+=coseStato==='ko'?`<div class="card"><h2>Il PC non risponde</h2><p class="mu" style="margin:0 0 10px">Controlla che Simapex sia aperto sul PC.</p><button class="largo" data-az="riprova">Riprova</button></div>`
   :`<div class="card piano"><div class="mu">Prossima sessione</div><div class="t">${coseStato==='pista'?'Sei in pista: i dati si aprono ai box.':'Un attimo: chiedo al PC…'}</div></div>`;
@@ -508,13 +506,31 @@ function clicPiste(e){const b=e.target.closest('button');if(!b)return;
  else if(b.dataset.pauto!=null){PV.auto=b.dataset.pauto;PV.tutte=false;disegnaPiste()}}
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='pCerca'){if(!PV.cerca)Uso.tasto('piste-cerca');cercaPista(e.target.value)}});
 const voceCal=e=>'<div class="card"><b>'+esc(e.quando||'')+'</b> '+esc(e.titolo||'')+'<div class="mu">'+esc(e.nota||'')+'</div></div>';
-function htmlStorico(G){const c=carDi(G);
- return c.livello?`<div class="card piano"><div class="mu">${esc(c.gioco)} · Livello ${esc(c.livello_n)} di ${esc(c.livelli)}: ${esc(c.livello)} · ${esc(c.punti)} punti</div><div class="g">${esc(c.pista)}</div><div class="t">${esc(c.tappa)} · ${esc(bello(c.auto))} · ${esc(c.giri)} giri</div><p>${esc(c.obiettivo)}</p></div>
-  <div class="card"><h2>La scala</h2>${(c.scala||[]).map(x=>`<p><b>${x.fatto?'✓ ':x.ora?'▶ ':''}${esc(x.n)}. ${esc(x.nome)}</b><br><span class="mu">${esc(x.scopo)}</span></p>`).join('')}</div>
-  <div class="card"><h2>Traguardi</h2>${(c.traguardi||[]).map(x=>`<div class="cr">${esc(x.testo)}<span>${esc(x.quando)}</span></div>`).join('')||'<span class="mu">Ancora nessuno: arrivano con le prime tappe.</span>'}</div>
-  <div class="card"><h2>Ultime sessioni</h2>${(c.storico||[]).map(x=>`<div class="cr">${esc(x.quando)} · ${esc(x.setup)}<span>${x.centrato?'✓':'✗'} ${esc(x.punti)} pt</span></div>`).join('')||'<span class="mu">Ancora nessuna: compaiono dopo la prima sessione.</span>'}</div>`
-  :(!SUL_PC&&!leggo('sx_k','')?vuoto('carriera','Non vedo ancora la tua carriera.','Incolla la chiave di Simapex: è una cosa da fare una volta sola.','Incolla la chiave','data-go="imp"')
-   :vuoto('carriera','La carriera di '+esc(nomeGioco(G))+' non è ancora arrivata.','Arriva dal PC dopo la prossima sessione.','Aggiorna adesso','data-az="aggiorna"'))}
+/* CARRIERA (0.76, q04): la struttura di ogni carriera (livelli, auto, piste, soglie, primo passo) sta dentro l'app e si vede SUBITO;
+   livello raggiunto, punti e sessioni si aggiungono quando arrivano dal PC. Il blocco qui sotto lo scrive il PC (python -m simapex.consulta). */
+const CAR_BASE=/*CAR_BASE*/{"ACC":{"auto":"Ferrari 296 GT3","coach":"Guarda lontano e frena sempre nello stesso punto.","criteri":{"buone":0,"fatte":0,"servono":2,"testo":"Per salire: 2 delle ultime 3 gare, con un'auto GT3 o superiore, con costanza entro 1.2%, almeno 75% dei giri nei limiti, al massimo 2.5 errori a giro."},"gioco":"ACC","giri":11,"livelli":4,"livello":"GT3 base","livello_n":1,"obiettivo":"Fai 11 giri con almeno il 75% nei limiti pista.","passi":["Nel gioco: Prove libere, da solo.","Uscita 1: 5 giri tranquilli con il setup di partenza. Impara i punti di frenata.","Rientra ai box. Se la macchina non ti piace, apri «Box» e cambia UNA cosa.","Uscita 2: 6 giri per vedere se va meglio."],"pista":"Monza","punti":0,"scala":[{"auto":"Ferrari 296 GT3","fatto":false,"n":1,"nome":"GT3 base","ora":true,"piste":["Monza","Misano","Imola"],"scopo":"Giri puliti con una GT3.","soglie":"Costanza entro 1,2%, almeno 75% dei giri nei limiti, al massimo 2,5 errori a giro."},{"auto":"La tua GT3","fatto":false,"n":2,"nome":"GT3 passo gara","ora":false,"piste":["Spa","Barcelona","Zandvoort"],"scopo":"Passo costante.","soglie":"Costanza entro 0,9%, almeno 85% dei giri nei limiti, al massimo 1,5 errori a giro."},{"auto":"La tua GT3","fatto":false,"n":3,"nome":"GT3 endurance","ora":false,"piste":["Spa","Paul Ricard","Monza"],"scopo":"Gare lunghe stile GTWC.","soglie":"Costanza entro 0,7%, almeno 90% dei giri nei limiti, al massimo 1 errore a giro."},{"auto":"La tua GT3","fatto":false,"n":4,"nome":"GT3 da campionato","ora":false,"piste":["Nürburgring","Brands Hatch","Silverstone"],"scopo":"Piste difficili, gare pulite a livello GT World Challenge.","soglie":"Costanza entro 0,6%, almeno 92% dei giri nei limiti, al massimo 0,8 errori a giro."}],"sessioni":0,"setup_testo":"Setup di base del gioco: non toccare niente, chiamalo «Base».","storico":[],"tappa":"Prove libere","traguardi":[]},"F1 25":{"auto":"Una squadra di metà gruppo","coach":"Guarda lontano e frena sempre nello stesso punto.","criteri":{"buone":0,"fatte":0,"servono":2,"testo":"Per salire: 2 delle ultime 3 gare, con un'auto F1 o superiore, con costanza entro 1.8%, almeno 60% dei giri nei limiti, al massimo 4.0 errori a giro."},"gioco":"F1 25","giri":11,"livelli":3,"livello":"F1 con aiuti","livello_n":1,"obiettivo":"Fai 11 giri e guida come ti viene: Simapex raccoglie i dati, non c'è niente da toccare.","passi":["Nel gioco: Prove libere, da solo.","Uscita 1: 5 giri tranquilli con il setup di partenza. Impara i punti di frenata.","Rientra ai box: il setup non si tocca, per ora si raccolgono solo i dati.","Uscita 2: 6 giri per vedere se va meglio."],"pista":"Austria","punti":0,"scala":[{"auto":"Una squadra di metà gruppo","fatto":false,"n":1,"nome":"F1 con aiuti","ora":true,"piste":["Austria","Monza","Bahrain"],"scopo":"Guidare e lasciare che Simapex raccolga i dati: nessun setup da toccare.","soglie":"Costanza entro 1,8%, almeno 60% dei giri nei limiti, al massimo 4 errori a giro."},{"auto":"La squadra che preferisci","fatto":false,"n":2,"nome":"F1 senza aiuti","ora":false,"piste":["Spagna","Silverstone","Suzuka"],"scopo":"Togliere un aiuto alla volta.","soglie":"Costanza entro 0,8%, almeno 85% dei giri nei limiti, al massimo 2 errori a giro."},{"auto":"La squadra che preferisci","fatto":false,"n":3,"nome":"F1 distanza gara","ora":false,"piste":["Spa","Interlagos","Austin"],"scopo":"Gare lunghe, gomme e benzina sotto controllo.","soglie":"Costanza entro 0,6%, almeno 90% dei giri nei limiti, al massimo 1,5 errori a giro."}],"sessioni":0,"setup_testo":"Lascia il setup del gioco com'è: per ora si guida e si raccolgono i dati.","storico":[],"tappa":"Prove libere","traguardi":[]},"Le Mans Ultimate":{"auto":"Ferrari 296 LMGT3","coach":"Guarda lontano e frena sempre nello stesso punto.","criteri":{"buone":0,"fatte":0,"servono":2,"testo":"Per salire: 2 delle ultime 3 gare, con un'auto LMGT3 o superiore, con costanza entro 1.2%, almeno 70% dei giri nei limiti, al massimo 3.0 errori a giro."},"gioco":"Le Mans Ultimate","giri":11,"livelli":5,"livello":"Rookie GT3","livello_n":1,"obiettivo":"Fai 11 giri con almeno il 70% nei limiti pista.","passi":["Nel gioco: Prove libere, da solo.","Uscita 1: 5 giri tranquilli con il setup di partenza. Impara i punti di frenata.","Rientra ai box. Se la macchina non ti piace, apri «Box» e cambia UNA cosa.","Uscita 2: 6 giri per vedere se va meglio."],"pista":"Monza","punti":0,"scala":[{"auto":"Ferrari 296 LMGT3","fatto":false,"n":1,"nome":"Rookie GT3","ora":true,"piste":["Monza","Portimão","Bahrain"],"scopo":"Finire i giri puliti, nei limiti pista.","soglie":"Costanza entro 1,2%, almeno 70% dei giri nei limiti, al massimo 3 errori a giro."},{"auto":"La stessa LMGT3 di prima","fatto":false,"n":2,"nome":"Pilota GT3","ora":false,"piste":["Spa","Imola","Fuji"],"scopo":"Passo costante in gara.","soglie":"Costanza entro 1%, almeno 80% dei giri nei limiti, al massimo 2 errori a giro."},{"auto":"Oreca 07 LMP2","fatto":false,"n":3,"nome":"Prototipo LMP2","ora":false,"piste":["Bahrain","Spa","Sebring"],"scopo":"Imparare il carico aerodinamico.","soglie":"Costanza entro 0,9%, almeno 85% dei giri nei limiti, al massimo 1,5 errori a giro."},{"auto":"Ferrari 499P","fatto":false,"n":4,"nome":"Debutto Hypercar","ora":false,"piste":["Monza","Fuji","Interlagos"],"scopo":"Gestire energia, gomme e frenata.","soglie":"Costanza entro 0,8%, almeno 85% dei giri nei limiti, al massimo 1,5 errori a giro."},{"auto":"La tua hypercar","fatto":false,"n":5,"nome":"Hypercar WEC","ora":false,"piste":["Spa","Bahrain","Le Mans"],"scopo":"Gare lunghe fino a Le Mans.","soglie":"Costanza entro 0,6%, almeno 90% dei giri nei limiti, al massimo 1 errore a giro."}],"sessioni":0,"setup_testo":"Setup di base del gioco: non toccare niente, chiamalo «Base».","storico":[],"tappa":"Prove libere","traguardi":[]}}/*/CAR_BASE*/;
+const nomeAuto=a=>/_/.test(a||'')?bello(a):(a||'');     // «Una squadra di metà gruppo» resta com'è; i nomi del gioco si fanno belli
+function carVista(G){const b=CAR_BASE[G]||{},c=carDi(G);
+ if(!c.livello)return Object.assign({},b,{vuota:true});
+ const bs=b.scala||[],sc=(c.scala||[]).map(x=>{const y=bs.find(z=>z.n===x.n)||{};return Object.assign({},y,x,{auto:x.auto||y.auto||'',piste:x.piste&&x.piste.length?x.piste:(y.piste||[]),soglie:x.soglie||y.soglie||''})});
+ return Object.assign({},c,{scala:sc.length?sc:bs,passi:c.passi||[],setup_testo:c.setup_testo||'',coach:c.coach||''})}
+function statoCarriera(c,G){const senza=!SUL_PC&&!leggo('sx_k',''),agg=AGG?`<p class="mu" style="margin:6px 0 0">${AGG.ok?'':'⚠ '}${esc(AGG.testo)}</p>`:'',pc=invioPc();
+ if(SUL_PC)return'';
+ if(senza)return`<div class="card"><h2>I tuoi progressi</h2><p class="mu" style="margin:0 0 10px">Livelli, auto e piste li vedi già. Per vedere anche il tuo livello, i punti e le sessioni incolla la chiave di Simapex: è una cosa da fare una volta sola.</p><button class="largo" data-go="imp" data-u="carriera-chiave">Incolla la chiave</button></div>`;
+ const testo=c.vuota?`Livelli, auto e piste di ${esc(nomeGioco(G))} li vedi già. Il livello raggiunto, i punti e le sessioni arrivano dal PC: quando Simapex è aperto sul PC si aggiornano da soli ogni 2-3 minuti${pc?' ('+esc(pc)+')':''}.`
+  :`Livello, punti e sessioni arrivano dal PC e si aggiornano da soli ogni 2-3 minuti quando Simapex è aperto${pc?' ('+esc(pc)+')':''}.`;
+ return`<div class="card"><h2>I tuoi progressi</h2><p class="mu" style="margin:0 0 10px">${testo}</p><button class="largo" data-az="aggiorna" data-u="carriera-aggiorna">Aggiorna adesso</button>${agg}</div>`}
+function htmlStorico(G){const c=carVista(G);if(!c.livello)return vuoto('carriera','Carriera non trovata.','Aggiorna l’app.','Ricarica','data-az="ricarica"');
+ const inizio=c.livello_n===1&&!(c.storico||[]).length&&!c.punti,nome=esc(c.gioco||nomeGioco(G));
+ const passi=(c.passi||[]).length?`<ol style="margin:8px 0 0;padding-left:1.3em">${c.passi.map(x=>`<li style="margin:.3em 0">${esc(x)}</li>`).join('')}</ol>`:'';
+ return`<div class="card piano"><div class="mu">${nome} · Livello ${esc(c.livello_n)} di ${esc(c.livelli)}${c.vuota?'':' · '+esc(c.punti||0)+' punti'}</div><div class="g">${esc(c.livello)}</div>${inizio?'<span class="pill">Inizi da qui</span>':''}</div>
+  <div class="card"><h2>Cosa fare adesso</h2><div class="t">${esc(c.tappa)} · ${esc(c.pista)}</div><div class="cr">Auto<span>${esc(nomeAuto(c.auto))}</span></div><div class="cr">Giri<span>${esc(c.giri)}</span></div><p style="margin:8px 0 0">${esc(c.obiettivo)}</p>${passi}
+  ${c.setup_testo?`<p class="mu" style="margin:8px 0 0">Setup: ${esc(c.setup_testo)}</p>`:''}${c.coach?`<p class="mu" style="margin:6px 0 0">Il coach: ${esc(c.coach)}</p>`:''}</div>
+  ${statoCarriera(c,G)}
+  <div class="card"><h2>La scala</h2>${(c.scala||[]).map(x=>`<div class="ob"><b>${x.fatto?'✓ ':x.ora?'▶ ':''}${esc(x.n)}. ${esc(x.nome)}</b>${x.ora?' <span class="pill">'+(inizio?'Inizi da qui':'Sei qui')+'</span>':''}<div class="mu">${esc(x.scopo)}</div>${x.auto?`<div class="mu">Auto: ${esc(nomeAuto(x.auto))}</div>`:''}${(x.piste||[]).length?`<div class="mu">Piste consigliate: ${esc(x.piste.join(', '))}</div>`:''}${x.soglie?`<div class="mu">Per salire: ${esc(x.soglie)}</div>`:''}</div>`).join('')}</div>
+  <div class="card"><h2>Per salire di livello</h2><p class="mu" style="margin:0">${esc((c.criteri||{}).testo||'')}</p>${c.vuota?'':`<div class="cr">Gare buone<span>${esc((c.criteri||{}).buone||0)} di ${esc((c.criteri||{}).servono||2)}</span></div>`}</div>
+  <div class="card"><h2>Traguardi</h2>${(c.traguardi||[]).map(x=>`<div class="cr">${esc(x.testo)}<span>${esc(x.quando)}</span></div>`).join('')||'<span class="mu">Ancora nessuno: il primo arriva con il primo debrief.</span>'}</div>
+  <div class="card"><h2>Ultime sessioni</h2>${(c.storico||[]).map(x=>`<div class="cr">${esc(x.quando)} · ${esc(x.setup)}<span>${x.centrato?'✓':'✗'} ${esc(x.punti)} pt</span></div>`).join('')||'<span class="mu">Ancora nessuna di '+nome+': compaiono qui dopo la prima sessione, quando il PC la manda.</span>'}</div>`}
 function mostraConsulta(){const G=giocoOra(),cal=calDi(G);
  disegnaGsel();disegnaHome();disegnaPiste();
  metti($('s-calendario'),cal.length?cal.map(voceCal).join(''):vuoto('calendario','Nessuna sessione in programma.','Le aggiungi dal PC, in «Gare e calendario». Intanto guarda le gare online.','Vedi le gare online','data-go="gare"'));
@@ -525,13 +541,26 @@ function mostraConsulta(){const G=giocoOra(),cal=calDi(G);
  if(TAB==='altro')disegnaAltro();disegnaBarra()}
 async function scarica(file){const r=await fetch('https://api.github.com/repos/'+REPO+'/contents/'+file,{headers:{Authorization:'Bearer '+leggo('sx_k',''),Accept:'application/vnd.github.raw+json'},cache:'no-store'});
  if(r.status===401||r.status===403){try{localStorage.removeItem('sx_k')}catch(e){}throw new Error('chiave')}if(r.status===404)return null;if(!r.ok)throw new Error('rete');return r.json()}
-let caricando=false,ultimoCarico=0;
-async function carica(){if(caricando||!leggo('sx_k',''))return;caricando=true;ultimoCarico=Date.now();
- try{const[t,c]=await Promise.all([scarica('pc/telefono.json'),scarica('pc/consulta.json')]);const prima=JSON.stringify([TEL,CONS]);
+let caricando=null,ultimoCarico=0;
+/* esito: 'ok' (arrivato qualcosa), 'vuoto' (il PC non ha ancora mandato niente), 'chiave', 'rete', 'senza-chiave' */
+function carica(){if(!leggo('sx_k',''))return Promise.resolve('senza-chiave');if(caricando)return caricando;ultimoCarico=Date.now();
+ caricando=(async()=>{try{const[t,c]=await Promise.all([scarica('pc/telefono.json'),scarica('pc/consulta.json')]);const prima=JSON.stringify([TEL,CONS]);
   if(t){TEL=t;scrivo('sx_d',JSON.stringify(t))}if(c&&c.piste){CONS=c;scrivo('sx_c',JSON.stringify(c))}avviso('');
-  if(JSON.stringify([TEL,CONS])!==prima)mostraConsulta();else intestazione()}
- catch(e){if(e.message==='chiave'){Uso.errore('chiave');avviso('La chiave non funziona più. Incollane una nuova.',true,'Incolla la chiave','data-go="imp"');mostraConsulta()}else{Uso.errore('rete');const a=$('agg');if(a&&a.textContent.indexOf('senza rete')<0)a.textContent+=' · senza rete'}}
- finally{caricando=false}}
+  if(JSON.stringify([TEL,CONS])!==prima)mostraConsulta();else intestazione();return t||c?'ok':'vuoto'}
+ catch(e){if(e.message==='chiave'){Uso.errore('chiave');avviso('La chiave non funziona più. Incollane una nuova.',true,'Incolla la chiave','data-go="imp"');mostraConsulta();return'chiave'}Uso.errore('rete');const a=$('agg');if(a&&a.textContent.indexOf('senza rete')<0)a.textContent+=' · senza rete';return'rete'}
+ finally{caricando=null}})();return caricando}
+/* «Aggiorna adesso» fa davvero una richiesta e dice com'è andata: «Aggiornato alle HH:MM» o il motivo */
+let AGG=null;
+const oraHM=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+function invioPc(){const t=(CONS&&CONS.aggiornato)||(TEL&&TEL.aggiornato);return t?'ultimo invio dal PC '+ConfrontoSX.quando(t):''}
+async function aggiornaOra(){if(!leggo('sx_k','')){informa('Prima incolla la chiave di Simapex (una volta sola).');return}
+ if(!navigator.onLine){AGG={ok:false,testo:'Non aggiornato: il telefono è senza rete. Riprova quando torna.'};informa(AGG.testo);mostraConsulta();return}
+ informa('Aggiorno…');const r=await carica(),ora=oraHM(new Date()),pc=invioPc();
+ AGG=r==='ok'?{ok:true,testo:'Aggiornato alle '+ora+(pc?' · '+pc:'')}
+  :r==='vuoto'?{ok:true,testo:'Controllato alle '+ora+': il PC non ha ancora mandato dati. Arrivano quando apri Simapex sul PC.'}
+  :r==='chiave'?{ok:false,testo:'Non aggiornato: la chiave non funziona più. Incollane una nuova in Impostazioni.'}
+  :{ok:false,testo:'Non aggiornato alle '+ora+': connessione non riuscita. Riprova tra poco.'};
+ informa(AGG.testo);mostraConsulta()}
 function avviaConsulta(){
  try{TEL=JSON.parse(leggo('sx_d','null'));CONS=JSON.parse(leggo('sx_c','null'))}catch(e){}
  const k=HASH.get('c'),ip=HASH.get('ip');

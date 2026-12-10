@@ -392,6 +392,7 @@ def briefing(s, gioco, giri, setup, adesso, live=None):
                            "gara": "Gas progressivo in uscita: tutto gas solo con il volante quasi dritto."}[tappa]
     if liv.get("solo_dati"):
         base = "Lascia il setup del gioco com'è: per ora si guida e si raccolgono i dati."
+        passi = [("Rientra ai box: il setup non si tocca, per ora si raccolgono solo i dati." if "Box" in x else x) for x in passi]
         obiettivo = "Fai %d giri e guida come ti viene: Simapex raccoglie i dati, non c'è niente da toccare." % n if tappa != "qualifica" else obiettivo
     elif setup:
         base = "Carica «%s», quello che hai salvato." % setup

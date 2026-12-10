@@ -81,13 +81,65 @@ def costruisci(tr, giri, cartella_piste, carriera=None, setup=None, rete=None, v
     return d
 
 
+def _soglie(gioco, i):
+    """Le soglie per salire dal livello i, in parole (dalla scala del PC)."""
+    from . import carriera
+    try:
+        x = carriera.SCALE[gioco][i]
+    except (KeyError, IndexError, TypeError):
+        return ""
+    num = lambda v: ("%g" % v).replace(".", ",")
+    return "Costanza entro %s%%, almeno %d%% dei giri nei limiti, al massimo %s %s a giro." % (num(x["costanza"]), x["validi"], num(x["errori"]),
+                                                                                          "errore" if x["errori"] == 1 else "errori")
+
+
 def riassunto_carriera(adesso_dati):
-    """Dalla risposta di /api/adesso solo quello che serve da leggere fuori casa."""
+    """Dalla risposta di /api/adesso solo quello che serve da leggere fuori casa (anche la struttura: auto, piste e soglie di ogni livello)."""
     c = (adesso_dati or {}).get("carriera") or {}
     b = c.get("briefing") or {}
-    return {"gioco": b.get("gioco", ""), "livello_n": b.get("livello_n"), "livelli": b.get("livelli"), "livello": b.get("livello", ""),
+    gioco = b.get("gioco", "")
+    return {"gioco": gioco, "livello_n": b.get("livello_n"), "livelli": b.get("livelli"), "livello": b.get("livello", ""),
             "tappa": b.get("nome_tappa", ""), "pista": b.get("pista", ""), "auto": b.get("auto", ""), "giri": b.get("giri"),
-            "obiettivo": b.get("obiettivo", ""), "punti": c.get("punti", 0), "criteri": c.get("criteri") or {},
-            "traguardi": (c.get("traguardi") or [])[-10:],
-            "scala": [{"n": x.get("n"), "nome": x.get("nome"), "fatto": x.get("fatto"), "ora": x.get("ora"), "scopo": x.get("scopo")} for x in c.get("scala") or []],
+            "obiettivo": b.get("obiettivo", ""), "passi": list(b.get("passi") or []), "setup_testo": b.get("setup_testo", ""),
+            "coach": b.get("coach", ""), "punti": c.get("punti", 0), "criteri": c.get("criteri") or {},
+            "sessioni": len(c.get("storico") or []), "traguardi": (c.get("traguardi") or [])[-10:],
+            "scala": [{"n": x.get("n"), "nome": x.get("nome"), "fatto": x.get("fatto"), "ora": x.get("ora"), "scopo": x.get("scopo"),
+                       "auto": x.get("auto", ""), "piste": list(x.get("piste") or []), "soglie": _soglie(gioco, (x.get("n") or 0) - 1)}
+                      for x in c.get("scala") or []],
             "storico": [{k: x.get(k) for k in ("quando", "tappa", "setup", "centrato", "punti", "modifica", "verdetto")} for x in (c.get("storico") or [])[:10]]}
+
+
+def carriere_iniziali():
+    """Lo stato di partenza delle tre carriere (livello 1, nessuna sessione), calcolato col codice vero su una cartella vuota.
+    Il telefono lo porta dentro di sé: la carriera si vede subito, anche prima che il PC mandi qualcosa."""
+    import tempfile
+    from . import carriera
+    out = {}
+    with tempfile.TemporaryDirectory() as t:
+        for g in carriera.GIOCHI:
+            out[g] = riassunto_carriera({"carriera": carriera.stato(t, g, [], adesso=1)})
+    return out
+
+
+SEGNO_BASE = ("/*CAR_BASE*/", "/*/CAR_BASE*/")
+
+
+def testo_base_telefono():
+    return json.dumps(carriere_iniziali(), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def aggiorna_base_telefono(pagina):
+    """Riscrive dentro la pagina del telefono lo stato di partenza delle carriere (python -m simapex.consulta telefono/index.html)."""
+    with open(pagina, encoding="utf-8", newline="") as f:
+        html = f.read()
+    a, b = html.index(SEGNO_BASE[0]) + len(SEGNO_BASE[0]), html.index(SEGNO_BASE[1])
+    nuovo = html[:a] + testo_base_telefono() + html[b:]
+    if nuovo != html:
+        with open(pagina, "w", encoding="utf-8", newline="") as f:
+            f.write(nuovo)
+    return nuovo != html
+
+
+if __name__ == "__main__":
+    import sys
+    print("aggiornata" if aggiorna_base_telefono(sys.argv[1]) else "già uguale")
