@@ -199,8 +199,9 @@ class SchermateDiPrima(unittest.TestCase):
         # 10/12 (0.74.0, modello comune): una sola barra Home · Piste · Carriera · Altro; tutte le schermate di prima restano
         for pezzo in ("const PRINC=['home','piste','carriera','altro']",
                       "SEZ=PRINC.concat(['comanda','collega','calendario','gare','setup','setupv','giri','storico','imp','novita'])",
-                      "Comanda il PC", "Prossima sessione", "Prossima gara", "Ultima pista", "Come funziona", "Annulla",
+                      "Comanda il PC", "Prossima sessione", "Prossima gara", "Ultime usate", "Come funziona", "Annulla",
                       "Primo della community", "Tu rispetto al primo", "p.obiettivo.fase", "Nessuna sessione in programma.",
+                      "Cerca una pista", "Punti deboli", "Setup provati", "Note dell’ingegnere", "Mostra tutte", "data-pauto",
                       "DOMANDE=", "data-df=\"fatto\"", "data-segui", "data-voce", "/api/m/gare", "ConfrontoSX.selettore"):
             self.assertIn(pezzo, self.pagina, pezzo)
         self.assertNotIn('id="hamb"', self.pagina)       # niente più tre lineette: una sola navigazione

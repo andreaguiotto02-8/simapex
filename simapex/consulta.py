@@ -4,7 +4,7 @@ Viene costruito a PC fermo (mai mentre si guida) e mandato al deposito dati; il 
 import json
 import time
 
-from . import circuito, confronto, giochi, tracce
+from . import circuito, classi, confronto, giochi, tracce
 
 MAX_PISTE = 5            # per gioco
 MAX_BYTE = 900000
@@ -66,7 +66,8 @@ def costruisci(tr, giri, cartella_piste, carriera=None, setup=None, rete=None, v
         tempi = [x["tempo_ms"] for x in giri if (x.get("auto"), x.get("pista")) == k and x.get("tempo_ms")]
         if not tempi:
             continue
-        piste.append({"auto": k[0], "pista": k[1], "gioco": gioco, "giri": len(tempi), "migliore_ms": min(tempi),
+        con_classe = next((x for x in reversed(giri) if (x.get("auto"), x.get("pista")) == k and x.get("classe")), g)
+        piste.append({"auto": k[0], "pista": k[1], "gioco": gioco, "classe": classi.di(con_classe), "giri": len(tempi), "migliore_ms": min(tempi),
                       "ultimo_ms": tempi[-1], "ultimo_ts": g.get("ts") or 0,
                       "disegno": {"x": [round(a) for a in t["x"]], "z": [round(a) for a in t["z"]], "lunghezza_m": t.get("lunghezza_m")} if t else None,
                       "confronti": confronti})

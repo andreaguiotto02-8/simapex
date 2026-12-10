@@ -154,6 +154,8 @@ class RegistroStile:
             "sterzo_medio": round(self.s["sterzo"] / n, 3),
             "nervosismo_sterzo": round(self.s["d_sterzo"] / n, 4), "nervosismo_gas": round(self.s["d_gas"] / n, 4),
             "vel_min": round(self.v_min), "vel_max": round(self.v_max)})
+        if d.get("classe"):      # la classe letta dal gioco (LMU, F1): le Piste si dividono per classe
+            self.giri[-1]["classe"] = str(d["classe"])[:20]
         self._salva()
 
     def profilo(self, auto=None, pista=None, ultimi=30):

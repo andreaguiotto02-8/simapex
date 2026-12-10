@@ -10,7 +10,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import squadra, aggiorna, analisi, assistente, assistente_f1, claude_api, corso, invio
-from . import circuito, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
+from . import circuito, classi, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
 from . import box_radio, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
@@ -497,8 +497,13 @@ _nota_giochi = {"t": 0.0, "v": ""}
 def nota_giochi():
     """La riga sulla divisione dei dati per le Novità (letta da file al massimo ogni 30 secondi)."""
     if time.time() - _nota_giochi["t"] > 30:
-        _nota_giochi.update(t=time.time(), v=giochi.nota_novita(cartella_dati()))
+        _nota_giochi.update(t=time.time(), v=nota_dati(cartella_dati()))
     return _nota_giochi["v"]
+
+
+def nota_dati(cartella):
+    """Le righe delle Novità sui dati riordinati: divisione per gioco (0.73) e per classe di auto (0.75)."""
+    return " ".join(x for x in (giochi.nota_novita(cartella), classi.nota_novita(cartella)) if x)
 
 
 def gioco_da(path):
@@ -1247,7 +1252,7 @@ def consulta_ora():
         ultimo = giochi.di(giri[-1]) if giri else ""
         _cache_consulta["d"] = consulta.costruisci(tracce_giri(), giri, os.path.join(cartella_dati(), "piste"), carriere.get(ultimo) or {}, setup,
                                                    info_rete(False), VERSIONE, carriere=carriere, ultimo_gioco=ultimo,
-                                                   nota_giochi=giochi.nota_novita(cartella_dati()))
+                                                   nota_giochi=nota_dati(cartella_dati()))
         _cache_consulta["t"] = time.time()
     return _cache_consulta["d"]
 
@@ -1796,6 +1801,7 @@ class Gestore(BaseHTTPRequestHandler):
             _fermati.set()
         elif self.path == "/api/giochi-visto":
             giochi.segna_vista(cartella_dati())
+            classi.segna_vista(cartella_dati())
             _nota_giochi.update(t=time.time(), v="")
             _cache_consulta["t"] = 0.0
             self._invia(200, json.dumps({"ok": True}), "application/json")
@@ -2367,6 +2373,8 @@ def _invio_telefono():
             imp = carica_impostazioni()
             if not imp.get("gh_token"):
                 continue
+            if in_pista_ora():      # linea rossa: mentre si guida non si calcola e non si manda niente
+                continue
             _invio_consulta(imp, ultima_consulta)
             d = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE)
             if not d["piste"]:
@@ -2466,6 +2474,11 @@ def main(apri_browser=True):
     try:
         r = giochi.migra(cartella_dati(), VERSIONE)
         scrivi_log("dati divisi per gioco: %s (da rivedere: %s)" % (r.get("assegnati"), r.get("da_rivedere")))
+    except Exception:
+        scrivi_log(traceback.format_exc())
+    try:
+        r = classi.migra(cartella_dati(), VERSIONE)
+        scrivi_log("piste divise per classe: %s giri assegnati, %s in «Altre»" % (r.get("assegnati"), r.get("giri_altre")))
     except Exception:
         scrivi_log(traceback.format_exc())
     try:

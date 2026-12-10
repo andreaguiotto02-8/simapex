@@ -79,6 +79,10 @@ section[hidden]{display:none}[hidden]{display:none!important}
 .fg button{width:100%}.fg button+button{margin-top:8px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(80px + env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:420px;background:var(--ok-bg);border:1px solid var(--ok-line);color:var(--ok-tx);border-radius:12px;padding:4px 6px 4px 14px;min-height:52px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:30}
 #toast button{background:transparent;border:0;color:var(--tx);font-weight:700}
+/* Piste: righe di pista (nome + ultima volta a sinistra, miglior giro a destra) e filtri per auto */
+.rp{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;padding:8px 14px;background:var(--pan);border:1px solid var(--line);border-radius:14px;margin:0 0 8px;text-align:left}
+.rp>span:first-child{min-width:0}.rp b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rp small{display:block;color:var(--mu);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rp>span:last-child{white-space:nowrap}
+.filtri{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}.filtri button{flex:1 1 auto;min-width:0}
 </style></head><body>
 <header class="top"><div class="testa"><button class="ind" id="indietro" aria-label="Indietro" hidden>←</button><h1 id="titolo">Home</h1><span class="pill" id="col" hidden></span></div>
 <div class="gsel" id="gsel" role="group" aria-label="Gioco: tutto quello che vedi è di questo gioco"><button data-g="Le Mans Ultimate" aria-pressed="false">LMU</button><button data-g="ACC" aria-pressed="false">ACC</button><button data-g="F1 25" aria-pressed="false">F1 25</button></div></header>
@@ -125,13 +129,13 @@ section[hidden]{display:none}[hidden]{display:none!important}
 </script>
 <script>
 "use strict";
-const VER='0.74.0',PCV='__VERSIONE__';
+const VER='0.75.0',PCV='__VERSIONE__';
 /* Novità: si leggono da Altro › Novità (pallino sulla voce Altro), mai sopra la Home. */
-const NOVITA=['App rifatta più semplice: in basso Home, Piste, Carriera e Altro. Il menu con le tre lineette non c’è più.',
- 'In Home: la prossima sessione, il tasto arancione «Comanda il PC» e la riga «Prossima gara» (il calendario).',
- '«Controllo PC» ora è il tasto «Comanda il PC». «Ultima pista» è la prima scheda in Piste.',
- 'Sotto Altro: Calendario, Modifiche al setup (era «Setup da fare»), Setup provati, Confronta due giri (era «Giri»), Gare online, Impostazioni.',
- 'Dopo ogni salvataggio puoi toccare «Annulla» per 5 secondi. Il tutorial si riapre da Altro › Come funziona.'];
+const NOVITA=['Piste divise per classe di auto: scegli la classe (Hypercar, GT3, F1 25…), poi la pista, e vedi i suoi dati.',
+ 'In cima a Piste: «Cerca una pista» e le «Ultime usate», così arrivi in 2 tocchi alla pista che usi di più.',
+ 'Nei dati della pista: miglior giro, giri recenti, andamento, punti deboli, setup provati, note dell’ingegnere e confronto.',
+ 'Le sessioni stanno in fondo: le ultime 5, con «Mostra tutte» e il filtro per auto. In alto c’è sempre dove sei e la freccia per tornare.',
+ 'Le classi cambiano col gioco scelto in alto. Le auto di cui non si capisce la classe stanno in «Altre».']
 const $=s=>document.getElementById(s),esc=ConfrontoSX.esc,ms=ConfrontoSX.tempo,bello=ConfrontoSX.bello;
 const leggo=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}};
 const scrivo=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
@@ -169,7 +173,7 @@ const nomeGioco=g=>(GIOCHI_T.find(x=>x[0]===g)||[g,g])[1];
 function giocoOra(){if(GIOCO)return GIOCO;const c=typeof CONS!=='undefined'&&CONS,t=typeof TEL!=='undefined'&&TEL;
  return(c&&c.ultimo_gioco)||(t&&t.piste&&t.piste[0]&&giocoDi(t.piste[0]))||'Le Mans Ultimate'}
 function disegnaGsel(){const g=giocoOra();document.querySelectorAll('#gsel button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===g?'true':'false'))}
-function scegliGioco(g,da){if(!GIOCHI_T.some(x=>x[0]===g))return;const cambia=g!==giocoOra();GIOCO=g;scrivo('sx_gioco',g);if(da==='mano')ultimaMano=Date.now();disegnaGsel();if(!cambia)return;
+function scegliGioco(g,da){if(!GIOCHI_T.some(x=>x[0]===g))return;const cambia=g!==giocoOra();GIOCO=g;scrivo('sx_gioco',g);if(da==='mano')ultimaMano=Date.now();disegnaGsel();if(!cambia)return;pvAzzera();
  if(SUL_PC){AD=null;DF=null;dfK=null;VISTA.gioco=g;if(da!=='pc')comanda({gioco:g,aggiorna:1});mostraConsulta();apri(TAB)}else mostraConsulta()}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#gsel button');if(b){Uso.tasto('gioco');scegliGioco(b.dataset.g,'mano')}});
 
@@ -187,14 +191,16 @@ function disegnaBarra(){const nuova=novitaNuova();
 function vai(s,mio){s=VECCHIE[s]||s;if(!SEZ.includes(s))s='home';
  if(!SUL_PC&&DAL_PC(s)){if(apriPc(s==='comanda'?'':s))return;dopoCollega=s;s='collega'}
  if(SUL_PC&&s==='collega')s='comanda';
- if(cfAperto){cfAperto=false;disegnaPiste()}
+ if(s==='piste'&&TAB==='piste'&&mio)pvAzzera();       // toccare di nuovo «Piste» riporta alle classi
+ if(cfAperto||s==='piste'){cfAperto=false;TAB=s;disegnaPiste()}
  TAB=s;if(PRINC.includes(s))BASE=s;
  SEZ.forEach(k=>$('s-'+k).hidden=k!==s);testa();if(mio)avviso('');disegnaBarra();window.scrollTo(0,0);Uso.schermata(s);
  if(s==='altro')disegnaAltro();else if(s==='novita')disegnaNovita();else if(s==='imp')disegnaImp();else if(s==='collega')disegnaCollega();else if(s==='home')disegnaHome();
  if(SUL_PC){apri(s);if(s==='comanda'&&CHIAVE)Uso.inizia('chiedi-ingegnere')}
  if(mio&&SUL_PC&&leggo('sx_segui','')==='1'&&SUL_PC_SCHERMO[s])comanda({schermo:SUL_PC_SCHERMO[s],cruscotto:false})}
-function testa(){const sub=cfAperto?'':(SUB[TAB]||'');$('titolo').textContent=cfAperto?'Confronto':TIT[TAB];$('indietro').hidden=!cfAperto&&PRINC.includes(TAB);$('sub').textContent=sub}
-function indietro(){if(cfAperto&&TAB==='piste'){cfAperto=false;disegnaPiste();testa();window.scrollTo(0,0);return}vai(BASE===TAB?'home':BASE,true)}
+function testa(){const pv=TAB==='piste'&&!cfAperto,sub=cfAperto?'':pv?dovePiste():(SUB[TAB]||'');$('titolo').textContent=cfAperto?'Confronto':pv?titoloPiste():TIT[TAB];$('indietro').hidden=!cfAperto&&PRINC.includes(TAB)&&!(TAB==='piste'&&PV.c);$('sub').textContent=sub}
+function indietro(){if(cfAperto&&TAB==='piste'){cfAperto=false;disegnaPiste();testa();window.scrollTo(0,0);return}
+ if(TAB==='piste'&&PV.c){if(PV.p)PV.p='';else PV.c='';PV.tutte=false;PV.auto='';disegnaPiste();testa();window.scrollTo(0,0);return}vai(BASE===TAB?'home':BASE,true)}
 function metti(el,h){if(el&&el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
 /* un solo avviso alla volta, sempre con il tasto per risolvere */
 function avviso(t,errore,tasto,attr){$('msg').innerHTML=t?'<div class="'+(errore?'esito':'card')+'">'+t+(tasto?'<button '+attr+'>'+tasto+'</button>':'')+'</div>':''}
@@ -410,20 +416,97 @@ function disegnaCollega(){$('s-collega').innerHTML=`<div class="card"><ol class=
  <p class="mu">Poi il tasto «Comanda il PC» in Home ti porta dritto al PC.</p><button class="pri largo" data-pc="1">Riprova a collegarti</button>`}
 function spark(v){if(!v||v.length<2)return'';const a=Math.min(...v),b=Math.max(...v);const p=v.map((x,i)=>(i*300/(v.length-1)).toFixed(1)+','+(b==a?20:(4+(x-a)*32/(b-a))).toFixed(1)).join(' ');
  return'<div class="spark"><svg class="sp2" viewBox="0 0 300 40" preserveAspectRatio="none"><polyline fill="none" stroke="#ff5a1f" stroke-width="2.5" points="'+p+'"/></svg></div>'}
-function schedaPista(p,extra){let h='<div class="card"><div class="mu">'+esc(bello(p.auto))+' · '+esc(bello(p.pista))+'</div><div class="g">'+esc(p.migliore)+'</div><div class="cr">Giri<span>'+esc(p.giri)+'</span></div><div class="cr">Ultimo giro<span>'+esc(p.ultimo)+'</span></div>';
- if(p.community)h+='<div class="cr">Da raggiungere (mediana)<span>'+ms(p.community.mediana_ms)+'</span></div><div class="cr">Primo della community<span>'+ms(p.community.primo_ms)+'</span></div>'+(p.community.pct_primo?'<div class="cr">Tu rispetto al primo<span>'+esc(p.community.pct_primo)+'%</span></div>':'');
- h+=spark((p.progressi||[]).map(x=>x.migliore_ms));if(p.obiettivo)h+='<div class="ob"><span class="pill">Fase '+esc(p.obiettivo.fase)+'</span>'+esc(p.obiettivo.titolo)+'</div>';return h+(extra||'')+'</div>'}
 function sagoma(d){if(!d||!d.x)return'';const mx=Math.min(...d.x),Mx=Math.max(...d.x),mz=Math.min(...d.z),Mz=Math.max(...d.z),k=200/Math.max(Mx-mx,Mz-mz,1);
  return`<svg viewBox="-8 -8 ${((Mx-mx)*k+16).toFixed(0)} ${((Mz-mz)*k+16).toFixed(0)}" style="width:100%;max-height:170px;display:block;margin:8px 0"><polygon points="${d.x.map((x,i)=>((x-mx)*k).toFixed(1)+','+((Mz-d.z[i])*k).toFixed(1)).join(' ')}" fill="none" stroke="#eef1f6" stroke-width="3" stroke-linejoin="round"/></svg>`}
-/* ogni pista ha le righe di sempre (community, obiettivo, andamento) piu il disegno e i confronti; la prima è l'ultima pista guidata */
-function disegnaPiste(){const el=$('s-piste');if(!el||cfAperto)return;const G=giocoOra(),cons=(CONS&&CONS.piste)||[],stor=((TEL&&TEL.piste)||[]).filter(s=>giocoDi(s)===G),uguale=(a,b)=>a.auto===b.auto&&a.pista===b.pista;
- const tutte=stor.map(s=>[s,cons.findIndex(c=>uguale(c,s))]);
- cons.forEach((c,i)=>{if(giocoDi(c)===G&&!stor.some(s=>uguale(c,s)))tutte.push([{auto:c.auto,pista:c.pista,giri:c.giri,migliore:ms(c.migliore_ms),ultimo:ms(c.ultimo_ms)},i])});
- el.innerHTML=tutte.map(([p,i],n)=>{const c=cons[i];return(n===0?'<div class="cg">Ultima pista</div>':n===1?'<div class="cg">Le altre</div>':'')+schedaPista(p,c?sagoma(c.disegno)+c.confronti.map((x,j)=>`<button class="largo" style="margin-top:8px" data-cf="${i}.${j}">${esc(x.titolo)}</button>`).join(''):'')}).join('')
-  ||(!SUL_PC&&!leggo('sx_k','')?vuoto('piste','Non vedo ancora i tuoi giri.','Incolla la chiave di Simapex: è una cosa da fare una volta sola.','Incolla la chiave','data-go="imp"')
-   :vuoto('piste','Nessun giro di '+esc(nomeGioco(G))+' ancora.','Fai qualche giro: qui vedi tempi, piste e community.','Aggiorna adesso','data-az="aggiorna"'))}
-function apriConfronto(x){const[i,j]=x.split('.').map(Number),p=CONS.piste[i];const el=$('s-piste');cfAperto=true;el.innerHTML=`<h2 style="font-size:18px;margin:0 0 8px">${esc(bello(p.pista))}: ${esc(p.confronti[j].titolo)}</h2><div id="cfQui"></div>`;testa();window.scrollTo(0,0);ConfrontoSX.monta($('cfQui'),Object.assign({},p.confronti[j],{disegno:p.disegno}))}
-function clicPiste(e){const b=e.target.closest('button');if(!b)return;if(b.dataset.cf)apriConfronto(b.dataset.cf)}
+/* ===== PISTE divise per CLASSE di auto (0.75, richiesta di Otto 10/12): classe → pista → dati; «dove sono» in alto e Indietro ===== */
+const CLASSI_G={'Le Mans Ultimate':['Hypercar','LMP2','LMP3','LMGT3','GTE'],'ACC':['GT3','GT4','GT2','Cup e trofei','TCX'],'F1 25':['F1 25','F1 26']};
+const ICO_CLASSE=c=>/^F1/.test(c)?'formula':/^(Hypercar|LMP)/.test(c)?'proto':c==='Altre'?'altro':'gt';
+Object.assign(ICONE,{proto:'<path d="M2 15c2-4 6-6 11-6 4 0 7 2 9 6z"/><circle cx="7" cy="16" r="2"/><circle cx="17" cy="16" r="2"/><path d="M15 9l3-3"/>',
+ gt:'<path d="M3 15l2-5h9l4 4h3v2H3z"/><circle cx="7" cy="16" r="2"/><circle cx="17" cy="16" r="2"/>',
+ formula:'<path d="M4 14h16M9 11h6l2 3M2 11v6M22 11v6"/><circle cx="6" cy="16" r="2"/><circle cx="18" cy="16" r="2"/>'});
+/* stessa regola di simapex/classi.py: serve solo per i pacchetti del PC di prima della 0.75 (senza «classe») */
+function classeDi(x,G){const ok=CLASSI_G[G]||[];if(x&&ok.includes(x.classe))return x.classe;if(x&&x.classe==='Altre')return'Altre';
+ const t=[x&&x.classe,x&&x.auto,x&&x.nome_auto].map(v=>String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')),ha=(s,l)=>l.some(k=>s.includes(k));
+ for(const s of t){if(!s)continue;
+  if(G==='F1 25'){if(/(^|_)(f1_)?26($|_)|2026/.test(s))return'F1 26';if(/(^|_)(f1_)?25($|_)|2025/.test(s))return'F1 25'}
+  else if(G==='ACC'){if(s.includes('gt4'))return'GT4';if(ha(s,['gt2','porsche_935']))return'GT2';if(ha(s,['cup','challenge','st_evo'])||/(^|_)st($|_)/.test(s))return'Cup e trofei';
+   if(ha(s,['m2_cs','tcx']))return'TCX';if(s.includes('gt3')||ha(s,['jaguar_g3','gallardo_rex','audi_r8_lms','bmw_m6','mclaren_650s','mclaren_720s','honda_nsx','lexus_rc_f','amr_v8_vantage','amr_v12_vantage','bentley_continental','nissan_gt_r','mercedes_amg_gt3','ferrari_488','ferrari_296','huracan_gt3','porsche_991','porsche_992','ford_mustang','bmw_m4_gt3']))return'GT3'}
+  else{if(s.includes('gt3'))return'LMGT3';if(ha(s,['lmp2','oreca']))return'LMP2';if(ha(s,['lmp3','js_p3','duqueine','ginetta_g61']))return'LMP3';if(ha(s,['gte','corvette_c8r','c8_r','911_rsr','rsr_19','vantage_amr']))return'GTE';
+   if(s==='hyper'||ha(s,['499p','963','9x8','gr010','v_series','vseries','valkyrie','sc63','a424','m_hybrid','hybrid_v8','tipo_6','vanwall','glickenhaus','scg_007','007_lmh','hypercar','lmh','lmdh']))return'Hypercar'}}
+ if(G==='F1 25'&&t[1]&&['mercedes','ferrari','red_bull','williams','aston_martin','alpine','racing_bulls','haas','mclaren','sauber','generica','personalizzata'].includes(t[1].replace(/^f1_/,'')))return'F1 25';
+ return'Altre'}
+let PV={c:'',p:'',tutte:false,auto:'',cerca:''};
+const pvAzzera=()=>{PV={c:'',p:'',tutte:false,auto:'',cerca:''}};
+/* tutte le coppie auto+pista del gioco: dal riassunto (tutti i giri) e dal pacchetto da consultare (disegni e confronti) */
+function vociPiste(G){const cons=(CONS&&CONS.piste)||[],stor=((TEL&&TEL.piste)||[]).filter(s=>giocoDi(s)===G),uguale=(a,b)=>a.auto===b.auto&&a.pista===b.pista;
+ const out=stor.map(s=>Object.assign({},s,{ci:cons.findIndex(c=>uguale(c,s))}));
+ cons.forEach((c,i)=>{if(giocoDi(c)===G&&!stor.some(s=>uguale(c,s)))out.push({auto:c.auto,pista:c.pista,classe:c.classe,giri:c.giri,migliore_ms:c.migliore_ms,migliore:ms(c.migliore_ms),ultimo:ms(c.ultimo_ms),ultimo_ts:c.ultimo_ts,ci:i})});
+ out.forEach(v=>{v.cl=classeDi(v,G)});return out.sort((a,b)=>(b.ultimo_ts||0)-(a.ultimo_ts||0))}
+const nSes=v=>v.sessioni?v.sessioni.length:0;
+function fa(ts){if(!ts)return'';const d=new Date(ts*1000),o=new Date(),g=Math.round((new Date(o.getFullYear(),o.getMonth(),o.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5);
+ return g<=0?'oggi':g===1?'ieri':g<7?g+' giorni fa':d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'})}
+/* righe di pista: per classe+pista il migliore e l'ultima volta (più auto della stessa classe stanno insieme) */
+function pisteDi(voci){const m=new Map();voci.forEach(v=>{const k=v.cl+'|'+v.pista,r=m.get(k)||{cl:v.cl,pista:v.pista,voci:[],mig:0,ts:0,giri:0,ses:0};r.voci.push(v);
+ if(v.migliore_ms&&(!r.mig||v.migliore_ms<r.mig))r.mig=v.migliore_ms;r.ts=Math.max(r.ts,v.ultimo_ts||0);r.giri+=v.giri||0;r.ses+=nSes(v);m.set(k,r)});return[...m.values()].sort((a,b)=>b.ts-a.ts)}
+const rigaPista=(r,conClasse)=>`<button class="rp" data-pp="${esc(r.cl)}|${esc(r.pista)}" data-u="piste-pista"><span><b>${esc(bello(r.pista))}</b><small>${conClasse?esc(r.cl)+' · ':''}ultima volta ${esc(fa(r.ts))}</small></span><span class="num">${r.mig?esc(ms(r.mig)):''} ›</span></button>`;
+function titoloPiste(){return PV.p?bello(PV.p):PV.c||'Piste'}
+function dovePiste(){const G=nomeGioco(giocoOra());return PV.c?['Piste',G,PV.c].concat(PV.p?[bello(PV.p)]:[]).join(' › '):SUB.piste}
+function disegnaPiste(){const el=$('s-piste');if(!el||cfAperto)return;const G=giocoOra(),voci=vociPiste(G);
+ if(!voci.length){pvAzzera();el.dataset.h='';el.innerHTML=!SUL_PC&&!leggo('sx_k','')?vuoto('piste','Non vedo ancora i tuoi giri.','Incolla la chiave di Simapex: è una cosa da fare una volta sola.','Incolla la chiave','data-go="imp"')
+   :vuoto('piste','Nessun giro di '+esc(nomeGioco(G))+' ancora.','Fai qualche giro: qui vedi tempi, piste e community.','Aggiorna adesso','data-az="aggiorna"');if(TAB==='piste')testa();return}
+ const righe=pisteDi(voci);
+ if(PV.p&&!righe.some(r=>r.cl===PV.c&&r.pista===PV.p))PV.p='';if(PV.c&&!righe.some(r=>r.cl===PV.c))pvAzzera();
+ let h;
+ if(PV.p)h=datiPista(righe.find(r=>r.cl===PV.c&&r.pista===PV.p),G);
+ else if(PV.c)h=righe.filter(r=>r.cl===PV.c).map(r=>rigaPista(r)).join('');
+ else{const ordine=(CLASSI_G[G]||[]).concat(['Altre']),cl=ordine.map(c=>{const rr=righe.filter(r=>r.cl===c);return{c,piste:rr.length,ses:rr.reduce((a,r)=>a+r.ses,0),giri:rr.reduce((a,r)=>a+r.giri,0)}});
+  const piene=cl.filter(x=>x.piste),spente=cl.filter(x=>!x.piste&&x.c!=='Altre').map(x=>x.c);
+  h=`<input id="pCerca" type="search" placeholder="Cerca una pista" aria-label="Cerca una pista" autocomplete="off" value="${esc(PV.cerca)}" style="margin-bottom:4px"><div id="pRis">${risultati(righe)}</div>
+  <div id="pBase"${PV.cerca?' hidden':''}><div class="cg">Ultime usate</div>${righe.slice(0,3).map(r=>rigaPista(r,true)).join('')}
+  <div class="cg">Classi di ${esc(nomeGioco(G))}</div><div class="tessere">${piene.map(x=>`<button class="tessera" data-pk="${esc(x.c)}" data-u="piste-classe">${svg(ICO_CLASSE(x.c))}<span>${esc(x.c)}<small>${x.ses?x.ses+(x.ses===1?' sessione':' sessioni'):x.giri+(x.giri===1?' giro':' giri')} · ${x.piste} ${x.piste===1?'pista':'piste'}</small></span></button>`).join('')}</div>
+  ${spente.length?`<p class="mu" style="margin:0">Nessuna sessione: ${spente.map(esc).join(' · ')}</p>`:''}</div>`}
+ metti(el,h);if(TAB==='piste')testa()}
+function risultati(righe){const q=PV.cerca.trim().toLowerCase();if(!q)return'';const r=righe.filter(x=>bello(x.pista).toLowerCase().includes(q)||String(x.pista).toLowerCase().includes(q));
+ return r.length?r.map(x=>rigaPista(x,true)).join(''):`<p class="mu">Nessuna pista con «${esc(PV.cerca.trim())}». Prova con un altro nome.</p>`}
+function cercaPista(v){PV.cerca=v;const righe=pisteDi(vociPiste(giocoOra()));const r=$('pRis'),b=$('pBase');if(r)r.innerHTML=risultati(righe);if(b)b.hidden=!!v.trim()}
+const nPista=s=>String(s||'').toLowerCase().replace(/^(lmu|f1)_/,'').replace(/[^a-z0-9]+/g,' ').trim();
+const ALIAS_PISTA={imola:'enzo e dino ferrari',spa:'francorchamps',catalunya:'barcelona',austin:'americas',laguna:'laguna seca',sakhir:'bahrain',yas:'abu dhabi',melbourne:'albert park',montreal:'gilles villeneuve'};
+const GENERICHE=['autodromo','circuit','circuito','international','internazionale','raceway','nazionale','grand','prix','speedway','racing'];
+function stessaPista(a,b){a=nPista(a);b=nPista(b);if(!a||!b)return false;if(a.includes(b)||b.includes(a))return true;
+ for(const k in ALIAS_PISTA){const v=ALIAS_PISTA[k];if((a.includes(k)&&b.includes(v))||(b.includes(k)&&a.includes(v)))return true}
+ const pa=a.split(' ').filter(w=>w.length>=5&&!GENERICHE.includes(w));return pa.some(w=>b.split(' ').includes(w))}
+function datiPista(r,G){if(!r)return'';const V=r.voci,best=V.reduce((a,v)=>v.migliore_ms&&(!a||v.migliore_ms<a.migliore_ms)?v:a,null)||V[0],rec=V[0],cons=(CONS&&CONS.piste)||[];
+ const nomeA=v=>bello(v.nome_auto||v.auto),giri=V.reduce((a,v)=>a+(v.giri||0),0);
+ let h=`<div class="card"><div class="mu">Miglior giro · ${esc(nomeA(best))}</div><div class="g">${esc(best.migliore||ms(best.migliore_ms))}</div><div class="cr">Giri<span>${esc(giri)}</span></div><div class="cr">Ultimo giro<span>${esc(rec.ultimo||'')}</span></div>`;
+ const p=best;if(p.community)h+='<div class="cr">Da raggiungere (mediana)<span>'+ms(p.community.mediana_ms)+'</span></div><div class="cr">Primo della community<span>'+ms(p.community.primo_ms)+'</span></div>'+(p.community.pct_primo?'<div class="cr">Tu rispetto al primo<span>'+esc(p.community.pct_primo)+'%</span></div>':'');
+ if(p.obiettivo)h+='<div class="ob"><span class="pill">Fase '+esc(p.obiettivo.fase)+'</span>'+esc(p.obiettivo.titolo)+'</div>';h+='</div>';
+ const ult=(rec.ultimi_ms||[]).slice(-5).reverse();
+ if(ult.length)h+=`<div class="card"><h2>Giri recenti</h2><div class="mu" style="margin-bottom:4px">${esc(nomeA(rec))}</div>${ult.map((x,i)=>`<div class="cr">${['Ultimo giro','Il giro prima','2 giri prima','3 giri prima','4 giri prima'][i]}<span class="num">${x===best.migliore_ms?'★ ':''}${esc(ms(x))}</span></div>`).join('')}</div>`;
+ const gg={};V.forEach(v=>(v.progressi||[]).forEach(x=>{gg[x.giorno]=Math.min(gg[x.giorno]||1e12,x.migliore_ms)}));const serie=Object.keys(gg).sort().map(k=>gg[k]);
+ if(serie.length>=2){const d=(serie[serie.length-1]-serie[0])/1000;h+=`<div class="card"><h2>Andamento</h2><div class="mu">${d<0?'Dal primo giorno: '+d.toFixed(1).replace('.',',')+' s':d>0?'Ultimo giorno più lento del primo di '+d.toFixed(1).replace('.',',')+' s':'Stesso tempo del primo giorno'}</div>${spark(serie)}</div>`}
+ const deb=[].concat(...V.map(v=>v.deboli||[]));
+ h+=`<div class="card"><h2>Punti deboli</h2>${deb.length?deb.slice(0,3).map(x=>`<div class="cr">${esc(x)}</div>`).join(''):'<span class="mu">'+(rec.sessioni?'Niente di ripetuto negli ultimi giri.':'Arrivano dal PC dopo la prossima sessione.')+'</span>'}</div>`;
+ const setup=((CONS&&CONS.setup)||[]).filter(x=>(x.gioco||'')===G&&stessaPista(x.pista,r.pista));
+ h+=`<div class="card"><h2>Setup provati</h2>${setup.length?setup.map(x=>`<div class="ob"><b>${esc(bello(x.auto))}</b> <span class="mu">caricato: ${esc(x.caricato||'-')}</span>${(x.storia||[]).slice(-3).map(s=>`<div class="mu">${esc(s.nome)} ${esc(s.quando)} ${esc(s.esito)}</div>`).join('')}</div>`).join(''):'<span class="mu">Nessun setup provato su questa pista.</span>'}<button class="largo" style="margin-top:8px" data-go="setupv">Tutti i setup provati</button></div>`;
+ const note=[].concat(...V.map(v=>v.note||[])),tue=[].concat(...V.map(v=>v.tue_note||[]));
+ h+=`<div class="card"><h2>Note dell’ingegnere</h2>${note.length?note.map(x=>`<div class="cr">${esc(x)}</div>`).join(''):'<span class="mu">Arrivano dopo una sessione di almeno 3 giri.</span>'}${tue.map(x=>`<div class="ob"><span class="pill">Tua nota ${esc(String(x.ora||'').replace(/^\d{4}-(\d\d)-(\d\d).*/,'$2/$1'))}</span>${esc(x.testo)}</div>`).join('')}</div>`;
+ const cf=V.filter(v=>v.ci>=0&&cons[v.ci]),nCf=cf.reduce((a,v)=>a+((cons[v.ci].confronti||[]).length),0),disegno=cf.find(v=>cons[v.ci].disegno);
+ h+=`<div class="card"><h2>Confronto</h2>${disegno?sagoma(cons[disegno.ci].disegno):''}${cf.map(v=>{const c=cons[v.ci];return(c.confronti||[]).length?(V.length>1?`<div class="mu" style="margin-top:8px">${esc(nomeA(v))}</div>`:'')+c.confronti.map((x,j)=>`<button class="largo" style="margin-top:8px" data-cf="${v.ci}.${j}">${esc(x.titolo)}</button>`).join(''):''}).join('')}
+  ${nCf?'':'<span class="mu">Servono almeno 2 giri registrati su questa pista, tra le ultime 5 guidate.</span><button class="largo" style="margin-top:8px" data-go="giri">Confronta due giri</button>'}</div>`;
+ const auto=[...new Set(V.map(v=>v.auto))];if(PV.auto&&!auto.includes(PV.auto))PV.auto='';
+ const ses=[].concat(...V.filter(v=>!PV.auto||v.auto===PV.auto).map(v=>(v.sessioni||[]).map(s=>Object.assign({a:nomeA(v)},s)))).sort((a,b)=>b.ts-a.ts),vis=PV.tutte?ses:ses.slice(0,5);
+ h+=`<div class="card"><h2>Sessioni</h2>${auto.length>1?`<div class="filtri">${['',...auto].map(a=>`<button data-pauto="${esc(a)}" data-u="piste-auto" aria-pressed="${PV.auto===a}" class="${PV.auto===a?'sel':''}">${a?esc(nomeA(V.find(v=>v.auto===a))):'Tutte'}</button>`).join('')}</div>`:''}
+  ${vis.length?vis.map(s=>`<div class="cr">${esc(fa(s.ts))} · ${esc(s.tipo)}${auto.length>1&&!PV.auto?' · '+esc(s.a):''}<span class="num">${esc(s.giri)} giri · ${esc(ms(s.migliore_ms))}</span></div>`).join(''):'<span class="mu">L’elenco arriva dal PC dopo la prossima sessione.</span>'}
+  ${ses.length>5?`<button class="largo" style="margin-top:8px" data-pall="1" data-u="piste-tutte">${PV.tutte?'Mostra solo le ultime 5':'Mostra tutte ('+ses.length+')'}</button>`:''}</div>`;
+ return h}
+function apriConfronto(x){const[i,j]=x.split('.').map(Number),p=CONS.piste[i];const el=$('s-piste');cfAperto=true;el.dataset.h='';el.innerHTML=`<h2 style="font-size:18px;margin:0 0 8px">${esc(bello(p.pista))}: ${esc(p.confronti[j].titolo)}</h2><div id="cfQui"></div>`;testa();window.scrollTo(0,0);ConfrontoSX.monta($('cfQui'),Object.assign({},p.confronti[j],{disegno:p.disegno}))}
+function clicPiste(e){const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.cf)apriConfronto(b.dataset.cf);
+ else if(b.dataset.pk){PV.c=b.dataset.pk;PV.p='';disegnaPiste();window.scrollTo(0,0)}
+ else if(b.dataset.pp){const i=b.dataset.pp.indexOf('|');PV.c=b.dataset.pp.slice(0,i);PV.p=b.dataset.pp.slice(i+1);PV.tutte=false;PV.auto='';PV.cerca='';disegnaPiste();window.scrollTo(0,0)}
+ else if(b.dataset.pall){PV.tutte=!PV.tutte;disegnaPiste()}
+ else if(b.dataset.pauto!=null){PV.auto=b.dataset.pauto;PV.tutte=false;disegnaPiste()}}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='pCerca'){if(!PV.cerca)Uso.tasto('piste-cerca');cercaPista(e.target.value)}});
 const voceCal=e=>'<div class="card"><b>'+esc(e.quando||'')+'</b> '+esc(e.titolo||'')+'<div class="mu">'+esc(e.nota||'')+'</div></div>';
 function htmlStorico(G){const c=carDi(G);
  return c.livello?`<div class="card piano"><div class="mu">${esc(c.gioco)} · Livello ${esc(c.livello_n)} di ${esc(c.livelli)}: ${esc(c.livello)} · ${esc(c.punti)} punti</div><div class="g">${esc(c.pista)}</div><div class="t">${esc(c.tappa)} · ${esc(bello(c.auto))} · ${esc(c.giri)} giri</div><p>${esc(c.obiettivo)}</p></div>

@@ -359,7 +359,7 @@ class LettoreF1:
         d = {k: v for k, v in self.d.items() if not k.startswith("_")}
         d.update({"collegato": True, "gioco": "F1 25", "stato_codice": 2, "stato_gioco": "in pista",
                   "auto": "f1_" + (self.squadra or "auto"), "pista": self.pista_nome or "circuito",
-                  "ultimo_giro": "", "miglior_giro": ""})
+                  "ultimo_giro": "", "miglior_giro": "", "classe": self.classe()})
         # In gara il gioco non dà i giri di benzina che restano, ma quanti ne AVANZANO al traguardo (il «+2,1» sul volante):
         # visto nei dati dell'8/12 (40 kg, 23 giri di gara, valore 2,0). Tutto il resto del programma vuole il totale.
         if d.get("sessione") == 2 and d.get("giri_totali") and d.get("giri_carburante_gioco") is not None:
@@ -370,6 +370,11 @@ class LettoreF1:
         d["ultimo_giro"] = formatta_tempo(d.get("ultimo_giro_ms"))
         d["miglior_giro"] = formatta_tempo(d.get("miglior_giro_ms"))
         return d
+
+    def classe(self):
+        """F1 25 o F1 26 dal formato dei dati (2025/25 oppure 2026/26): serve per dividere le piste per classe."""
+        f = self.formato or (0, 0)
+        return "F1 26" if (f[0] or 0) >= 2026 or (f[1] or 0) >= 26 else "F1 25"
 
     def ultimi_dati(self):
         """Ultimi valori ricevuti (anche a gioco chiuso): setup, giri, pista... per la diagnostica inviata.
