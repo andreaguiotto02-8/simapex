@@ -102,7 +102,7 @@ def riassunto_carriera(adesso_dati):
     return {"gioco": gioco, "livello_n": b.get("livello_n"), "livelli": b.get("livelli"), "livello": b.get("livello", ""),
             "tappa": b.get("nome_tappa", ""), "pista": b.get("pista", ""), "auto": b.get("auto", ""), "giri": b.get("giri"),
             "obiettivo": b.get("obiettivo", ""), "passi": list(b.get("passi") or []), "setup_testo": b.get("setup_testo", ""),
-            "coach": b.get("coach", ""), "punti": c.get("punti", 0), "criteri": c.get("criteri") or {},
+            "coach": b.get("coach", ""), "consiglio": b.get("consiglio") or {}, "punti": c.get("punti", 0), "criteri": c.get("criteri") or {},
             "sessioni": len(c.get("storico") or []), "traguardi": (c.get("traguardi") or [])[-10:],
             "scala": [{"n": x.get("n"), "nome": x.get("nome"), "fatto": x.get("fatto"), "ora": x.get("ora"), "scopo": x.get("scopo"),
                        "auto": x.get("auto", ""), "piste": list(x.get("piste") or []), "soglie": _soglie(gioco, (x.get("n") or 0) - 1)}

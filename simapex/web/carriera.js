@@ -16,12 +16,14 @@ const elenco=v=>"<ul>"+v.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ul>";
 function testoDebrief(d){return "Debrief. "+(d.bene&&d.bene.length?"Bene: "+d.bene[0]+" ":"")+(d.migliora&&d.migliora.length?"Da fare: "+d.migliora.join(" ")+" ":"")+"Prossimo esercizio: "+String(d.esercizio||"").split(". ")[0]+"."}
 function htmlDebrief(d){return `<p class="mu">Com'è andata · ${esc(d.titolo)}</p>${d.promosso?`<h2 class="si">${esc(d.promosso)}</h2>`:""}
  <h3 class="bene">Andato bene</h3>${elenco(d.bene||[d.punti[0]])}<h3 class="male">Da migliorare</h3>${elenco(d.migliora&&d.migliora.length?d.migliora:["Niente di ripetuto: bene così."])}
- ${d.parole?`<p>${esc(d.parole)}</p>`:""}<h3>Prossimo esercizio</h3><p class="fai">${esc(d.esercizio||d.prossimo)}</p>
+ ${d.parole?`<p>${esc(d.parole)}</p>`:""}<h3>Prossimo esercizio</h3><p class="fai">${esc(d.esercizio||d.prossimo)}</p>${d.esercizio&&d.prossimo?`<p><b>${esc(d.prossimo)}</b></p>`:""}
  <button class="pri grande avanti" data-car="visto">Avanti</button><div class="row"><button data-voce="1">Dimmelo a voce</button></div>${piega("numeri","I numeri",`<p class="mu">${esc(numeriTesto(d.numeri))} · punti presi: ${d.guadagnati}</p>`)}`}
 function htmlInPista(C){const e=C.scuola.ora,b=C.briefing;return `<p class="mu">Sessione in corso · ${esc(b.pista)}</p><h2>${esc(e.titolo)}</h2><p class="fai">${e.fatti} di ${e.servono}</p>${barraEs(e)}<p>${esc(e.testa)}</p><p class="mu">Giri fatti: ${C.fatti}. Quando smetti, premi il tasto qui sotto.</p><button class="pri grande avanti" data-car="chiudi">Ho finito: com'è andata?</button><div class="row"><button data-vai="guida">Dati in diretta</button></div>`}
-const TITOLI=["Dove e con che auto","La macchina","Il tuo obiettivo","In pista"];
+/* q06: la scheda dell'insegnante «Oggi ti consiglio» (prova libera o weekend di gara) */
+function htmlConsiglio(k){return `<p class="mu">Cosa fare adesso · oggi ti consiglio</p><h2 class="consiglio">${esc(k.titolo)}</h2><p class="fai">${esc(k.obiettivo)}</p><p><b>Pista:</b> ${esc(k.pista)}<br><b>Auto:</b> ${esc(k.auto)}</p><p>${k.durata.map(([a,v])=>`<b>${esc(a)}:</b> ${esc(v)}`).join("<br>")}</p><p class="mu">${esc(k.come)}</p>${piega("perche","Perché?",`<p>${k.perche.map(esc).join("<br>")}</p>`)}`}
+const TITOLI=["Cosa fare oggi","La macchina","Il tuo obiettivo","In pista"];
 function htmlPasso(C){const b=C.briefing,e=C.scuola.ora;let c="";
- if(PASSO===1){c=`<p class="fai">${esc(b.pista)}<br>${esc(b.auto)}</p><p>Nel gioco scegli: <b>${b.fonte==="gioco"?esc(b.nome_tappa):esc(e.sessione)}</b>.</p>`;
+ if(PASSO===1){c=b.consiglio&&b.fonte!=="gioco"?htmlConsiglio(b.consiglio):`<p class="fai">${esc(b.pista)}<br>${esc(b.auto)}</p>`;c+=`<p>Nel gioco scegli: <b>${b.fonte==="gioco"?esc(b.nome_tappa):esc(e.sessione)}</b>.</p>`;
   if(b.nota)c+=`<p class="mu">${esc(b.nota)}</p>`;
   if(b.manca_auto)c+=`<p class="misura">Per questo livello serve un'auto che hai detto di non avere: cambia livello in «Livelli».</p>`;
   c+=b.fonte==="gioco"?'<p class="mu">Lo vedo dal gioco aperto.</p>':piega("scelgo","Voglio cambiare",`<div class="row">${menu("carPista","Pista",C.scelte.piste.map(x=>[x,x]),b.pista)}${menu("carClasse","Auto",C.scelte.classi.map(x=>[x,nomeClasse(x)]),b.classe)}${menu("carTipo","Sessione",Object.entries(TIPI),b.tappa)}<button data-scegli="1">Usa questa</button></div><div class="row"><button data-car="altra">Proponimene un'altra</button></div>`)}

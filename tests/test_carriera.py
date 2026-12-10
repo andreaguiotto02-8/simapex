@@ -118,3 +118,44 @@ class TestCarriera(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestInsegnante(unittest.TestCase):
+    """q06: l'insegnante alterna prove libere da solo e weekend di gara, con pista, auto, durata e perché."""
+
+    def _fai(self, d, giri, ora, gioco=c.LMU):
+        b = c.stato(d, gioco, giri, adesso=ora)["briefing"]
+        nuovi = serie(ora + 10, b["giri"], sess=c.TAPPE.index(b["tappa"]))
+        giri = giri + nuovi
+        ora = giri[-1]["ts"] + 60
+        s = c.azione(d, gioco, giri, "chiudi", adesso=ora)
+        return b, s, giri, ora
+
+    def test_alterna_libere_e_weekend(self):
+        with tempfile.TemporaryDirectory() as d:
+            ora, giri = 1000, []
+            sequenza = []
+            for _ in range(7):
+                b, s, giri, ora = self._fai(d, giri, ora)
+                sequenza.append((b["consiglio"]["tipo"], b["tappa"]))
+            self.assertEqual(sequenza[:5], [("libera", "prove"), ("libera", "prove"), ("weekend", "prove"),
+                                            ("weekend", "qualifica"), ("weekend", "gara")])
+            self.assertEqual(sequenza[5], ("libera", "prove"))          # dopo il weekend si torna ad allenarsi
+            self.assertIn("Prossima volta", s["debrief"]["prossimo"])
+
+    def test_scheda_chiara(self):
+        with tempfile.TemporaryDirectory() as d:
+            k = c.stato(d, c.LMU, [], adesso=1000)["briefing"]["consiglio"]
+            self.assertEqual((k["titolo"], k["pista"], k["auto"]), ("PROVA LIBERA", "Monza", "Ferrari 296 LMGT3"))
+            self.assertTrue(k["obiettivo"].startswith("Impara") and "Monza" in k["obiettivo"])
+            self.assertEqual(len(k["perche"]), 2)
+            self.assertIn("minuti", k["durata"][0][1])
+            f = c.stato(d, c.F1, [], adesso=1000)["briefing"]["consiglio"]
+            self.assertEqual((f["titolo"], f["pista"]), ("PROVA LIBERA", "Austria"))
+
+    def test_durata_cresce_con_il_livello(self):
+        g1 = c._durata(c.LMU, 0, 90, "Monza")["gara_min"]
+        g5 = c._durata(c.LMU, 4, 90, "Monza")["gara_min"]
+        self.assertTrue(10 <= g1 <= 15 < g5)
+        self.assertLessEqual(c._durata(c.LMU, 4, 30, "Monza")["gara_min"], 20)   # sta nel tempo che hai
+        self.assertEqual(c._durata(c.F1, 0, 45, "Austria")["f1_distanza"], "5 giri")

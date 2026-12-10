@@ -317,7 +317,128 @@ def titolo_setup(setup, pista, auto):
     return "Setup: %s, %s, %s" % (setup or "Base", pista, auto)
 
 
-def combinazione(s, g, gioco, giri, live=None):
+# ===== L'INSEGNANTE (q06, 10/12/2026): oggi PROVA LIBERA da solo o WEEKEND DI GARA, con pista, auto, durata e obiettivo =====
+# Tutto calcolato dallo storico delle sessioni già chiuse (a fine sessione), mai dai giri in diretta.
+# Cosa insegna ogni pista (ipotesi): frenata = staccate forti dopo rettilinei; uscita = curve lente in trazione;
+# curva = curve veloci da fare con velocità; limiti = cordoli e limiti pista severi; costanza = giro lungo e vario.
+TRATTI = {"Monza": "frenata", "Bahrain": "frenata", "Austria": "frenata", "Fuji": "frenata", "Barcelona": "curva",
+          "Spagna": "curva", "Portimão": "uscita", "Misano": "uscita", "Interlagos": "uscita", "Imola": "limiti",
+          "Zandvoort": "limiti", "Spa": "curva", "Silverstone": "curva", "Suzuka": "curva", "Austin": "curva", "COTA": "curva",
+          "Sebring": "costanza", "Le Mans": "costanza", "Paul Ricard": "limiti", "Nürburgring": "costanza",
+          "Brands Hatch": "uscita", "Qatar": "curva"}
+TIPO_DEBOLEZZA = {"blocco": "frenata", "presto": "frenata", "tardi": "frenata", "pattina": "uscita", "gas": "uscita", "lento": "curva"}
+LEZIONE = {"blocco": "Impara a frenare forte senza bloccare le ruote a %s", "presto": "Impara a frenare più tardi a %s",
+           "tardi": "Impara a frenare un filo prima e uscire più veloce a %s",
+           "pattina": "Impara ad aprire il gas piano in uscita di curva a %s", "gas": "Impara ad aprire il gas prima in uscita di curva a %s",
+           "lento": "Impara a portare più velocità in curva a %s", "limiti": "Impara a restare dentro la pista a %s",
+           "costanza": "Impara a fare giri tutti uguali a %s", "nuova": "Impara la pista: dove frenare e dove girare a %s"}
+# minuti di gara per livello (all'inizio 10-15, poi più lunga); F1 25: le distanze del gioco
+GARA_MIN = {LMU: [12, 15, 20, 25, 30], ACC: [12, 18, 25, 30], F1: [8, 20, 30]}
+F1_DISTANZA = ["5 giri", "25%", "35%"]
+GIRO_TIPICO_S = {"Le Mans": 225, "Spa": 140, "Nürburgring": 115, "Sebring": 120, "Portimão": 105, "Bahrain": 115, "Fuji": 100,
+                 "Interlagos": 95, "Monza": 108, "Imola": 102, "COTA": 125, "Qatar": 113, "Misano": 95, "Barcelona": 104,
+                 "Zandvoort": 96, "Paul Ricard": 115, "Brands Hatch": 85, "Silverstone": 118}
+
+
+def _debole_chiave(s):
+    """Il punto debole del pilota come chiave (blocco, pattina...) o None."""
+    nome = pilota(s)["debole"]
+    return next((k for k, v in NOMI_DEBOLEZZE.items() if v == nome), None)
+
+
+def _durata(gioco, liv_n, minuti, pista, giro_ms=None):
+    """Quanto dura ogni parte, in minuti e giri (circa): prova libera da sola, prove e qualifica del weekend, gara."""
+    gara = GARA_MIN[gioco][min(liv_n, len(GARA_MIN[gioco]) - 1)]
+    if gioco != F1:
+        gara = max(10, min(gara, int(minuti * 0.6) // 5 * 5 or 10))      # il weekend deve stare nel tempo che hai
+    giro_s = (giro_ms / 1000.0) if giro_ms else (88 if gioco == F1 else GIRO_TIPICO_S.get(pista, 110))
+    libera = max(20, min(40, minuti if minuti < 40 else 20 + 5 * liv_n))
+    prove = 10 if liv_n < 2 else 15
+    out = {"libera_min": libera, "libera_giri": max(5, int(round(libera * 60 / giro_s))), "prove_min": prove,
+           "prove_giri": max(5, int(round(prove * 60 / giro_s))),
+           "qualifica_min": 10, "gara_min": gara, "gara_giri": max(5, int(round(gara * 60 / giro_s)))}
+    if gioco == F1:
+        out["gara_giri"] = 5 if liv_n == 0 else out["gara_giri"]
+        out["f1_distanza"] = F1_DISTANZA[min(liv_n, 2)]
+    return out
+
+
+def _fasi_storico(g):
+    """Prove libere da solo dall'ultima gara, giorni dall'ultima gara, ultima sessione completa."""
+    complete = [v for v in g["storico"] if v.get("completa")]
+    ultima_gara = next((v for v in reversed(complete) if v["tappa"] == "gara"), None)
+    dopo = [v for v in complete if not ultima_gara or v["ts"] > ultima_gara["ts"]]
+    libere = [v for v in dopo if v["tappa"] == "prove" and not v.get("weekend")]
+    return libere, ultima_gara, (complete[-1] if complete else None)
+
+
+def piano(s, g, gioco, adesso):
+    """Il tipo di giornata: «libera» (allenamento mirato) o «weekend» (prove, qualifica, gara), il perché e il passo del weekend."""
+    liv = SCALE[gioco][g["livello"]]
+    libere, ultima_gara, ultima = _fasi_storico(g)
+    debole = _debole_chiave(s)
+    n = (ultima or {}).get("numeri") or {}
+    buono = n.get("costanza") is not None and n["costanza"] <= liv["costanza"] * 1.25 and n.get("validi", 0) >= liv["validi"] - 5
+    rif = (ultima_gara or {}).get("ts") or (g["storico"][0]["ts"] if g["storico"] else adesso)
+    giorni = int((adesso - rif) // 86400)
+    in_corso_w = bool(ultima and ultima.get("weekend") and ultima["tappa"] != "gara")
+    if in_corso_w:
+        tipo, perche = "weekend", "Il weekend è già cominciato: si continua da dove ti sei fermato."
+    elif len(libere) >= 3:
+        tipo, perche = "weekend", "Hai fatto %d prove libere dall'ultima gara: è ora di vedere cosa hai imparato." % len(libere)
+    elif len(libere) >= 2 and (buono or not debole):
+        tipo, perche = "weekend", ("I tuoi giri sono regolari (differenza media tra un giro e l'altro: %s%%): sei pronto per una gara." % ("%g" % n["costanza"]).replace(".", ",")
+                                   if buono else "Hai fatto 2 prove libere: adesso una gara per metterti alla prova.")
+    elif libere and giorni >= 5 and buono:
+        tipo, perche = "weekend", "Sono passati %d giorni dall'ultima gara e i tuoi giri sono regolari." % giorni
+    else:
+        tipo = "libera"
+        if not g["storico"]:
+            perche = "Sei all'inizio: prima si impara la pista con calma, senza avversari."
+        elif debole:
+            perche = "Nelle ultime sessioni il problema più frequente è: %s. Lo si corregge da soli, senza la pressione della gara." % NOMI_DEBOLEZZE[debole]
+        elif n.get("validi") is not None and n["validi"] < liv["validi"]:
+            perche = "Nell'ultima sessione troppi giri sono finiti fuori pista: prima si impara a restare dentro."
+        else:
+            perche = "I tempi cambiano ancora troppo da un giro all'altro: un allenamento tranquillo li rende più regolari."
+    mancano = max(1, 2 - len(libere))
+    seconda = ("Una gara vera mette alla prova quello che hai imparato: prove libere, qualifica e gara di fila, come un weekend vero."
+               if tipo == "weekend" else ("Ancora %s, poi ti propongo un weekend di gara." % ("una prova libera" if mancano == 1 else "%d prove libere" % mancano)))
+    # passo del weekend: dopo la qualifica la gara, dopo le prove del weekend la qualifica
+    passo = "prove"
+    if tipo == "weekend" and in_corso_w:
+        passo = "gara" if ultima["tappa"] == "qualifica" else "qualifica"
+    return {"tipo": tipo, "perche": [perche, seconda], "debole": debole, "libere": len(libere), "passo": passo,
+            "pista_weekend": (ultima or {}).get("corta") if in_corso_w else (libere[-1].get("corta") if libere else None)}
+
+
+def consiglio(s, g, gioco, k, p, liv_n, minuti, rec_ms, pista_nuova):
+    """La scheda «Oggi ti consiglio» in parole semplici."""
+    pista, auto = k["pista"], k["auto"]
+    d = _durata(gioco, liv_n, minuti, pista, rec_ms)
+    if p["tipo"] == "weekend":
+        nomi = {"prove": "Prove libere", "qualifica": "Qualifica", "gara": "Gara"}
+        gara_t = ("%s (circa %d minuti)" % (d["f1_distanza"], d["gara_min"])) if gioco == F1 else "%d minuti, circa %d giri" % (d["gara_min"], d["gara_giri"])
+        durata = [["Prove libere", "%d minuti, circa %d giri" % (d["prove_min"], d["prove_giri"])], ["Qualifica", "%d minuti" % d["qualifica_min"]], ["Gara", gara_t]]
+        obiettivo = "Metti alla prova quello che hai imparato: una gara pulita a %s" % pista
+        if p["passo"] != "prove":
+            obiettivo = "Oggi tocca alla %s del weekend a %s" % (nomi[p["passo"]].lower(), pista)
+        come = ("Nel gioco crea un weekend contro il computer (prove, qualifica, gara) con una difficoltà che ti lascia lottare. "
+                "Finisci la gara senza rischiare: conta più arrivare pulito che sorpassare.")
+    else:
+        chiave = "nuova" if pista_nuova else (p["debole"] or ("limiti" if TRATTI.get(pista) == "limiti" else "costanza"))
+        obiettivo = LEZIONE[chiave] % pista
+        durata = [["Prova libera", "%d minuti, circa %d giri" % (d["libera_min"], d["libera_giri"])]]
+        come = "Nel gioco scegli Prova libera (o Allenamento), da solo in pista. Una cosa sola in testa, a ogni giro."
+    perche = list(p["perche"])
+    if pista_nuova and p["tipo"] == "libera" and g["storico"]:
+        perche[0] = "Questa pista non l'hai ancora guidata con quest'auto: prima si impara dove frenare e dove girare."
+    return {"tipo": p["tipo"], "titolo": "WEEKEND DI GARA" if p["tipo"] == "weekend" else "PROVA LIBERA",
+            "pista": pista, "auto": auto, "durata": durata, "obiettivo": obiettivo + ".", "perche": perche, "come": come,
+            "passo": p["passo"], "gara_giri": d["gara_giri"], "libera_giri": d["libera_giri"], "prove_giri": d["prove_giri"]}
+
+
+def combinazione(s, g, gioco, giri, live=None, p=None):
     """Su cosa si lavora: prima quello che si vede nel gioco, poi la scelta di Otto, altrimenti un consiglio."""
     liv = SCALE[gioco][g["livello"]]
     miei = in_corso(g, gioco, giri, live)
@@ -329,10 +450,14 @@ def combinazione(s, g, gioco, giri, live=None):
     if g["scelta"]:
         pista, classe, fonte = g["scelta"]["pista"], g["scelta"]["classe"], "tua"
     else:
-        # il consiglio: la pista del livello guidata da più tempo (o mai)
+        # il consiglio: per un weekend la pista dove ti sei allenato; per una prova libera quella che insegna
+        # ciò che ti serve (punto debole), poi la pista del livello guidata da più tempo (o mai)
+        p = p or piano(s, g, gioco, time.time())
         piste = piste_livello(s, gioco, g["livello"])
-        ultima = {p: max([v["ts"] for v in g["storico"] if v.get("corta") == p] or [0]) for p in piste}
-        ordine = sorted(piste, key=lambda p: ultima[p])
+        ultima = {pp: max([v["ts"] for v in g["storico"] if v.get("corta") == pp] or [0]) for pp in piste}
+        serve = TIPO_DEBOLEZZA.get(p["debole"]) if p["tipo"] == "libera" else None
+        ordine = sorted(piste, key=lambda pp: (0 if p["tipo"] == "weekend" and pp == p["pista_weekend"] else 1,
+                                               0 if serve and TRATTI.get(pp) == serve else 1, ultima[pp]))
         pista, classe, fonte = ordine[g["idea"] % len(ordine)], liv["classe"], "consiglio"
     usata = next((y for y in reversed(giri) if y.get("gioco") == gioco and classe_di(y) == classe and pista_e(pista, y)), None)
     auto = (usata or {}).get("nome_auto") or (liv["auto"] if classe == liv["classe"] else AUTO_GENERICA[classe])
@@ -346,12 +471,15 @@ def soglie(liv, classe):
     return dict(liv, costanza=round(liv["costanza"] * 1.3, 1), validi=liv["validi"] - 10, errori=liv["errori"] + 0.5)
 
 
-def tipo_sessione(g, k, giri_ora, live=None):
-    """Comanda il gioco; se non lo dice, la scelta di Otto; altrimenti si segue il giro prove, qualifica, gara."""
+def tipo_sessione(g, k, giri_ora, live=None, p=None):
+    """Comanda il gioco; se non lo dice, la scelta di Otto; altrimenti il consiglio dell'insegnante
+    (prova libera = prove; weekend = prove, qualifica, gara di fila)."""
     dal_gioco = tipo_da(live.get("sessione")) if live else None
     dal_gioco = dal_gioco or (tipo_da(giri_ora[-1].get("sess")) if giri_ora else None)
     if dal_gioco or g["tipo"]:
         return dal_gioco or g["tipo"]
+    if p:
+        return p["passo"] if p["tipo"] == "weekend" else "prove"
     qui = [v for v in g["storico"] if v.get("corta") == k["pista"] and v.get("completa")]
     return TAPPE[(TAPPE.index(qui[-1]["tappa"]) + 1) % len(TAPPE)] if qui else TAPPE[0]
 
@@ -359,8 +487,9 @@ def tipo_sessione(g, k, giri_ora, live=None):
 def briefing(s, gioco, giri, setup, adesso, live=None):
     g = _gioco(s, gioco, adesso)
     liv = SCALE[gioco][g["livello"]]
-    k = combinazione(s, g, gioco, giri, live)
-    tappa = tipo_sessione(g, k, in_corso(g, gioco, giri, live), live)
+    p = piano(s, g, gioco, adesso)
+    k = combinazione(s, g, gioco, giri, live, p)
+    tappa = tipo_sessione(g, k, in_corso(g, gioco, giri, live), live, p)
     pista, auto = k["pista"], k["auto"]
     obj = soglie(liv, k["classe"])
     try:
@@ -371,6 +500,11 @@ def briefing(s, gioco, giri, setup, adesso, live=None):
            and nome_corto(gioco, x) == pista and (not k["auto_id"] or x.get("auto") == k["auto_id"])]
     rec = _record(qui, qui[-1].get("auto"), qui[-1].get("pista")) if qui else None
     n = _giri_da_fare(tappa, minuti, rec)
+    cons = consiglio(s, g, gioco, k, p, g["livello"], minuti, rec, not qui)
+    if tappa == "gara" and p["tipo"] == "weekend":
+        n = cons["gara_giri"]                     # la durata della gara cresce con il livello
+    elif tappa == "prove":                    # stessi giri scritti nella scheda «Oggi ti consiglio»
+        n = cons["libera_giri"] if p["tipo"] == "libera" else cons["prove_giri"]
     if tappa == "prove":
         obiettivo = "Fai %d giri con almeno il %d%% nei limiti pista." % (n, obj["validi"])
         meta = n // 2
@@ -411,7 +545,7 @@ def briefing(s, gioco, giri, setup, adesso, live=None):
             "pista": pista, "auto": auto, "giri": n, "minimo": minimo(tappa, n), "obiettivo": obiettivo, "passi": passi,
             "guarda": guarda, "coach": coach, "setup": titolo_setup(setup, pista, auto), "setup_testo": base,
             "da_provare": "" if liv.get("solo_dati") else g["modifica"], "solo_dati": bool(liv.get("solo_dati")), "manca_auto": k["fonte"] == "consiglio" and manca_auto(s, gioco, g["livello"]),
-            "classe": k["classe"], "rec_ms": rec}
+            "classe": k["classe"], "rec_ms": rec, "consiglio": cons, "piano": p["tipo"]}
 
 
 def esito_tappa(tappa, liv, m, rec_prima):
@@ -544,7 +678,8 @@ def chiudi_sessione(s, gioco, giri, setup, adesso):
     voce = {"ts": int(adesso), "quando": time.strftime("%d/%m %H:%M", time.localtime(adesso)), "tappa": tappa, "livello": liv_n,
             "pista": nome_pista, "corta": b["pista"], "auto": nome_auto, "pista_id": pista, "auto_id": auto, "numeri": m,
             "centrato": centrato, "punti": punti, "setup": titolo_setup(setup, nome_pista, nome_auto), "modifica": g["modifica"],
-            "verdetto": verdetto, "completa": completa, "conta": conta, "da_livello": da_livello}
+            "verdetto": verdetto, "completa": completa, "conta": conta, "da_livello": da_livello,
+            "weekend": b.get("piano") == "weekend"}
     g["punti"] += punti
     g["storico"] = (g["storico"] + [voce])[-100:]
     g["focus"] = errori[0].split(" (")[0] if errori else ""
@@ -567,6 +702,9 @@ def chiudi_sessione(s, gioco, giri, setup, adesso):
     prossimo = promosso or ("Quando vuoi: %s a %s, oppure scegli altro." % (dopo, b["pista"]) if completa
                             else "Nessun problema: riprova quando vuoi.")
     g["dal"] = int(miei[-1]["ts"])       # i giri fatti dopo contano per la sessione successiva
+    if completa and not promosso:        # il consiglio dell'insegnante per la prossima volta
+        dopo_b = briefing(s, gioco, giri, setup, adesso)["consiglio"]
+        prossimo = "Prossima volta: %s a %s. %s" % (dopo_b["titolo"].lower(), dopo_b["pista"], dopo_b["obiettivo"])
     ora = scuola.vista(g, gioco, criteri_livello(g, SCALE[gioco][g["livello"]]))["ora"]
     g["ultimo_debrief"] = {"id": voce["ts"], "titolo": "%s a %s" % (NOMI_TAPPA[tappa], nome_pista), "punti": [punto1, punto2, punto3],
                            "prossimo": prossimo, "guadagnati": punti, "numeri": m, "bene": bene, "migliora": male,
