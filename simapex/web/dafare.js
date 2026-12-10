@@ -5,7 +5,7 @@ function passiDaFare(){const f=DF&&DF.da_fare;if(!f||f.errore)return[];
  const P=[{t:"Carica questo setup",v:f.carica,voce:"Carica il setup "+f.carica+"."}];
  f.modifiche.forEach((m,i)=>P.push({n:i+1,t:m.voce,v:m.attuale+" → "+m.nuovo,nota:m.motivo+(DF.gioco==="ACC"?(m.a_mano?" Questa la fai tu nel gioco.":" Già scritta nel file."):""),
   voce:DF.gioco==="ACC"&&!m.a_mano?`Modifica ${i+1}, già nel file: ${m.voce.replace(">",",")}.`:`Modifica ${i+1}. ${m.voce.replace(">",",")}: da ${m.attuale} a ${m.nuovo}.`,gia:DF.gioco==="ACC"&&!m.a_mano}));
- if(DF.gioco!=="ACC"&&f.modifiche.length)P.push(f.sovrascrive?{t:"Salva SOPRA, stesso nome",v:f.salva,nota:"Piccola correzione: sovrascrivi il setup attuale.",voce:"Salva sopra lo stesso nome, "+f.salva+"."}
+ if(DF.gioco!=="ACC"&&f.modifiche.length)P.push(f.sovrascrive?{t:"Salva SOPRA, stesso nome",v:f.salva,nota:"Stesso nome di prima: salva sopra.",voce:"Salva sopra lo stesso nome, "+f.salva+"."}
   :{t:"Salva come NOME NUOVO",v:f.salva,nota:"Non sovrascrivere: così puoi tornare indietro.",voce:"Salva con nome nuovo: "+f.salva+"."});
  return P}
 function daFareHtml(){const D=DF;if(!D||D.vuoto)return annPannello()+'<h2>Setup da fare</h2><div class="passo">Apri il gioco ed entra in pista: poi qui trovi cosa fare.</div>';

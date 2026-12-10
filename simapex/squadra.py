@@ -860,8 +860,8 @@ class Squadra:
                 carica = salva
                 nota = (nota + " Parte da «%s», che resta com'è." % sorgente[:-5]).strip()
         else:
-            piccole = all(m["id"] in PICCOLE and abs(m["passi"]) <= 1 for m in scelte)
-            sovrascrive = bool(piccole and scelte and str(c["caricato"] or "").startswith("SMX-") and tipo == "correzione")
+            # 10/12: Otto non vuole un nome nuovo ogni volta: se ha già un setup di Simapex lo salva sopra, e gli diciamo quale
+            sovrascrive = bool(scelte and str(c["caricato"] or "").startswith("SMX-"))
             if sovrascrive:
                 salva, numero = c["caricato"], c["numero"]
             else:

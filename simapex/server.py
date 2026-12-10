@@ -1134,12 +1134,12 @@ def radio_ai_eventi(wav, info):
         prima = _ultima_risposta if time.time() - _ultima_risposta.get("t", 0) < 180 else None
         for tipo, v in radio_ai.chiedi(chiave_radio(), wav, testo, in_pista, prima, tentativi):
             if tipo == "capito":
-                voce["capito"] = v[:300]
+                voce["capito"] = v[:1500]
                 yield {"capito": v}
             elif tipo == "frase":
                 yield {"frase": v}
             else:
-                voce.update(tipo=v["tipo"], radio=v["radio"][:600], capito=v["capito"][:600], modello=v["modello"],
+                voce.update(tipo=v["tipo"], radio=v["radio"][:600], capito=v["capito"][:1500], modello=v["modello"],
                             ms_primo=v["ms_primo"], ms_frase=v["ms_frase"], ms_totale=v["ms_totale"])
                 for k in ("sensazione", "azione", "avvisa"):
                     if v.get(k):
@@ -1170,7 +1170,7 @@ def radio_ai_misura(d):
         attesa = _radio_ai_attesa.pop(ident, None)
     riga = {"id": ident}      # si aggiunge in coda: le righe con lo stesso id si uniscono quando si leggono
     if d.get("comando"):
-        riga.update(tipo="comando", capito=str(d.get("capito") or "")[:600], ora=time.strftime("%Y-%m-%d %H:%M:%S"))
+        riga.update(tipo="comando", capito=str(d.get("capito") or "")[:1500], ora=time.strftime("%Y-%m-%d %H:%M:%S"))
     else:
         dal_tasto = time.time() - _ptt.rilasciato_t
         ms = int(dal_tasto * 1000) if d.get("tasto") and 0 < dal_tasto < 30 else int(d.get("ms") or 0)
