@@ -96,10 +96,10 @@ class TestAllenamento(unittest.TestCase):
             giri = giri + bravo(200, 9000)
             r = A.controlla(d, LMU, giri)
             self.assertEqual(A._leggi(d)[LMU]["gr"]["trazione"], 2)       # due: sale
-            for n in range(3):
+            for n in range(4):
                 giri = giri + [giro(300 + n * 10 + i, ts0=20000 + n * 2000) for i in range(4)]
                 A.controlla(d, LMU, giri)
-            self.assertEqual(A._leggi(d)[LMU]["gr"]["trazione"], 1)       # tre falliti: scende
+            self.assertEqual(A._leggi(d)[LMU]["gr"]["trazione"], 2)       # falliti: NON scende mai da solo (Otto, 14/12)
 
     def test_per_telefono_e_radio(self):
         with tempfile.TemporaryDirectory() as d:

@@ -34,27 +34,25 @@ def _riparti(d, giri, ts):
     O.salva(d, r)
 
 
-def test_dopo_tre_falliti_diventa_piu_facile():
+def test_dopo_tre_falliti_l_obiettivo_resta_uguale():
     d = tempfile.mkdtemp()
     giri = [g(0, 95000)]
-    assert O.stato(d, giri, "A", "P")["fase"] == 1
-    for n in range(3):
+    primo = O.stato(d, giri, "A", "P")
+    assert primo["fase"] == 1
+    for n in range(4):
         base = 2000 + n * 1000
         _riparti(d, giri, base - 50)
         giri += [g(20 + n * 10 + i, 95000 + (i % 2) * 9000, 2) for i in range(5)]       # sempre giri sporchi
         giri[-5:] = [dict(x, ts=base + k) for k, x in enumerate(giri[-5:])]
         o = O.stato(d, giri, "A", "P")
         assert o["raggiunto"] is False
-    assert "Fai 4 giri puliti" in O.stato(d, giri, "A", "P")["testo"]
+    assert O.stato(d, giri, "A", "P")["testo"] == primo["testo"]      # mai facilitato da solo (Otto, 14/12)
+    assert not hasattr(O, "facilita")
 
 
-def test_facilita_non_chiede_mai_zero_e_alleggerisce():
-    o = O.nuovo(3, [g(0, 95000)])
-    assert o["pct"] >= 1.0                                   # si parte da ciò che si fa davvero (non 0,7%)
-    p = O.facilita(o)
-    assert p["n"] == 2 and O.facilita(p)["pct"] > p["pct"]
-    s = O.facilita(O.nuovo(1, [g(0, 95000)]))
-    assert s["n"] == 4 and O.facilita(O.facilita(s))["n"] == 3
+def test_obiettivi_non_chiedono_mai_zero():
+    assert O.nuovo(3, [g(0, 95000)])["pct"] >= 1.0                  # si parte da ciò che si fa davvero (non 0,7%)
+    assert O.nuovo(1, [g(0, 95000)])["n"] >= 3
 
 
 def test_non_raggiunto_resta():

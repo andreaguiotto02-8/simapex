@@ -45,7 +45,7 @@ class TestScuola(unittest.TestCase):
         self.assertEqual(scuola.conta(gas, reali, 2)[-1], 5)             # 2 pattinamenti per giro: ok al gradino di partenza
         self.assertEqual(scuola.conta(gas, reali, 3)[-1], 0)             # 2 pattinamenti per giro: troppi al gradino dopo
 
-    def test_gradini_su_dopo_due_riusciti_e_giu_dopo_tre_falliti(self):
+    def test_gradini_su_dopo_due_riusciti_e_mai_giu(self):
         g = {"livello": 1, "dal": 0}
         brutti = lambda i0: [giro(i, frenate=[dict(f, pattina=True) for f in giro(i)["frenate"]]) for i in range(i0, i0 + 5)]
         buoni = lambda i0: [giro(i) for i in range(i0, i0 + 5)]
@@ -60,12 +60,11 @@ class TestScuola(unittest.TestCase):
         self.assertEqual((s["gr"].get(k, scuola.GR_INIZIO), s["ok"][k]), (scuola.GR_INIZIO, 1))     # primo riuscito: si ripete uguale
         scuola.aggiorna(g, c.LMU, [buoni(10)], 9000)
         self.assertEqual(s["gr"][k], scuola.GR_INIZIO + 1)                                        # secondo: sale
-        for n in range(3):                                                                      # 3 sessioni senza riuscire: scende
+        for n in range(4):                                                                      # sessioni senza riuscire: l'obiettivo NON si facilita mai da solo
             scuola.aggiorna(g, c.LMU, [brutti(100 + n * 10)], 20000 + n, chiusa=True)
-        self.assertEqual(s["gr"][k], scuola.GR_INIZIO)
-        self.assertIn("Più facile", s["nota"])
-        scuola.aggiorna(g, c.LMU, [brutti(200)], 30000, chiusa=False)        # a metà sessione non conta come fallito
-        self.assertEqual(s["ko"][k], 0)
+        self.assertEqual(s["gr"][k], scuola.GR_INIZIO + 1)
+        self.assertNotIn("Più facile", s.get("nota", ""))
+        self.assertEqual(scuola.vista(g, c.LMU, {"testo": "x", "buone": 0, "servono": 2})["supera"].count("più facili da soli"), 0)
 
     def test_giri_per_una_sessione_di_dieci_minuti(self):
         self.assertEqual(scuola.giri_per_sessione(106000), 5)

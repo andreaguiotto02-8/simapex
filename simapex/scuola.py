@@ -36,9 +36,9 @@ ESERCIZI = {
 
 # ===== Obiettivi a gradini (correzione 0.82.0, 14/12/2026) =====
 # Mai «zero errori»: si parte da ciò che Otto fa davvero (3 giri su 5 con qualche pattinamento) e si sale di un gradino
-# solo dopo 2 riusciti; dopo 3 tentativi falliti (3 sessioni) si scende di un gradino. L'esercizio è «fatto» al gradino GR_FATTO.
+# solo dopo 2 riusciti; se non riesce l'obiettivo RESTA lo stesso: mai facilitato da solo (Otto, 14/12). L'esercizio è «fatto» al gradino GR_FATTO.
 GR_INIZIO, GR_FATTO, GR_MAX = 2, 3, 5
-RIUSCITI_PER_SALIRE, FALLITI_PER_SCENDERE = 2, 3
+RIUSCITI_PER_SALIRE = 2
 MINUTI_SESSIONE = 10
 # (giri buoni, su quanti giri, errori ammessi per giro): il pattinamento breve non conta già nella misura (servono 3 campioni)
 GR_PER_GIRO = [(2, 5, 3), (3, 5, 3), (3, 5, 2), (3, 5, 1), (4, 5, 1), (5, 6, 1)]
@@ -182,7 +182,7 @@ def stato_di(g):
 
 def aggiorna(g, gioco, blocchi, adesso, chiusa=False):
     """Segna gli esercizi superati con i giri nuovi, uno alla volta e in ordine. blocchi: giri divisi per sessione.
-    chiusa=True solo a fine sessione: allora un tentativo senza riuscita conta come fallito (3 falliti: gradino più facile)."""
+    chiusa=True solo a fine sessione: allora un tentativo senza riuscita si conta (solo per saperlo), ma il gradino non scende mai."""
     s = stato_di(g)
     lista = ESERCIZI[gioco][g["livello"]]
     tip = _tempo_tipico(blocchi)
@@ -213,15 +213,6 @@ def aggiorna(g, gioco, blocchi, adesso, chiusa=False):
             if chiusa and len(nuovi) >= m:          # una sessione intera senza riuscire: tentativo fallito
                 s["ko"][ki] = s["ko"].get(ki, 0) + 1
                 s["da"] = ultimo
-                if s["ko"][ki] >= FALLITI_PER_SCENDERE and gr > 0:
-                    gr -= 1
-                    s["gr"][ki] = gr
-                    s["ko"][ki] = s["ok"][ki] = 0
-                    s["migliori"][ki] = 0
-                    s["nota"] = "Più facile: %s." % _testi(e, gr, ms)[0]
-                    break
-                elif s["ko"][ki] >= FALLITI_PER_SCENDERE:
-                    s["ko"][ki] = 0
         if not fine:
             break
         s["da"] = fine          # l'esercizio dopo (o il tentativo dopo) si fa con giri nuovi
@@ -256,7 +247,7 @@ def vista(g, gioco, esame):
         fatto = str(i) in s["fatti"]
         stato = "fatto" if fatto else "dopo" if trovato else "ora"
         trovato = trovato or not fatto
-        passo = "Più facile" if gr < GR_INIZIO else "Gradino %d di %d" % (gr - GR_INIZIO + 1, GR_FATTO - GR_INIZIO + 1)
+        passo = "Gradino %d di %d" % (max(1, gr - GR_INIZIO + 1), GR_FATTO - GR_INIZIO + 1)
         lista.append({"n": i + 1, "titolo": titolo, "fare": fare, "misura": misura, "testa": testa, "stato": stato, "gradino": passo,
                       "sessione": "Prove libere", "fatti": k if fatto else s["migliori"].get(str(i), 0), "servono": k, "quando": s["fatti"].get(str(i), "")})
     lista.append({"n": len(lista) + 1, "titolo": "Esame: 2 gare buone", "fare": "Fai una gara contro il computer, pulita e regolare. Meglio finire che rischiare.",
@@ -264,7 +255,7 @@ def vista(g, gioco, esame):
                   "sessione": "Gara", "fatti": min(esame["buone"], esame["servono"]), "servono": esame["servono"], "quando": ""})
     ora = next(x for x in lista if x["stato"] == "ora")
     return {"lista": lista, "ora": ora, "totale": len(lista), "superati": len(s["fatti"]), "nota": s.get("nota", ""),
-            "supera": "Fai gli esercizi in ordine. Se non riesci, diventano più facili da soli; se riesci due volte, più difficili. Sali di livello quando superi l'esame (l'ultimo)."}
+            "supera": "Fai gli esercizi in ordine. Se non riesci, l'obiettivo resta questo: riprova; se riesci due volte, diventa più difficile. Sali di livello quando superi l'esame (l'ultimo)."}
 
 
 def frase_radio(g, gioco, blocco):

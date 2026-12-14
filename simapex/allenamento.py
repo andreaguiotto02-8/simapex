@@ -4,7 +4,7 @@ precise, con un obiettivo misurabile preso dai suoi giri veri; a fine sessione d
 
 Solo conti sui giri già salvati (analisi.py: staccate con punto, velocità minima, ritorno al gas, pattinamento, bloccaggio) e,
 per i pedali, sulle tracce (tracce.py: freno e gas 0-100 su 200 punti). Niente letture in più dal gioco: non rallenta mai il gioco.
-Come la scuola: gradini (sale dopo 2 riusciti, scende dopo 3 falliti), mai «zero errori»."""
+Come la scuola: gradini (sale dopo 2 riusciti, NON scende mai da solo: Otto, 14/12), mai «zero errori»."""
 import json
 import os
 import time
@@ -12,7 +12,7 @@ import time
 from . import analisi, giochi, scuola
 
 FILE = "allenamento.json"
-RIUSCITI_PER_SALIRE, FALLITI_PER_SCENDERE, GR_MAX = 2, 3, 3
+RIUSCITI_PER_SALIRE, GR_MAX = 2, 3
 MIN_GIRI = 3
 GIRI_BASE = 20          # i giri recenti che fanno da punto di partenza
 
@@ -390,11 +390,7 @@ def controlla(cartella, gioco, giri, tracce=None, adesso=None):
     else:
         ok[e["tema"]] = 0
         ko[e["tema"]] = ko.get(e["tema"], 0) + 1
-        if ko[e["tema"]] >= FALLITI_PER_SCENDERE and gr > 0:
-            g["gr"][e["tema"]], ko[e["tema"]] = gr - 1, 0
-            r["gradino"] = "Obiettivo più facile la prossima volta."
-        else:
-            r["gradino"] = "Non ancora: riprova, l'obiettivo resta questo."
+        r["gradino"] = "Non ancora: riprova, l'obiettivo resta questo."
     r.update(quando=time.strftime("%d/%m %H:%M", time.localtime(adesso or time.time())), titolo=e["titolo"], pista=e["nome_pista"])
     g["ultimo"] = r
     g["scelta"] = dict(esercizio(e["tema"], gioco, giri, g["gr"][e["tema"]]), da=int(dopo[-1]["ts"]))
