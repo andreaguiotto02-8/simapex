@@ -1430,7 +1430,7 @@ def avvia_rete():
         return
     _rete["srv"] = srv
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    scrivi_log("telefono: in ascolto sulla rete di casa, porta %d" % rete.PORTA_RETE)
+    scrivi_log("telefono: in ascolto sulla rete di casa, porta %d, indirizzo %s" % (rete.PORTA_RETE, ", ".join(rete.indirizzi_locali()) or "nessuno"))
 
 
 def ferma_rete():
@@ -2471,6 +2471,8 @@ class GestoreRete(Gestore):
         if metodo == "POST" and u.path.startswith("/api/m/") and u.path not in ("/api/m/vista", "/api/m/uso"):
             self._invia(403, "non permesso", "text/plain")
             return False
+        if ip not in _rete["visti"]:
+            scrivi_log("telefono: collegato (%s)" % ip)      # 0.84.1: si vede nella diagnostica se il telefono arriva al PC
         _rete["visti"][ip] = time.time()
         return True
 
@@ -2622,8 +2624,33 @@ def _invio_gare(imp, stato, ora=None):
         scrivi_log("gare per il telefono: invio non riuscito (%s)" % e)
 
 
+def _invio_rete(imp, stato):
+    """0.84.1: l'indirizzo del PC nella rete di casa va subito nei dati privati (pc/rete.json), cosi il telefono
+    sa dove trovarlo anche se e' cambiato e si e' entrati in pista prima del primo invio. File minuscolo, solo se cambia."""
+    try:
+        if not rete_attiva():
+            return
+        ips = rete.indirizzi_locali()
+        if not ips:
+            return
+        firma = json.dumps([ips, rete.PORTA_RETE])
+        if firma == stato.get("firma"):
+            return
+        d = {"aggiornato": int(time.time()), "indirizzi": ips, "porta": rete.PORTA_RETE, "versione": VERSIONE}
+        invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], "pc/rete.json",
+                          json.dumps(d, separators=(",", ":")), "rete " + time.strftime("%Y-%m-%d_%H%M"))
+        stato["firma"] = firma
+    except Exception as e:
+        scrivi_log("rete per il telefono: invio non riuscito (%s)" % e)
+
+
 def _invio_telefono():
     """Ogni ~2,5 minuti manda il riassunto per il telefono al deposito dati (solo se cambia). Non disturba mai il resto."""
+    rete_stato = {}
+    if not _fermati.wait(5):
+        imp = carica_impostazioni()
+        if imp.get("gh_token"):
+            _invio_rete(imp, rete_stato)      # una volta all'avvio, anche se il gioco e' gia aperto (pochi byte, in disparte)
     ultimo = [None]
     errore = [0]
     ultima_consulta = [None]
@@ -2636,6 +2663,7 @@ def _invio_telefono():
                 continue
             if in_pista_ora():      # linea rossa: mentre si guida non si calcola e non si manda niente
                 continue
+            _invio_rete(imp, rete_stato)
             _invio_consulta(imp, ultima_consulta)
             _invio_giri(imp, giri_mandati)
             if not in_pista_ora():
