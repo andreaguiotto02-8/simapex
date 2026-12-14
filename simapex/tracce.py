@@ -166,6 +166,8 @@ class Tracce:
                 g = costruisci(self.camp, d["ultimo_giro_ms"], self.trascorso_ms())
                 if g:
                     g["ts"], g["giro"] = int(time.time()), self.giro + 1
+                    if d.get("mescola"):      # la gomma montata (F1 e Le Mans Ultimate la mandano; ACC no): serve alla classifica dei tempi
+                        g["mc"] = str(d["mescola"])[:24]
                     prima = self.carica(self.auto, self.pista).get("migliore")
                     self._salva(self.auto, self.pista, g)
                     try:

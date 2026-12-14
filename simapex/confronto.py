@@ -3,7 +3,7 @@
 Solo conti sui giri gia salvati (tracce.py): niente di questo gira mentre si guida."""
 import os
 
-from . import circuito, report, tracce
+from . import circuito, report, scheda_pista, tracce
 
 N = tracce.N
 SEGMENTI = tracce.SEGMENTI
@@ -45,7 +45,7 @@ def file_giri(auto, pista):
     return "%s__%s.json" % (circuito.nome_file(auto), circuito.nome_file(pista))
 
 
-def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None):
+def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto=""):
     """Tutti i giri salvati di un'auto su una pista (ultimi 50 + il migliore di sempre), con le tracce in numeri interi,
     per scegliere e confrontare dal telefono quelli che si vuole (anche di sessioni e giorni diversi)."""
     d = tr.carica(auto, pista)
@@ -66,8 +66,15 @@ def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None):
                     "t": [int(round(x)) for x in g["t"]], "v": [int(round(x)) for x in g["v"]],
                     "f": [int(round(x * 100)) for x in g["f"]], "g": [int(round(x * 100)) for x in g["g"]],
                     "m": [int(x) for x in m] if m else None})
+        if g.get("mc"):
+            out[-1]["mc"] = str(g["mc"])
     pista_d = circuito.carica_tracciato(pista, cartella_piste) if cartella_piste else None
-    return {"auto": auto, "pista": pista, "gioco": gioco, "giri": out,
+    try:      # q13: i punti deboli dell'auto su questa pista, scritti dallo script sui giri veri
+        punti = scheda_pista.deboli(out)
+    except Exception:
+        punti = []
+    return {"auto": auto, "pista": pista, "gioco": gioco, "giri": out, "nome_auto": str(nome_auto or "")[:60],
+            "scheda": {"deboli": punti},
             "lunghezza_m": (pista_d or {}).get("lunghezza_m") or 0,
             "disegno": {"x": [round(a) for a in pista_d["x"]], "z": [round(a) for a in pista_d["z"]]} if pista_d else None}
 
