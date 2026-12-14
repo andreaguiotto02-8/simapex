@@ -9,7 +9,6 @@ from .telemetria import formatta_tempo
 NOMI_FASE = {1: "Impara il tracciato", 2: "Una curva da migliorare", 3: "Giri veloci"}
 MIN_GIRI_VALUTAZIONE = 3
 RIUSCITI_PER_SALIRE = 2          # si passa alla fase dopo (o si alza la difficoltà) solo dopo 2 riusciti
-FALLITI_PER_SCENDERE = 3         # dopo 3 sessioni senza riuscire l'obiettivo diventa più facile
 PCT_INIZIALE, PCT_MINIMA = 1.2, 0.7
 
 
@@ -51,28 +50,6 @@ def nuovo(fase, giri_pista, perdita=None, pct=PCT_INIZIALE):
 def _testo_vicini(n, pct, best):
     return "Fai %d giri entro lo %s%% dal tuo migliore (%s). Poche frasi radio, solo giri veloci." % (
         n, ("%.1f" % pct).replace(".", ","), formatta_tempo(best * (1 + pct / 100.0)) if best else "?")
-
-
-def facilita(o):
-    """Dopo 3 sessioni senza riuscire: un obiettivo un po' più facile (mai più severo, mai «zero errori»)."""
-    o = dict(o)
-    t = o.get("tipo")
-    if t == "serie" and o["n"] > 3:
-        o["n"] -= 1
-        o["testo"] = "Fai %d giri puliti di fila, senza fretta. Impara dove va la pista." % o["n"]
-    elif t == "migliora" and o["ms"] > 100:
-        o["ms"] = max(100, o["ms"] - 100)
-        o["testo"] = "Abbassa il tuo giro migliore di %d decimi (%s)." % (o["ms"] // 100, formatta_tempo(o["base_ms"] - o["ms"]) if o.get("base_ms") else "?")
-    elif t == "tratto":
-        o["perdita_ms"] = o["perdita_ms"] * 1.5          # basta recuperare meno
-        o["testo"] = o["testo"] + " (obiettivo alleggerito)"
-    elif t == "vicini":
-        if o["n"] > 2:
-            o["n"] -= 1
-        else:
-            o["pct"] = round(min(2.5, o["pct"] * 1.25), 2)
-        o["testo"] = _testo_vicini(o["n"], o["pct"], o.get("base_ms"))
-    return o
 
 
 def valuta(o, giri_dopo, giri_prima, perdita_attuale=None):
@@ -174,14 +151,11 @@ def stato(cartella, giri, auto, pista, perdita_fn=None):
             else:                         # prima volta riuscito: si ripete uguale, per essere sicuri
                 rec["esito"] = frase + " Ancora una volta uguale, poi si sale."
                 o["creato"] = max((g.get("ts") or 0) for g in dopo)
-        # non raggiunto: resta lo stesso obiettivo (o diventa più facile dopo 3 volte), si riparte a contare dalle sessioni dopo
+        # non raggiunto: resta lo stesso obiettivo, MAI più facile da solo (Otto, 14/12: obiettivi impegnativi ma realistici); si riparte a contare dalle sessioni dopo
         else:
             rec["falliti"] = rec.get("falliti", 0) + 1
             rec["riusciti"] = 0
             o["creato"] = max((g.get("ts") or 0) for g in dopo)
-            if rec["falliti"] >= FALLITI_PER_SCENDERE:
-                rec["falliti"] = 0
-                rec["obiettivo"] = o = dict(facilita(o), creato=o["creato"])
     tutti[k] = rec
     salva(cartella, tutti)
     return {"fase": o["fase"], "titolo": o["titolo"], "testo": o["testo"], "esito": rec.get("esito", ""), "raggiunto": ok if valutabile else None}
