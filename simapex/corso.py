@@ -14,19 +14,19 @@ LEZIONI = [
     {"id": "giro", "titolo": "Prendi confidenza", "obiettivo": "Finire giri interi senza uscire di pista.",
      "fare": "5 giri a Le Mans con la hypercar, al 90%: guarda dove va la pista.", "criterio": "5 giri validi entro il 7% del tuo migliore.", "giri": 5},
     {"id": "frenata", "titolo": "Punti di frenata", "obiettivo": "Frenare sempre nello stesso punto.",
-     "fare": "5 giri, pensa solo alla frenata: scegli un riferimento a bordo pista per ogni staccata.", "criterio": "Negli ultimi 5 giri freni entro 20 metri dallo stesso punto in quasi tutte le staccate.", "giri": 5},
+     "fare": "5 giri, pensa solo alla frenata: scegli un riferimento a bordo pista per ogni staccata.", "criterio": "Negli ultimi 5 giri freni entro 30 metri dallo stesso punto in quasi tutte le staccate.", "giri": 5},
     {"id": "trazione", "titolo": "Uscita di curva e trazione", "obiettivo": "Uscire dalle curve senza far pattinare il retrotreno.",
      "fare": "5 giri: gas progressivo, tutto gas solo a volante quasi dritto.", "criterio": "In 4 degli ultimi 5 giri al massimo 1 uscita con le ruote che pattinano.", "giri": 5},
     {"id": "centro", "titolo": "Velocità a centro curva", "obiettivo": "Rilasciare il freno piano e portare velocità in curva.",
      "fare": "5 giri: frena forte all'inizio e rilascia poco alla volta mentre giri.", "criterio": "Negli ultimi 5 giri la velocità minima cambia al massimo di 6 km/h per curva.", "giri": 5},
     {"id": "abs", "titolo": "Freni e ABS", "obiettivo": "Frenare al limite senza bloccare.",
-     "fare": "5 giri. Se blocchi, alza l'ABS di uno scatto (o sposta la ripartizione indietro).", "criterio": "5 giri di fila senza ruote bloccate.", "giri": 5},
+     "fare": "5 giri. Se blocchi, alza l'ABS di uno scatto (o sposta la ripartizione indietro).", "criterio": "In 4 degli ultimi 5 giri al massimo 1 ruota bloccata.", "giri": 5},
     {"id": "tc", "titolo": "Controllo di trazione e mappa motore", "obiettivo": "Trovare il TC e la mappa che ti fanno uscire forte e tranquillo.",
-     "fare": "6 giri: 3 con il TC di adesso, 3 con uno scatto in meno. Tieni quello dove pattini meno.", "criterio": "Negli ultimi 5 giri tempi entro l'1,5% e quasi mai ruote che pattinano.", "giri": 5},
+     "fare": "6 giri: 3 con il TC di adesso, 3 con uno scatto in meno. Tieni quello dove pattini meno.", "criterio": "Negli ultimi 5 giri tempi entro il 2% e al massimo 4 uscite con le ruote che pattinano.", "giri": 5},
     {"id": "gomme", "titolo": "Gomme", "obiettivo": "Scaldare e usare le quattro gomme in modo uguale.",
      "fare": "6 giri di fila: primo giro con calma, poi ritmo costante senza strappi.", "criterio": "6 giri e negli ultimi 3 le quattro gomme entro 15 gradi tra loro.", "giri": 6},
     {"id": "costanza", "titolo": "Costanza", "obiettivo": "Fare tempi quasi uguali.",
-     "fare": "8 giri allo stesso ritmo, senza cercare il tempo.", "criterio": "Ultimi 8 giri tutti entro l'1,2% tra loro.", "giri": 8},
+     "fare": "8 giri allo stesso ritmo, senza cercare il tempo.", "criterio": "Ultimi 8 giri tutti entro il 2% tra loro.", "giri": 8},
     {"id": "carburante", "titolo": "Carburante ed energia", "obiettivo": "Sapere quanto consumi e risparmiare quando serve.",
      "fare": "5 giri normali, senza rientrare: alza il piede 50 metri prima delle staccate lunghe.", "criterio": "Consumo misurato su 4 giri di fila.", "giri": 5},
     {"id": "gara", "titolo": "Gara simulata", "obiettivo": "Arrivare in fondo puliti e veloci.",
@@ -107,7 +107,7 @@ def valuta(lezione, giri):
         k = len(puliti(giri, 0.07))
         return k >= n, "Giri validi: %d di %d." % (k, n)
     if lezione in ("frenata", "centro"):
-        r = _spread(u, "pos", True, 20) if lezione == "frenata" else _spread(u, "vmin", False, 6)
+        r = _spread(u, "pos", True, 30) if lezione == "frenata" else _spread(u, "vmin", False, 6)
         if not r:
             return False, "Non ho ancora abbastanza dati sulle staccate."
         return r[0] >= r[1] * 0.8, "%s costanti: %d su %d (ne servono %d)." % ("Staccate" if lezione == "frenata" else "Curve", r[0], r[1], -(-r[1] * 4 // 5))
@@ -115,12 +115,12 @@ def valuta(lezione, giri):
         k = sum(1 for g in u if _quante(g, "pattina") <= 1)
         return k >= 4, "Giri con buona trazione: %d degli ultimi 5 (ne servono 4)." % k
     if lezione == "abs":
-        k = sum(1 for g in u if not _quante(g, "blocco"))
-        return k == n, "Giri senza blocchi: %d degli ultimi %d." % (k, n)
+        k = sum(1 for g in u if _quante(g, "blocco") <= 1)
+        return k >= 4, "Giri con al massimo 1 ruota bloccata: %d degli ultimi %d (ne servono 4)." % (k, n)
     if lezione == "tc":
         sp = (max(g["tempo_ms"] for g in u) - min(g["tempo_ms"] for g in u)) / float(best)
         p = sum(_quante(g, "pattina") for g in u)
-        return sp <= 0.015 and p <= 3, "Differenza tra i tempi %.1f%% (massimo 1,5), uscite con pattinamento %d (massimo 3)." % (sp * 100, p)
+        return sp <= 0.02 and p <= 4, "Differenza tra i tempi %.1f%% (massimo 2), uscite con pattinamento %d (massimo 4)." % (sp * 100, p)
     if lezione == "gomme":
         t = [g["temp"] for g in u[-3:] if g.get("temp")]
         if len(t) < 3:
@@ -129,7 +129,7 @@ def valuta(lezione, giri):
         return d <= 15, "Differenza massima tra le gomme: %d gradi (massimo 15)." % d
     if lezione == "costanza":
         sp = (max(g["tempo_ms"] for g in u) - min(g["tempo_ms"] for g in u)) / float(best)
-        return sp <= 0.012, "Differenza tra i tuoi ultimi 8 giri: %.1f%% (massimo 1,2)." % (sp * 100)
+        return sp <= 0.02, "Differenza tra i tuoi ultimi 8 giri: %.1f%% (massimo 2)." % (sp * 100)
     if lezione == "carburante":
         c = [g.get("carburante") for g in u]
         if any(x is None for x in c):

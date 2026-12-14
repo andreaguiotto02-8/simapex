@@ -609,12 +609,12 @@ def _promozione(s, gioco, g, adesso):
     return "PROMOSSO! Ora sei al livello %s." % SCALE[gioco][nuovo]["nome"]
 
 
-def esercizi(g, gioco, giri, adesso):
+def esercizi(g, gioco, giri, adesso, chiusa=False):
     """Aggiorna gli esercizi del livello con i giri fatti con un'auto adatta. Ritorna i titoli appena superati."""
     rango = RANGO[SCALE[gioco][g["livello"]]["classe"]]
     adatti = [[x for x in b if RANGO.get(classe_di(x), 1) >= rango]
               for b in blocchi(dict(g, dal=scuola.stato_di(g)["da"]), gioco, giri)]
-    return scuola.aggiorna(g, gioco, [b for b in adatti if b], adesso)
+    return scuola.aggiorna(g, gioco, [b for b in adatti if b], adesso, chiusa)
 
 
 def bene_e_male(miei, m, liv, errori, rec_prima, superati):
@@ -673,7 +673,7 @@ def chiudi_sessione(s, gioco, giri, setup, adesso):
         verdetto = "Tienila: sei più veloce." if d < -0.0015 else "Torna indietro: sei più lento." if d > 0.0015 else "Non cambia quasi niente: scegli tu."
 
     punti = PUNTI[tappa][0 if centrato else 1] if completa else 0
-    superati = esercizi(g, gioco, giri, adesso)
+    superati = esercizi(g, gioco, giri, adesso, True)
     bene, male = bene_e_male(miei, m, soglie(liv, b["classe"]), errori, rec_prima, superati)
     voce = {"ts": int(adesso), "quando": time.strftime("%d/%m %H:%M", time.localtime(adesso)), "tappa": tappa, "livello": liv_n,
             "pista": nome_pista, "corta": b["pista"], "auto": nome_auto, "pista_id": pista, "auto_id": auto, "numeri": m,
