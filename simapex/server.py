@@ -598,6 +598,7 @@ def misure():
     if _analisi[0] is None:
         _analisi[0] = analisi.Analisi(cartella_dati())
         _analisi[0].dopo_giro = lambda sess: carriera.radio(cartella_dati(), sess)
+        _analisi[0].esercizio = lambda gioco: allenamento.scelta_attuale(cartella_dati(), gioco)      # consigli in tempo reale (0.83.0)
     return _analisi[0]
 
 

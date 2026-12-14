@@ -74,7 +74,7 @@ def _lettore_windows(tasto_attuale=None):
 
 
 class Ptt:
-    AZIONI = ("avanti", "indietro", "ripeti", "voce", "ok")
+    AZIONI = ("avanti", "indietro", "ripeti", "voce", "ok", "consigli")
 
     def __init__(self, tasto=0, pulsanti=None, azioni=None, riservati=(), fisso=0):
         self.fisso = fisso                           # tasto del volante che fa sempre da radio (il Cerchio della mappa)

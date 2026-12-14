@@ -5,6 +5,7 @@ import json
 import os
 import time
 
+from . import consigli_live
 from .stile import ruota_bloccata
 
 TENUTI = 300
@@ -122,6 +123,12 @@ def problemi(giro, rif):
     return out
 
 
+def _sovrapposizione(camp):
+    """Quota del giro con freno e gas premuti insieme (campioni: pos, velocità, freno, gas...)."""
+    n = sum(1 for c in camp if c[2] > 0.08 and c[3] > 0.08)
+    return round(n / float(len(camp)), 3) if camp else None
+
+
 def riassunto(giri):
     """Tre punti dopo la sessione: i problemi che si ripetono di più."""
     if len(giri) < 2:
@@ -152,6 +159,8 @@ class Analisi:
             self.giri = []
         self.msg = None          # ultimo consiglio da dire alla radio
         self.dopo_giro = None    # frase legata al programma della sessione (carriera)
+        self.esercizio = None    # funzione (gioco) -> esercizio di «Allenamento» scelto, per i consigli in tempo reale (0.83.0)
+        self.tips = []           # i consigli dati in questa sessione: {"k", "buono"}
         self.file_fine = os.path.join(cartella, "riepilogo.json")
         try:
             with open(self.file_fine, "r", encoding="utf-8") as f:
@@ -177,6 +186,12 @@ class Analisi:
 
     def riepiloga(self):
         r = riassunto(self.sessione)
+        try:
+            m = consigli_live.meglio(self.tips)
+        except Exception:
+            m = None
+        if m and r is not None:
+            r = list(r) + ["Meglio: " + m] if r else ["Meglio: " + m]
         if r:
             g = self.sessione[-1]
             self.fine = {"id": g["ts"], "punti": r, "auto": g["auto"], "pista": g["pista"]}
@@ -188,7 +203,7 @@ class Analisi:
 
     def chiudi_sessione(self):
         self.riepiloga()
-        self.sessione, self._detti, self.msg = [], {}, None
+        self.sessione, self._detti, self.msg, self.tips = [], {}, None, []
 
     def staccate(self, auto, pista):
         """Dove si frena (posizioni) e quanto è lunga la pista: la radio tace quando una staccata è vicina."""
@@ -236,6 +251,25 @@ class Analisi:
             self.temp = [a + b for a, b in zip(self.temp, t)]
             self.nt += 1
 
+    def _consiglio_live(self, g, rif):
+        """Una frase brevissima legata all'esercizio scelto, mai la stessa due giri di fila. None se non c'è un esercizio; {} se c'è ma oggi tace (niente consigli generici)."""
+        if not self.esercizio:
+            return None
+        try:
+            e = self.esercizio(g.get("gioco"))
+            if not e or e.get("auto") != g.get("auto") or e.get("pista") != g.get("pista"):
+                return None
+            t = consigli_live.frase(e, g, rif, self.sessione[:-1])
+        except Exception:
+            return None
+        if not t or not consigli_live.corta(t["testo"]):
+            return None
+        if self.tips and self.tips[-1]["k"] == t["k"]:
+            self.tips.append({"k": t["k"], "buono": t["buono"]})      # conta per il riepilogo, ma non si ripete a voce
+            return {}
+        self.tips.append({"k": t["k"], "buono": t["buono"]})
+        return t
+
     def _chiudi_giro(self, d, lung):
         tempo = d.get("ultimo_giro_ms") or 0
         if len(self.camp) < 200 or tempo <= 0:
@@ -245,7 +279,7 @@ class Analisi:
              "nome_auto": d.get("nome_auto"), "nome_pista": d.get("nome_pista"), "valido": d.get("giro_valido") is not False, "carburante": d.get("carburante"),
              "temp": [round(x / self.nt) for x in self.temp] if self.nt >= 20 else None,
              "usura": d.get("usura_gomme"), "energia": d.get("energia_virtuale"), "serbatoio": d.get("serbatoio"),
-             "frenate": frenate(self.camp)}
+             "frenate": frenate(self.camp), "sovr": _sovrapposizione(self.camp)}
         prima = [x for x in self.giri if x.get("auto") == g["auto"] and x.get("pista") == g["pista"] and x.get("valido", True)]
         rif = min(prima, key=lambda x: x["tempo_ms"]) if prima else None
         self.giri = (self.giri + [g])[-TENUTI:]
@@ -259,7 +293,12 @@ class Analisi:
                     self._detti[p["k"]] = g["ts"]
                     self.msg = {"id": "%d-%s" % (g["ts"], p["k"]), "testo": p["testo"]}
                     break
-        if self.dopo_giro:
+        tip = self._consiglio_live(g, rif)
+        if tip:
+            self.msg = {"id": "%d-tip" % g["ts"], "testo": tip["testo"], "tip": True}
+        elif tip is not None:
+            self.msg = None
+        if self.dopo_giro and tip is None:
             try:
                 frase = self.dopo_giro(self.sessione)
             except Exception:

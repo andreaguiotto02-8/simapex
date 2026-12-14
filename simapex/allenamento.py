@@ -406,6 +406,14 @@ def per_telefono(cartella, gioco, giri, punto_debole=None, con_schede=True):
             "schede": SCHEDE if con_schede else {}}
 
 
+def scelta_attuale(cartella, gioco):
+    """L'esercizio scelto adesso (per i consigli di guida in tempo reale), o None."""
+    try:
+        return (_leggi(cartella).get(gioco) or {}).get("scelta")
+    except Exception:
+        return None
+
+
 def per_radio(cartella, gioco):
     """Una riga per l'ingegnere, solo se Otto ha scelto un esercizio (parla a richiesta, mai da solo)."""
     e = (_leggi(cartella).get(gioco) or {}).get("scelta")
