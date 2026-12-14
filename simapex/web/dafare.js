@@ -32,7 +32,7 @@ function daFareLeggi(){const P=passiDaFare();if(!P.length)return false;
  dfPasso++;daFareMostra();daFareDi(P[dfPasso].voce);const c=document.querySelector("#dfCorpo .passo.ora");if(c&&c.scrollIntoView)c.scrollIntoView({block:"center"});return true}
 window.daFareTasto=si=>{if((annAttivo()||FINE.p)&&annDi(si?(annAttivo()?"avanti":"consiglio"):"stop"))return;if(!passiDaFare().length)return;if(si)daFareLeggi();else daFareAzione("salta")};
 /* alla radio: «avanti» legge, «ripeti» rilegge. Vale con la schermata aperta; «leggi il setup» la apre */
-window.daFareVoce=cm=>{if(!(typeof LIM!=="undefined"&&LIM.att)&&/^(stop|basta|ferma|fermati|fermo|stop ingegnere|aspetta)$/.test(cm)){annDi("stop");return true}
+window.daFareVoce=cm=>{if(!(typeof LIM!=="undefined"&&LIM.att)&&/^(stop|basta|ferma|fermati|fermo|stop ingegnere|aspetta)$/.test(cm)){try{zittisci()}catch(e){}annDi("stop");return true}
  if(/^(parla ingegnere|ingegnere parla|parla|dimmi il setup|consigli( di guida)?|dammi i consigli)$/.test(cm)&&(annAttivo()||FINE.p)){annDi(annAttivo()?"avanti":"consiglio");return true}
  if(annAttivo()||FINE.p&&FINE.i>0){if(/^(avanti|prossima|prossimo|continua|vai|dopo)$/.test(cm)){annDi(annAttivo()?"avanti":"consiglio");return true}
   if(/^(ripeti|ripetilo|ripeti la modifica|di nuovo)$/.test(cm)){annDi("ripeti");return true}}

@@ -26,6 +26,7 @@ function AllenaHtml(d,schede,o){o=o||{};const e=t=>String(t==null?'':t).replace(
    cm = frase già in minuscolo e senza accenti. Ritorna l'id del tema, «guida» (sceglie il sottotema da solo) o "".
    Serve una parola d'invito (lavoriamo, adesso, voglio...) così una domanda all'ingegnere («come sono i freni») non cambia il tema. */
 function AllenaTemaVoce(cm){cm=String(cm||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+ cm=cm.replace(/\b(pasto|basso|paso|passo di|ritmo di) gara\b/g,'passo gara').replace(/\b(sul|nel|al) (giro )?(piu )?veloce\b/g,'giro veloce');
  if(!cm||cm.split(' ').length>9)return '';
  if(!/\b(lavor\w*|allen\w*|passiamo|passare|adesso|ora|facciamo|proviamo|provare|concentr\w*|voglio|vorrei|cambia\w*|imparare|impariamo|studiamo)\b/.test(cm))return '';
  if(/\b(imparare|impariamo|imparo)\b.*\bguid\w*|\bguidare meglio\b|\btecnica di guida\b|\bguida base\b/.test(cm))return 'guida';

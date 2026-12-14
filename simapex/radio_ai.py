@@ -14,9 +14,11 @@ from urllib.parse import urlsplit
 
 # in ordine: il più veloce che capisce bene (misure del 05/12/2026), poi i ripieghi se Google è occupato
 MODELLI = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite"]      # 08/12: il 3.1 anche 20 s
-TEMPO_MAX = 8          # secondi senza dati: oltre si prova il modello dopo
-TEMPO_TOTALE = 12      # oltre questo non si insiste: una risposta radio in ritardo non serve
-ATTESA_RISERVA = 3.0   # niente risposta dopo tanti secondi: parte anche il modello di riserva e vince il primo
+TEMPO_MAX = 7          # secondi senza dati: oltre si prova il modello dopo
+TEMPO_TOTALE = 20      # oltre questo non si insiste (14/12: con 12 s una rete incerta bastava a far fallire tutto)
+ATTESA_RISERVA = 2.5   # niente risposta dopo tanti secondi: parte anche il modello di riserva e vince il primo
+GIRI_MAX = 3           # se tutti i modelli falliscono prima di dire qualcosa, altri giri completi (collegamenti nuovi, pausa crescente)
+PAUSA_GIRO = 0.6
 NON_SENTITO = "Non ti ho sentito bene, ripeti."
 ANCORA_NON_SENTITO = "Ancora non ti sento: tieni premuto il tasto mentre parli."
 ANCORA_RICEVUTO = "Ricevuto ancora: è la prima cosa che sistemo ai box."
@@ -58,6 +60,20 @@ COSA SAI E COSA NO
   e che a ogni giro puoi dirgli il tempo e in che tratto perde (AVVISA: tempi).
 - Se Otto parla di un problema del programma o di una funzione che vorrebbe (o dice «per Claude»), rispondi «Annotato per il programma.»
 - Fai UNA domanda (TIPO: domanda) solo se senza non puoi agire: es. «sottosterzo» senza dire dove → «In ingresso, a centro curva o in uscita?»
+
+CAPIRE COME PARLA UN PILOTA (frasi corte, storte, con rumore e volante)
+- Spesso dice mezze frasi: «davanti?», «e dietro?», «quanto ho?», «com'è?», «dimmi», «ok vai». Rispondi in base all'ultima cosa detta (memoria) e alla scheda.
+- Modi di dire: «scappa il dietro», «il retro mi parte», «si siede», «galleggia» = sovrasterzo/instabile dietro; «non gira», «va dritta», «tira dritto», «allarga»,
+  «il muso non entra» = sottosterzo; «spiattella», «pattina», «fischia» = gomme che perdono aderenza; «mi si chiude il davanti», «bloccano» = bloccaggio davanti;
+  «sono lungo», «ho frenato lungo» = errore di frenata (non una domanda di setup); «sono finito largo/fuori» = uscita di pista; «giro buono», «giro lanciato» = giro veloce;
+  «quanto ho di benza», «sono a secco», «mi basta?» = benzina; «come sono messo» = domanda sulla situazione (gomme, benzina, posizione): rispondi con 1 dato utile.
+- «ripeti», «ridillo», «come?», «scusa?», «eh?» = ridici l'ultima risposta, uguale e breve. «avanti», «vai», «ok dimmi», «continua» = vai al punto successivo, senza ripetere.
+  «stop», «basta», «zitto», «silenzio» = smetti e rispondi solo «Ok.» (se dice «stop consigli» o «basta consigli» spegne i consigli di guida: «Ok, niente consigli.»).
+- «lavoriamo sul passo gara», «sul giro veloce», «su imparare a guidare», «sulla frenata», «sul punto di corda», «sulla trazione in uscita», «su freno e acceleratore»:
+  sceglie il tema di lavoro: rispondi SOLO «Ok, <tema>.» (per esempio «Ok, passo gara.»), nient'altro. «adesso giro veloce» cambia tema.
+- Se la frase è davvero incerta (rumore, parola che può voler dire due cose, mezza frase senza senso con la scheda) NON rispondere a caso e NON dire «non ti ho sentito»
+  se hai capito qualcosa: fai UNA conferma brevissima con TIPO: domanda, per esempio «Intendi il sottosterzo in ingresso?» o «Parli delle gomme davanti?».
+  Se l'audio è solo rumore o vuoto: CAPITO vuoto e TIPO non_capito.
 
 SETUP: lavora come una squadra
 - Ogni sensazione di Otto sull'auto va nella riga SENSAZIONE: il programma la usa per il setup nuovo. Solo quando DESCRIVE come va l'auto:
@@ -426,8 +442,16 @@ def chiedi(chiave, wav, testo_contesto, in_pista, prima=None, tentativi=None):
     ultimo = Errore("rete")
     lanciato = lancia()
     scelto, lettore, ms_primo, ms_frase, detto = None, None, None, None, False
+    giro = 1
     try:
-        while vivi or prossimi:
+        while True:
+            if not vivi and not prossimi:
+                if scelto is None and not detto and giro < GIRI_MAX and ultimo.codice != "chiave" and TEMPO_TOTALE - (time.time() - inizio) > 3:
+                    giro += 1          # secondo tentativo automatico: Otto non deve ripetere la frase
+                    prossimi = list(MODELLI)
+                    time.sleep(PAUSA_GIRO * (giro - 1))
+                else:
+                    break
             if not vivi:
                 lanciato = lancia()
             if scelto is None:
