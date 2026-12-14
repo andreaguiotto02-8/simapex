@@ -76,7 +76,7 @@ def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto=
     return {"auto": auto, "pista": pista, "gioco": gioco, "giri": out, "nome_auto": str(nome_auto or "")[:60],
             "scheda": {"deboli": punti},
             "lunghezza_m": (pista_d or {}).get("lunghezza_m") or 0,
-            "disegno": {"x": [round(a) for a in pista_d["x"]], "z": [round(a) for a in pista_d["z"]]} if pista_d else None}
+            "disegno": {"x": [round(a) for a in pista_d["x"]], "z": [round(a) for a in pista_d["z"]], "curve": pista_d.get("curve") or []} if pista_d else None}
 
 
 def indice_giri(tr, giri, per_gioco=PISTE_ONLINE):
@@ -162,5 +162,5 @@ def confronta(tr, auto, pista, ka, kb, cartella_piste=None, lunghezza_m=None):
            "passo": passo, "segmenti": seg, "peggiori": peggiori, "migliori": migliori,
            "totale_ms": a["tempo_ms"] - b["tempo_ms"], "disegno": None}
     if pista_d:
-        out["disegno"] = {"x": pista_d["x"], "z": pista_d["z"], "lunghezza_m": pista_d.get("lunghezza_m")}
+        out["disegno"] = {"x": pista_d["x"], "z": pista_d["z"], "lunghezza_m": pista_d.get("lunghezza_m"), "curve": pista_d.get("curve") or []}
     return out

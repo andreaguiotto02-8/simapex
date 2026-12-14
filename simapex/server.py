@@ -1125,7 +1125,14 @@ def _contesto_radio():
         if errori:
             fatti.append("FRENATE E CURVE (errori che si ripetono, misurati): " + " | ".join(errori))
         es = carriera.stato(cart, gioco, list(misure().giri), nome, live=st)["scuola"]["ora"]
-        fatti.append("ESERCIZIO DI OGGI: %s (%d su %d). %s" % (es["titolo"], es["fatti"], es["servono"], es["testa"]))
+        fatti.append("ESERCIZIO DI OGGI: %s (%d su %d). %s (Dillo una sola volta per sessione: se l'hai già detto, non ripeterlo.)" % (es["titolo"], es["fatti"], es["servono"], es["testa"]))
+        try:      # q14: le curve numerate come sulla mappa, così «curva 5» detto dal pilota ha un posto sulla pista
+            tr_ = circuito.carica_tracciato(st.get("pista"), os.path.join(cartella_dati(), "piste")) if st.get("pista") else None
+            if tr_ and tr_.get("curve") and tr_.get("lunghezza_m"):
+                fatti.append("CURVE (numerate dalla partenza, come sulla mappa di Simapex): " + ", ".join(
+                    "%d a %d m" % (j + 1, round(f * tr_["lunghezza_m"] / 10.0) * 10) for j, f in enumerate(tr_["curve"])))
+        except Exception:
+            pass
         riga = allenamento.per_radio(cart, gioco)
         if riga:
             fatti.append(riga)

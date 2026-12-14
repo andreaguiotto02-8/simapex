@@ -20,12 +20,41 @@ def cartella_inclusa():
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "piste")
 
 
+def trova_curve(v, prominenza=15, finestra=6, unisci=0.03):
+    """q14: i punti lenti del giro = le curve numerate sulla mappa (1, 2, 3... dalla partenza).
+    v: velocità lungo il giro (punti equidistanti). Una curva è un minimo di velocità, 15 km/h più lento dei tratti attorno;
+    chicane vicine (entro il 3% del giro) contano una sola volta. Restituisce le posizioni 0..1 del giro."""
+    n = len(v)
+    if n < 40:
+        return []
+    s = [(v[i - 1] + v[i] + v[(i + 1) % n]) / 3.0 for i in range(n)]
+    minimi = []
+    for i in range(n):
+        if all(s[i] <= s[(i + k) % n] for k in range(-finestra, finestra + 1)):
+            prima = max(s[(i - k) % n] for k in range(0, 3 * finestra))
+            dopo = max(s[(i + k) % n] for k in range(0, 3 * finestra))
+            if min(prima, dopo) - s[i] >= prominenza:
+                minimi.append(i)
+    out = []
+    for i in minimi:
+        if out and (i - out[-1]) / float(n) < unisci:
+            if s[i] < s[out[-1]]:
+                out[-1] = i
+        else:
+            out.append(i)
+    if len(out) > 1 and (out[0] + n - out[-1]) / float(n) < unisci:
+        out.pop(0 if s[out[0]] >= s[out[-1]] else -1)
+    return [round(i / float(n), 4) for i in out]
+
+
 def carica_tracciato(pista, cartella_utente):
     for base in (cartella_utente, cartella_inclusa()):
         try:
             with open(os.path.join(base, nome_file(pista) + ".json"), "r", encoding="utf-8") as f:
                 t = json.load(f)
             if t.get("x") and len(t["x"]) == len(t["z"]):
+                if "curve" not in t:
+                    t["curve"] = trova_curve(t.get("v") or [])
                 return t
         except Exception:
             continue
