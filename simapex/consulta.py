@@ -49,7 +49,7 @@ def _confronti_pronti(tr, giri, auto, pista, cartella_piste):
 
 
 def costruisci(tr, giri, cartella_piste, carriera=None, setup=None, rete=None, versione="", adesso=None,
-               carriere=None, ultimo_gioco="", nota_giochi="", profilo=None):
+               carriere=None, ultimo_gioco="", nota_giochi="", profilo=None, allenamento=None):
     """Un pacchetto solo, ma ogni pista, setup e carriera porta il suo gioco: il telefono mostra solo quello scelto."""
     adesso = adesso or time.time()
     piste, viste, per_gioco = [], set(), {}
@@ -74,7 +74,7 @@ def costruisci(tr, giri, cartella_piste, carriera=None, setup=None, rete=None, v
         per_gioco[gioco] = per_gioco.get(gioco, 0) + 1
     d = {"aggiornato": int(adesso), "versione": versione, "piste": piste, "carriera": carriera or {}, "setup": setup or [], "rete": rete or {},
          "carriere": carriere or {}, "ultimo_gioco": ultimo_gioco, "nota_giochi": nota_giochi,
-         "profilo": profilo or {}}
+         "profilo": profilo or {}, "allenamento": allenamento or {}}
     testo = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
     while len(testo) > MAX_BYTE and d["piste"]:      # troppo grande: si tolgono le piste meno recenti
         d["piste"].pop()

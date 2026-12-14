@@ -145,7 +145,7 @@ def pilota(s):
                 peso[k] = peso.get(k, 0) + n / float(max(1, x.get("giri") or 1))
     debole = max(peso, key=peso.get) if peso and max(peso.values()) >= 0.5 else None
     cost = [x["costanza"] for x in v[-6:] if x.get("costanza") is not None]
-    return {"sessioni": len(v), "giochi": sorted({x["gioco"] for x in v}), "debole": NOMI_DEBOLEZZE.get(debole),
+    return {"sessioni": len(v), "giochi": sorted({x["gioco"] for x in v}), "debole": NOMI_DEBOLEZZE.get(debole), "debole_k": debole,
             "consiglio": ("Il tuo punto debole, in ogni gioco: " + DEBOLEZZE[debole]) if debole else "",
             "costanza": round(sum(cost) / len(cost), 2) if cost else None}
 

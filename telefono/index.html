@@ -159,9 +159,9 @@ nav.barra .tab .badge{position:absolute;top:4px;left:calc(50% + 6px)}.badge.n::a
 </script>
 <script>
 "use strict";
-const VER='0.82.0',PCV='__VERSIONE__';
+const VER='0.83.0',PCV='__VERSIONE__';
 /* Novità: si leggono da Altro › Novità (pallino sulla voce Altro), mai sopra la Home. */
-const NOVITA=['Obiettivi più facili e a gradini: partono da ciò che fai davvero (es. «3 giri su 5 con qualche pattinamento») e non chiedono mai zero errori. Se riesci due volte salgono; se non riesci per 3 sessioni diventano più facili da soli, e durano 5-10 minuti di simulatore.','Tutto dai dati online, anche fuori casa e a PC spento: Sessioni passate (tutte, di tutti i giochi), Gare online, Confronta i giri e Richieste. Nuovo: ruota i disegni dei circuiti (Impostazioni › Rotazione circuiti, o nella scheda della pista), uguale su PC e telefono.','Richieste anche sul telefono (Altro › Richieste, con il numerino): rispondi con un tocco Sì, No o Più tardi, anche fuori casa. In «Confronta i giri» scegli tu 2, 3 o 4 giri qualsiasi, anche di giorni diversi; il cronometro viola segna il giro migliore.',
+const NOVITA=['Nuova sezione «Allenamento» (Altro › Allenamento): scegli un tema (passo gara, giro veloce, setup, frenata, punto di corda, trazione, freno e acceleratore) e vedi un esercizio di 5-10 minuti con un obiettivo misurabile. Dopo la sessione: cosa è migliorato, cosa lavorare e un solo consiglio. Schede brevi con disegno spiegano le parole della guida.','Obiettivi più facili e a gradini: partono da ciò che fai davvero (es. «3 giri su 5 con qualche pattinamento») e non chiedono mai zero errori. Se riesci due volte salgono; se non riesci per 3 sessioni diventano più facili da soli, e durano 5-10 minuti di simulatore.','Tutto dai dati online, anche fuori casa e a PC spento: Sessioni passate (tutte, di tutti i giochi), Gare online, Confronta i giri e Richieste. Nuovo: ruota i disegni dei circuiti (Impostazioni › Rotazione circuiti, o nella scheda della pista), uguale su PC e telefono.','Richieste anche sul telefono (Altro › Richieste, con il numerino): rispondi con un tocco Sì, No o Più tardi, anche fuori casa. In «Confronta i giri» scegli tu 2, 3 o 4 giri qualsiasi, anche di giorni diversi; il cronometro viola segna il giro migliore.',
  'Nuova schermata «Com’è andata»: alla fine di ogni sessione si apre da sola con i progressi, cosa abbiamo concluso, due righe dell’ingegnere e cosa fare la prossima volta. Le trovi tutte in Altro › Sessioni passate, per LMU, ACC e F1 25.',
  'Ingegnere più chiaro: capisce «ripeti» anche detto in altri modi, non taglia più le frasi lunghe, dice «non lo so» invece di inventare e ti dice subito in pista cosa cambiare dal volante (TC, freni).',
  'Setup: se usi già un setup di Simapex, lo salvi sopra con lo stesso nome (te lo dice lui).',
@@ -190,10 +190,10 @@ const ICONE={home:'<path d="M3 11l9-8 9 8v10H3z"/><path d="M9 21v-6h6v6"/>',altr
  giri:'<path d="M3 17c3 0 3-10 8-10s4 8 8 8c3 0 2-8-1-8"/>',crono:'<circle cx="12" cy="14" r="7.5"/><path d="M12 14V9.5M10 2.8h4M12 2.8v3.7M18.2 7.2l1.4-1.4"/>',richieste:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h6"/>',gare:'<path d="M5 21V4"/><path d="M5 4h14v9H5"/><path d="M12 4v9M5 8.5h14"/>'};
 /* MODELLO COMUNE: 4 voci in basso (Home prima, Altro ultima); il resto sono schermate con «Indietro». */
 const PRINC=['home','piste','carriera','altro'];
-const SEZ=PRINC.concat(['rot','comanda','collega','calendario','gare','setup','setupbox','setupv','giri','storico','imp','novita','profilo','comeandata','passate','richieste']);
+const SEZ=PRINC.concat(['rot','comanda','collega','calendario','gare','setup','setupbox','setupv','giri','storico','imp','novita','profilo','comeandata','passate','richieste','allena']);
 const TIT={home:'Home',piste:'Piste',carriera:'Carriera',altro:'Altro',comanda:'Comanda il PC',collega:'Collega il PC',calendario:'Calendario',gare:'Gare online',
- setup:'Modifiche al setup',setupbox:'Setup ai box',setupv:'Setup provati',giri:'Confronta i giri',richieste:'Richieste',storico:'Traguardi e sessioni',imp:'Impostazioni',novita:'Novità',profilo:'Profilo pilota',comeandata:'Com’è andata',passate:'Sessioni passate',rot:'Rotazione circuiti'};
-const SUB={rot:'Gira i disegni come preferisci: vale su PC e telefono.',comeandata:'La sessione appena finita, in breve.',passate:'Tutte le tue sessioni, divise per gioco.',comanda:'Tocca una domanda: l’ingegnere risponde qui e in cuffia.',setupbox:'Tutte le modifiche, in ordine come nel gioco. Spunta quelle fatte.',setup:'«Avanti» legge la modifica dopo. Fatta nel gioco? Tocca «Fatto».',
+ setup:'Modifiche al setup',setupbox:'Setup ai box',setupv:'Setup provati',giri:'Confronta i giri',richieste:'Richieste',storico:'Traguardi e sessioni',imp:'Impostazioni',novita:'Novità',profilo:'Profilo pilota',comeandata:'Com’è andata',passate:'Sessioni passate',rot:'Rotazione circuiti',allena:'Allenamento'};
+const SUB={allena:'Un tema alla volta: 5-10 minuti di simulatore.',rot:'Gira i disegni come preferisci: vale su PC e telefono.',comeandata:'La sessione appena finita, in breve.',passate:'Tutte le tue sessioni, divise per gioco.',comanda:'Tocca una domanda: l’ingegnere risponde qui e in cuffia.',setupbox:'Tutte le modifiche, in ordine come nel gioco. Spunta quelle fatte.',setup:'«Avanti» legge la modifica dopo. Fatta nel gioco? Tocca «Fatto».',
  giri:'Scegli tu i giri: anche di sessioni e giorni diversi.',richieste:'Una risposta veloce, quando hai un momento.',piste:'I tuoi tempi su ogni pista, anche a PC spento.',
  calendario:'Le sessioni in programma, prese dal PC.',gare:'Gare ACC dei prossimi giorni. «Fattibile» = nei tuoi orari.',
  carriera:SUL_PC?'Cosa fare adesso, il livello e le domande dell’ingegnere.':'Il tuo livello, i traguardi e le ultime sessioni.',
@@ -222,7 +222,7 @@ function struttura(){$('sezioni').innerHTML=SEZ.map(k=>`<section id="s-${k}" hid
  $('s-setupbox').addEventListener('change',clicSetupBox);$('s-setupbox').addEventListener('click',e=>{if(e.target.closest('button[data-sbazzera]'))clicSetupBox(e)});
  $('barra').onclick=e=>{const b=e.target.closest('.tab');if(b){Uso.tasto('barra-'+b.dataset.s);vai(b.dataset.s,true)}};
  $('indietro').onclick=()=>{Uso.tasto('indietro');indietro()};
- $('s-richieste').addEventListener('click',clicRich);$('s-giri').addEventListener('click',clicGiri);
+ $('s-richieste').addEventListener('click',clicRich);$('s-allena').addEventListener('click',clicAllena);$('s-giri').addEventListener('click',clicGiri);
  $('corpo').addEventListener('click',clicComune);ConfrontoSX.legaRot($('sezioni'),ridisegnaRot)}
 const novitaNota=()=>typeof CONS!=='undefined'&&CONS&&CONS.nota_giochi&&leggo('sx_nota_g','')!==CONS.nota_giochi?CONS.nota_giochi:'';
 const novitaNuova=()=>leggo('sx_nov','')!==VER||!!novitaNota();
@@ -236,7 +236,7 @@ function vai(s,mio){s=VECCHIE[s]||s;if(!SEZ.includes(s))s='home';
  if(cfAperto||s==='piste'){cfAperto=false;TAB=s;disegnaPiste()}
  TAB=s;if(PRINC.includes(s))BASE=s;
  SEZ.forEach(k=>$('s-'+k).hidden=k!==s);testa();if(mio)avviso('');disegnaBarra();window.scrollTo(0,0);Uso.schermata(s);
- if(s==='altro')disegnaAltro();else if(s==='profilo')disegnaProfilo();else if(s==='novita')disegnaNovita();else if(s==='imp')disegnaImp();else if(s==='collega')disegnaCollega();else if(s==='home')disegnaHome();else if(s==='setupbox')disegnaSetupBox();else if(s==='comeandata')disegnaComeAndata();else if(s==='passate')disegnaPassate();else if(s==='richieste'){disegnaRichieste();if(!SUL_PC)caricaRichieste()}else if(s==='giri'&&!SUL_PC)disegnaGiri(true);else if(s==='gare'&&!SUL_PC)caricaGare();else if(s==='rot')disegnaRot();
+ if(s==='altro')disegnaAltro();else if(s==='profilo')disegnaProfilo();else if(s==='novita')disegnaNovita();else if(s==='imp')disegnaImp();else if(s==='collega')disegnaCollega();else if(s==='home')disegnaHome();else if(s==='setupbox')disegnaSetupBox();else if(s==='comeandata')disegnaComeAndata();else if(s==='passate')disegnaPassate();else if(s==='allena')disegnaAllena();else if(s==='richieste'){disegnaRichieste();if(!SUL_PC)caricaRichieste()}else if(s==='giri'&&!SUL_PC)disegnaGiri(true);else if(s==='gare'&&!SUL_PC)caricaGare();else if(s==='rot')disegnaRot();
  if(SUL_PC){apri(s);if(s==='comanda'&&CHIAVE)Uso.inizia('chiedi-ingegnere')}
  if(mio&&SUL_PC&&leggo('sx_segui','')==='1'&&SUL_PC_SCHERMO[s])comanda({schermo:SUL_PC_SCHERMO[s],cruscotto:false})}
 function testa(){const pv=TAB==='piste'&&!cfAperto,sub=cfAperto?'':pv?dovePiste():TAB==='giri'&&GV.file?bello(GV.pista)+(GV.auto?' · '+bello(GV.auto):''):(SUB[TAB]||'');$('titolo').textContent=cfAperto?'Confronto':pv?titoloPiste():TIT[TAB];$('indietro').hidden=!cfAperto&&PRINC.includes(TAB)&&!(TAB==='piste'&&PV.c);$('sub').textContent=sub}
@@ -276,8 +276,39 @@ function disegnaAltro(){const nuova=novitaNuova(),r=(go,t,x)=>`<button class="vr
  $('s-altro').innerHTML=`<button class="vriga" data-az="tutorial" data-u="come-funziona">Come funziona<span>›</span></button>
  <button class="vriga" data-go="novita">Novità<span>${nuova?'<i class="punto"></i> nuove ':''}›</span></button>${r('imp','Impostazioni')}
  <button class="vriga" data-go="richieste">Richieste<span>${nRich()?'<i class="badge">'+nRich()+'</i> ':''}›</span></button>
- <div class="cg">Altre cose</div>${r('passate','Sessioni passate')}${r('calendario','Calendario')}${r('setupbox','Setup ai box')}${SUL_PC?r('setup','Modifiche al setup'):''}${r('setupv','Setup provati')}${r('giri','Confronta i giri')}${r('gare','Gare online')}${SUL_PC?r('storico','Traguardi e sessioni'):''}
+ <div class="cg">Altre cose</div>${r('allena','Allenamento')}${r('passate','Sessioni passate')}${r('calendario','Calendario')}${r('setupbox','Setup ai box')}${SUL_PC?r('setup','Modifiche al setup'):''}${r('setupv','Setup provati')}${r('giri','Confronta i giri')}${r('gare','Gare online')}${SUL_PC?r('storico','Traguardi e sessioni'):''}
  <p class="mu">Versione ${esc(VER)}${pcv&&pcv!=='__VERSIONE__'?' · Simapex sul PC '+esc(pcv):''}</p>`}
+/* --- ALLENAMENTO (q11): dati dal PC (consulta) o, a casa, direttamente dal PC; scelta solo a casa --- */
+
+function AllenaHtml(d,schede,o){o=o||{};const e=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ if(!d||!d.temi||!d.temi.length)return '<div class="card"><h2>Allenamento</h2><p class="mu">Gli esercizi arrivano dal PC: apri Simapex a casa e guida qualche giro.</p></div>';
+ const scheda=k=>{const s=(schede||{})[k];return s?`<details class="alle-scheda"><summary>Cos’è: ${e(s.titolo)}</summary><svg viewBox="0 0 160 90" width="100%" style="max-width:260px;display:block;margin:6px 0" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">${s.svg}</svg><ol style="margin:0;padding-left:1.2em">${s.righe.map(r=>'<li>'+e(r)+'</li>').join('')}</ol></details>`:''};
+ let h='';const u=d.ultimo;
+ if(u)h+=`<div class="card"><h2>Com’è andata: ${e(u.titolo)}</h2><p class="mu" style="margin:0 0 6px">${e(u.quando)} · ${e(u.pista)} · ${u.giri} giri</p>
+  <p style="margin:0 0 6px"><b>${u.raggiunto?'Obiettivo raggiunto.':'Obiettivo non ancora raggiunto.'}</b> ${e(u.misura)}</p>
+  ${u.migliorato&&u.migliorato.length?'<p class="mu" style="margin:6px 0 2px">È migliorato</p><ul style="margin:0;padding-left:1.2em">'+u.migliorato.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>':''}
+  ${u.lavorare&&u.lavorare.length?'<p class="mu" style="margin:6px 0 2px">Da lavorare</p><ul style="margin:0;padding-left:1.2em">'+u.lavorare.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul>':''}
+  <p style="margin:8px 0 0"><b>Un consiglio:</b> ${e(u.consiglio)}</p><p class="mu" style="margin:6px 0 0">${e(u.gradino||'')}</p></div>`;
+ h+='<div class="card"><h2>Scegli cosa allenare</h2><p class="mu" style="margin:0">Un tema alla volta: 5-10 minuti di simulatore.</p></div>';
+ d.temi.forEach(t=>{const sel=d.scelta===t.tema,ap=o.aperto===t.tema||(sel&&!o.aperto);
+  h+=`<div class="card" ${sel?'style="border-color:var(--ar,#f90)"':''}><button class="vriga alle-tema" data-alle="${e(t.tema)}" style="width:100%;text-align:left"><b>${e(t.titolo)}</b><span>${sel?'scelto ':''}${ap?'▾':'›'}</span></button><p class="mu" style="margin:4px 0 0">${e(t.breve)}</p>`;
+  if(ap)h+=`<div style="margin-top:8px"><p style="margin:0 0 4px"><b>${e(t.nome_pista)}</b> · ${t.minuti} minuti · ${t.giri} giri</p>
+   <p style="margin:4px 0"><b>Cosa fare:</b> ${e(t.fare)}</p><p style="margin:4px 0"><b>Obiettivo:</b> ${e(t.obiettivo)}</p>
+   ${t.perche?'<p class="mu" style="margin:4px 0">'+e(t.perche)+'</p>':''}<p class="mu" style="margin:4px 0">Come misuro: ${e(t.misura)}</p>${scheda(t.scheda)}
+   ${o.puoScegliere?`<button class="${sel?'':'pri'} largo" data-alle-scegli="${e(t.tema)}" style="margin-top:8px">${sel?'Scelto: guida e poi guarda qui':'Scegli questo allenamento'}</button>`
+   :'<p class="mu" style="margin:6px 0 0">Per farlo misurare, scegli l’esercizio da Simapex sul PC (a casa).</p>'}</div>`;
+  h+='</div>'});
+ h+=`<div class="card"><h2>Schede brevi</h2>${['frenata','corda','trazione','pedali','sottosterzo','costanza','qualifica','setup'].map(k=>scheda(k)).join('')}</div>`;
+ return h}
+
+let ALLENA={d:null,aperto:'',g:''};
+async function disegnaAllena(){const el=$('s-allena');if(!el)return;const G=giocoOra();let d=null;
+ if(SUL_PC){try{d=await api('/api/allenamento?g='+encodeURIComponent(G))}catch(x){d=null}}
+ if(!d&&typeof CONS!=='undefined'&&CONS&&CONS.allenamento)d=Object.assign({},CONS.allenamento[G]||{},{schede:CONS.allenamento_schede||{}});
+ ALLENA.d=d;ALLENA.g=G;metti(el,AllenaHtml(d,d&&(d.schede&&Object.keys(d.schede).length?d.schede:(typeof CONS!=='undefined'&&CONS&&CONS.allenamento_schede)||{}),{puoScegliere:SUL_PC,aperto:ALLENA.aperto}))}
+function clicAllena(ev){const b=ev.target.closest('[data-alle],[data-alle-scegli]');if(!b)return;
+ if(b.dataset.alle){ALLENA.aperto=ALLENA.aperto===b.dataset.alle?'':b.dataset.alle;$('s-allena').dataset.h='';disegnaAllena();return}
+ if(SUL_PC)api('/api/allenamento',{g:ALLENA.g||giocoOra(),tema:b.dataset.alleScegli}).then(()=>{ALLENA.aperto=b.dataset.alleScegli;$('s-allena').dataset.h='';disegnaAllena()}).catch(()=>informa('Il PC non risponde.'))}
 function disegnaNovita(){const nota=novitaNota();
  $('s-novita').innerHTML=`<div class="card"><h2>Versione ${esc(VER)}</h2><ul style="margin:0;padding-left:1.2em">${(nota?[nota]:[]).concat(NOVITA).map(x=>'<li style="margin:.5em 0">'+esc(x)+'</li>').join('')}</ul></div>`;
  scrivo('sx_nov',VER);if(nota)scrivo('sx_nota_g',nota);disegnaBarra()}

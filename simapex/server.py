@@ -17,7 +17,7 @@ from .stile import RegistroStile, ruota_bloccata
 from . import box_radio, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
-from . import confronto, consulta, rete, giochi, profilo
+from . import allenamento, confronto, consulta, rete, giochi, profilo
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -1125,6 +1125,9 @@ def _contesto_radio():
             fatti.append("FRENATE E CURVE (errori che si ripetono, misurati): " + " | ".join(errori))
         es = carriera.stato(cart, gioco, list(misure().giri), nome, live=st)["scuola"]["ora"]
         fatti.append("ESERCIZIO DI OGGI: %s (%d su %d). %s" % (es["titolo"], es["fatti"], es["servono"], es["testa"]))
+        riga = allenamento.per_radio(cart, gioco)
+        if riga:
+            fatti.append(riga)
     except Exception:
         scrivi_log("radio AI: contesto incompleto: " + traceback.format_exc().splitlines()[-1])
     titolo = radio_ai.titolo_memoria(nome, st.get("nome_pista") or st.get("pista"), st.get("nome_auto") or st.get("auto"))
@@ -1303,6 +1306,32 @@ def in_pista_ora():
     return bool(stato_breve().get("in_pista"))
 
 
+def _punto_debole():
+    try:
+        return carriera.pilota(carriera.carica(cartella_dati())).get("debole_k")
+    except Exception:
+        return None
+
+
+def _tracce_di(auto, pista):
+    return tracce_giri().carica(auto, pista).get("giri") or []
+
+
+def allenamento_tutti(giri, controlla=True):
+    """Allenamento (q11): per ogni gioco gli esercizi pronti. Si valuta l'esercizio scelto solo a PC fermo (qui si arriva solo fuori pista)
+    e solo con giri fermi da almeno un minuto, cioè a fine sessione. Mai durante la guida: non rallenta il gioco."""
+    cart, out, debole = cartella_dati(), {}, _punto_debole()
+    for gg in giochi.GIOCHI:
+        try:
+            mio = giochi.filtra(giri, gg)
+            if controlla and mio and time.time() - (mio[-1].get("ts") or 0) > 60:
+                allenamento.controlla(cart, gg, mio, _tracce_di)
+            out[gg] = allenamento.per_telefono(cart, gg, mio, debole, con_schede=False)
+        except Exception:
+            scrivi_log("allenamento: " + traceback.format_exc().splitlines()[-1])
+    return out
+
+
 def consulta_ora():
     """Pacchetto da consultare, costruito al massimo ogni 30 secondi e mai mentre si guida (si serve l'ultimo, se c'e)."""
     if in_pista_ora():
@@ -1320,9 +1349,11 @@ def consulta_ora():
         except Exception:
             setup = []
         ultimo = giochi.di(giri[-1]) if giri else ""
+        allena = allenamento_tutti(giri)
         _cache_consulta["d"] = consulta.costruisci(tracce_giri(), giri, os.path.join(cartella_dati(), "piste"), carriere.get(ultimo) or {}, setup,
                                                    info_rete(False), VERSIONE, carriere=carriere, ultimo_gioco=ultimo,
-                                                   nota_giochi=nota_dati(cartella_dati()), profilo=profilo_ora())
+                                                   nota_giochi=nota_dati(cartella_dati()), profilo=profilo_ora(), allenamento=allena)
+        _cache_consulta["d"]["allenamento_schede"] = allenamento.SCHEDE      # le schede brevi con il disegno, una volta sola
         try:      # «Setup ai box» (0.79): l'ultimo setup di ogni gioco, da guardare sul telefono anche a PC spento
             _cache_consulta["d"]["setup_box"] = {gg: box_squadra().scheda_box(gg) for gg in giochi.GIOCHI}
         except Exception:
@@ -1731,10 +1762,13 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"premuto": _ptt.premuto}), "application/json")
             elif self.path.startswith("/api/dafare"):
                 self._invia(200, json.dumps(vista_squadra(gioco_da(self.path))), "application/json")
+            elif self.path.startswith("/api/allenamento"):
+                g = gioco_da(self.path) or carriera.LMU
+                self._invia(200, json.dumps(allenamento.per_telefono(cartella_dati(), g, giri_di(g), _punto_debole())), "application/json")
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -2257,6 +2291,15 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/allenamento":
+            try:
+                x = self._corpo_json()
+                g = giochi.normalizza(str(x.get("g") or "")[:40]) or carriera.LMU
+                allenamento.scegli(cartella_dati(), g, str(x.get("tema") or "")[:20], giri_di(g), punto_debole=_punto_debole())
+                self._invia(200, json.dumps(dict(allenamento.per_telefono(cartella_dati(), g, giri_di(g), _punto_debole()), ok=True)), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/carriera":
             try:
                 x = self._corpo_json()
@@ -2389,9 +2432,9 @@ class GestoreRete(Gestore):
     locale = False
     LIBERI = ("/m", "/m/", "/m/manifest.json", "/m/icona-192.png", "/m/icona-512.png", "/api/m/ping", "/confronto.js", "/m/confronto.js", "/favicon.ico")
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
-              "/api/coach", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni")
+              "/api/coach", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
-               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/richieste/risposta", "/api/rotazioni")
+               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento")
 
     def _controlla(self, metodo):
         from urllib.parse import parse_qs, urlparse
