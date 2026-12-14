@@ -299,3 +299,9 @@ body.cruscotto .g-carb .tempi{grid-template-columns:repeat(4,1fr)}body.cruscotto
 .rich.dopo{opacity:.6}.rich.fatta{border-color:var(--line,#333)}
 
 #temaChip{position:fixed;right:.6em;top:.5em;z-index:30;background:rgba(0,0,0,.75);border:1px solid var(--ac);border-radius:999px;padding:.2em .8em;font-size:.85em;color:#fff;pointer-events:none}
+
+/* 0.86.0 modalità silenziosa */
+.silBtn.on{border-color:var(--ac);background:var(--ac-bg,#2b1a10);color:#fff}
+#silCrusc{display:none;position:fixed;left:8px;top:8px;z-index:30;font-size:.8em;opacity:.5}
+body.cruscotto #silCrusc{display:block}body.cruscotto.silenzioso #silCrusc{opacity:.8}
+body.silenzioso #radioTxt,body.silenzioso #temaChip,body.silenzioso #micBadge{display:none!important}

@@ -753,9 +753,20 @@ ptt.ATTIVA["f"] = lambda: _scorciatoie.attiva
 _ptt.extra = lambda: _scorciatoie.parla
 _radio = radio.Radio(log=lambda m: scrivi_log(m), voce=lambda t: sintetizza_voce(t),
                      finestra_viva=lambda: time.time() - _ultima_richiesta[0] < 3)
-_ptt.alla_pressione = lambda: (_radio.premuto(), radio_scalda())
+def silenzioso():
+    """0.86.0: modalità silenziosa (lezioni, chiamate): solo cruscotto e registrazione, niente voce, bip, radio e consigli."""
+    if _silenzio[0] is None:
+        try:
+            _silenzio[0] = bool(carica_impostazioni().get("silenzioso"))
+        except Exception:
+            _silenzio[0] = False
+    return bool(_silenzio[0])
+
+
+_silenzio = [None]
+_ptt.alla_pressione = lambda: None if silenzioso() else (_radio.premuto(), radio_scalda())
 # se F11 è anche il tasto radio scelto vale sempre: niente avviso «tasti spenti»
-_scorciatoie.parla_spenta = lambda: _ptt.tasto != 1000 + scorciatoie.TASTI["parla"][0] and _radio.subito(lambda: _radio.avvisa("spenti"))
+_scorciatoie.parla_spenta = lambda: not silenzioso() and _ptt.tasto != 1000 + scorciatoie.TASTI["parla"][0] and _radio.subito(lambda: _radio.avvisa("spenti"))
 
 
 def _gioco_ora():
@@ -1728,6 +1739,7 @@ class Gestore(BaseHTTPRequestHandler):
                 d["radio_fine"] = misure().fine
                 d["annuncio"] = box_squadra().annuncio
                 d["radio_avviso"] = _avvisi.msg
+                d["silenzioso"] = silenzioso()
                 d["funzioni"] = funzioni()
                 d["radio_ai"] = bool(chiave_radio())
                 d["ptt"] = _ptt.premuto
@@ -1776,7 +1788,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -2016,6 +2028,18 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False, "errore": "Non sono riuscito a cambiare."}), "application/json")
+        elif self.path == "/api/silenzioso":
+            try:
+                on = bool(self._corpo_json().get("on"))
+                imp = carica_impostazioni()
+                imp["silenzioso"] = on
+                salva_impostazioni(imp)
+                _silenzio[0] = on
+                scrivi_log("modalità silenziosa " + ("accesa" if on else "spenta"))
+                self._invia(200, json.dumps({"ok": True, "on": on}), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/ptt":
             try:
                 n = int(self._corpo_json().get("tasto", 0))
