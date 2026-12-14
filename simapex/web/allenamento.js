@@ -21,3 +21,21 @@ function AllenaHtml(d,schede,o){o=o||{};const e=t=>String(t==null?'':t).replace(
   h+='</div>'});
  h+=`<div class="card"><h2>Schede brevi</h2>${['frenata','corda','trazione','pedali','sottosterzo','costanza','qualifica','setup'].map(k=>scheda(k)).join('')}</div>`;
  return h}
+
+/* Scelta a voce del tema (q11, 3b): «lavoriamo sul passo gara», «adesso giro veloce», «voglio imparare a guidare».
+   cm = frase già in minuscolo e senza accenti. Ritorna l'id del tema, «guida» (sceglie il sottotema da solo) o "".
+   Serve una parola d'invito (lavoriamo, adesso, voglio...) così una domanda all'ingegnere («come sono i freni») non cambia il tema. */
+function AllenaTemaVoce(cm){cm=String(cm||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+ if(!cm||cm.split(' ').length>9)return '';
+ if(!/\b(lavor\w*|allen\w*|passiamo|passare|adesso|ora|facciamo|proviamo|provare|concentr\w*|voglio|vorrei|cambia\w*|imparare|impariamo|studiamo)\b/.test(cm))return '';
+ if(/\b(imparare|impariamo|imparo)\b.*\bguid\w*|\bguidare meglio\b|\btecnica di guida\b|\bguida base\b/.test(cm))return 'guida';
+ if(/\b(freno e (acceleratore|gas)|gas e freno|acceleratore|pedali|uso dei pedali)\b/.test(cm))return 'pedali';
+ if(/\b(corda|punto di corda|apice)\b/.test(cm))return 'corda';
+ if(/\b(trazione|uscita|uscite)\b/.test(cm))return 'trazione';
+ if(/\b(frenata|frenate|frenare|staccata|staccate)\b/.test(cm))return 'frenata';
+ if(/\b(setup|assetto)\b/.test(cm))return 'setup';
+ if(/\b(giro (veloce|secco|lanciato)|qualifica|qualifiche|giro di qualifica)\b/.test(cm))return 'veloce';
+ if(/\b(passo|ritmo|costanza)\b/.test(cm)&&!/\bpassi\b/.test(cm))return 'passo';
+ if(/\bgara\b/.test(cm)&&/\b(lavor\w*|allen\w*|concentr\w*)\b/.test(cm))return 'passo';
+ return ''}
+if(typeof module!=='undefined')module.exports={AllenaTemaVoce};

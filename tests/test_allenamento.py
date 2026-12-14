@@ -20,6 +20,17 @@ def storico(n=12):
 
 
 class TestAllenamento(unittest.TestCase):
+    def test_imparare_a_guidare_sceglie_il_sottotema_e_si_puo_cambiare(self):
+        with tempfile.TemporaryDirectory() as d:
+            e = A.scegli(d, LMU, "guida", storico(), adesso=5000, punto_debole="pattina")
+            self.assertEqual((e["tema"], e["area"]), ("trazione", "Imparare a guidare"))
+            self.assertEqual(A.per_telefono(d, LMU, storico())["area"], "Imparare a guidare")
+            self.assertEqual(A.scegli(d, LMU, "guida", storico(), adesso=5100)["tema"], "frenata")      # senza punto debole: frenata
+            e = A.scegli(d, LMU, "passo", storico(), adesso=5200)                                     # «adesso passo gara»
+            self.assertEqual(e["tema"], "passo")
+            self.assertNotIn("area", e)
+            self.assertIsNone(A.per_telefono(d, LMU, storico())["area"])
+
     def test_ogni_tema_ha_un_esercizio_breve_e_misurabile(self):
         for e in A.proposte(LMU, storico()):
             self.assertLessEqual(e["minuti"], 12 if e["tema"] == "setup" else 10)

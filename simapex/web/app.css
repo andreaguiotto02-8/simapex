@@ -297,3 +297,5 @@ body.cruscotto .g-carb .tempi{grid-template-columns:repeat(4,1fr)}body.cruscotto
 /* q09: cronometro viola = giro migliore (disegnato da zero: cerchio, lancetta, pulsante) */
 .crono{display:inline-block;width:1.05em;height:1.05em;vertical-align:-.17em;fill:none;stroke:#b05cff;stroke-width:2.4;stroke-linecap:round}
 .rich.dopo{opacity:.6}.rich.fatta{border-color:var(--line,#333)}
+
+#temaChip{position:fixed;right:.6em;top:.5em;z-index:30;background:rgba(0,0,0,.75);border:1px solid var(--ac);border-radius:999px;padding:.2em .8em;font-size:.85em;color:#fff;pointer-events:none}

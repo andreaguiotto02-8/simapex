@@ -343,6 +343,9 @@ def scuola_usura(giri):
 # ---------- stato su disco ----------
 def scegli(cartella, gioco, tema, giri, adesso=None, punto_debole=None):
     """Otto sceglie un tema: l'esercizio viene ricordato con i giri di partenza. I giri fatti dopo contano."""
+    area = None
+    if tema == "guida":         # «imparare a guidare»: sceglie da solo il sottotema (il suo punto debole, altrimenti la frenata)
+        tema, area = TEMA_DA_DEBOLEZZA.get(punto_debole, "frenata"), "Imparare a guidare"
     if tema not in {t["id"] for t in TEMI}:
         return None
     adesso = adesso or time.time()
@@ -350,6 +353,8 @@ def scegli(cartella, gioco, tema, giri, adesso=None, punto_debole=None):
     g = d.setdefault(gioco, {})
     e = esercizio(tema, gioco, giri, gradino(d, gioco, tema), punto_debole)
     g["scelta"] = dict(e, da=int(adesso))
+    if area:
+        g["scelta"]["area"] = area
     _scrivi(cartella, d)
     return g["scelta"]
 
@@ -394,6 +399,8 @@ def controlla(cartella, gioco, giri, tracce=None, adesso=None):
     r.update(quando=time.strftime("%d/%m %H:%M", time.localtime(adesso or time.time())), titolo=e["titolo"], pista=e["nome_pista"])
     g["ultimo"] = r
     g["scelta"] = dict(esercizio(e["tema"], gioco, giri, g["gr"][e["tema"]]), da=int(dopo[-1]["ts"]))
+    if e.get("area"):
+        g["scelta"]["area"] = e["area"]
     _scrivi(cartella, d)
     return r
 
@@ -402,7 +409,7 @@ def per_telefono(cartella, gioco, giri, punto_debole=None, con_schede=True):
     """Tutto quello che serve alla schermata «Allenamento» (PC e telefono): temi con l'esercizio pronto, la scelta, l'ultimo risultato, le schede."""
     d = _leggi(cartella)
     g = d.get(gioco) or {}
-    return {"gioco": gioco, "temi": proposte(gioco, giri, d, punto_debole), "scelta": (g.get("scelta") or {}).get("tema"), "ultimo": g.get("ultimo"),
+    return {"gioco": gioco, "temi": proposte(gioco, giri, d, punto_debole), "scelta": (g.get("scelta") or {}).get("tema"), "area": (g.get("scelta") or {}).get("area"), "ultimo": g.get("ultimo"),
             "schede": SCHEDE if con_schede else {}}
 
 
