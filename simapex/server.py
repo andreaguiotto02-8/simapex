@@ -14,7 +14,7 @@ from . import squadra, aggiorna, analisi, assistente, assistente_f1, claude_api,
 from . import circuito, classi, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import box_radio, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
+from . import box_radio, cruscotto, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal
@@ -1669,6 +1669,8 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"online": False, "eventi": []}), "application/json")
         elif p == "/api/m/livelli":       # q17: tempi della community (copia locale; senza rete va bene l'ultima)
             self._invia(200, json.dumps(livelli.per_schermo(cartella_dati()), separators=(",", ":")), "application/json")
+        elif p in ("/api/cruscotto", "/api/m/cruscotto"):       # q21: il cruscotto scelto da Otto (una lettura di un piccolo file)
+            self._invia(200, json.dumps(cruscotto.carica(cartella_dati())), "application/json")
         elif p == "/api/rotazioni":       # q10: rotazione dei disegni dei circuiti, una per pista
             self._invia(200, json.dumps(rotazioni.leggi(cartella_dati()), ensure_ascii=False), "application/json")
         elif p == "/api/confronto/elenco":
@@ -1843,7 +1845,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/cruscotto.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -2500,6 +2502,18 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": True, "assegnati": imp["assegnati"]}), "application/json")
             except Exception:
                 self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path in ("/api/cruscotto", "/api/m/cruscotto"):
+            try:
+                d = cruscotto.applica(cartella_dati(), self._corpo_json() if int(self.headers.get("Content-Length") or 0) <= 20000 else None)
+                if d is None:
+                    self._invia(400, json.dumps({"ok": False}), "application/json")
+                else:
+                    if not self.locale:
+                        _vista.cambia({"aggiorna": 1}, da="tel")      # il PC rilegge la scelta fatta dal telefono
+                    self._invia(200, json.dumps(dict(d, ok=True)), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(400, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/rotazioni":
             try:
                 x = self._corpo_json()
@@ -2567,7 +2581,7 @@ class GestoreRete(Gestore):
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
               "/api/coach", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
-               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
+               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/cruscotto", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
 
     def _controlla(self, metodo):
         from urllib.parse import parse_qs, urlparse
@@ -2600,7 +2614,7 @@ class GestoreRete(Gestore):
         if not (u.path in ok if metodo == "POST" else any(u.path == x or u.path.startswith(x) for x in ok)):
             self._invia(403, "non permesso", "text/plain")
             return False
-        if metodo == "POST" and u.path.startswith("/api/m/") and u.path not in ("/api/m/vista", "/api/m/uso"):
+        if metodo == "POST" and u.path.startswith("/api/m/") and u.path not in ("/api/m/vista", "/api/m/uso", "/api/m/cruscotto"):
             self._invia(403, "non permesso", "text/plain")
             return False
         if ip not in _rete["visti"]:

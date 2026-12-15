@@ -29,7 +29,7 @@ function tvRicevi(v){const p=TV;TV=v;
   if(v.cruscotto!==p.cruscotto)cruscotto(v.cruscotto);
   if(v.segui&&!v.cruscotto&&(v.schermo!==p.schermo||v.cruscotto!==p.cruscotto||v.segui!==p.segui)&&v.schermo!==schermo){vai(v.schermo);okSchede()}
   if(v.leggi!==p.leggi||v.df_passo!==p.df_passo)tvSetup(v.df_passo,v.leggi!==p.leggi);
-  if(v.aggiorna!==p.aggiorna){if(window.disegnaDaFare)window.disegnaDaFare();if(window.disegnaAdesso)window.disegnaAdesso(true)}
+  if(v.aggiorna!==p.aggiorna){if(typeof CR!=="undefined")CR.leggi();if(window.disegnaDaFare)window.disegnaDaFare();if(window.disegnaAdesso)window.disegnaAdesso(true)}
   const b=v.box||{};
   if(b.id&&b.id!==(p.box||{}).id){if(b.cmd)azioneVolante(b.cmd);else if(b.q&&!b.r)tvRisposta(b.q,b.id)}
  }finally{tvApplico=false}}

@@ -62,7 +62,7 @@ class TelefonoSenzaIndirizziLocali(unittest.TestCase):
             self.pagina = f.read()
 
     def test_solo_il_comando_va_al_pc(self):
-        self.assertIn("const DAL_PC=s=>s==='comanda';", self.pagina)
+        self.assertIn("const DAL_PC=s=>s==='comanda'||s==='cruscotto';", self.pagina)
         self.assertNotIn("192.168.1", self.pagina)
         # gare, giri, sessioni passate e rotazione si leggono dai dati online
         for pezzo in ("scarica('pc/gare.json')", "scarica('pc/giri/indice.json')", "scarica('pc/rotazioni.json')", "function tutteSessioni()"):

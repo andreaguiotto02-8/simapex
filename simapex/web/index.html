@@ -18,6 +18,7 @@
   <button data-s="dafare" class="princ">Setup da fare</button>
   <span class="navsep">Mentre guidi</span>
   <button data-s="guida">Guida</button>
+  <button data-s="crusc">Personalizza cruscotto</button>
   <button data-s="pista">Ingegnere</button>
   <button data-s="volante">Volante</button>
   <span class="navsep">Dopo e altro</span>
@@ -112,21 +113,26 @@
   </div>
 </section>
 <section id="s-guida" class="schermo" hidden>
- <div class="guida">
-  <div class="w g-gomme" data-f="gomme" data-t="Gomme">
+ <div class="cr-barra" id="crBarra"><span class="mu">Cruscotto:</span><span id="crScelta" class="cr-scelta"></span><button id="crPers" class="pri">⚙ Personalizza cruscotto</button></div>
+ <div class="guida" id="guidaGrid">
+  <div class="w g-gomme" data-w="gomme" data-f="gomme" data-t="Gomme">
    <div class="gomme4" id="gomme4"></div>
   </div>
-  <div class="w g-marcia" data-f="acc" data-t="Dati in diretta">
+  <div class="w g-marcia" data-w="marcia" data-f="acc" data-t="Marcia">
    <div class="marcia" id="gMarcia">N</div>
+  </div>
+  <div class="w g-vel" data-w="velocita" data-f="acc" data-t="Velocità">
    <div class="vel"><b id="gVel">0</b><span>km/h</span></div>
+  </div>
+  <div class="w g-rpm" data-w="giri" data-f="acc" data-t="Giri motore">
    <div class="rpm"><div id="gRpm"></div><i id="gRpmN"></i></div>
   </div>
-  <div class="w g-pedali" data-f="acc" data-t="Pedali e sterzo">
+  <div class="w g-pedali" data-w="pedali" data-f="acc" data-t="Pedali e sterzo">
    <div class="ped"><div class="barra"><div id="pFreno" class="rosso"></div></div><span>Freno</span></div>
    <div class="ped"><div class="barra"><div id="pGas" class="verde"></div></div><span>Gas</span></div>
    <div class="sterzo"><div class="sbarra"><i id="pSterzo"></i></div><span>Sterzo</span></div>
   </div>
-  <div class="w g-giri" data-f="giri" data-t="Tempi">
+  <div class="w g-giri" data-w="tempi" data-f="giri" data-t="Tempi">
    <div class="tempi">
     <div><span>Giro in corso</span><b id="tAttuale">—</b></div>
     <div><span>Ultimo</span><b id="tUltimo">—</b></div>
@@ -134,15 +140,15 @@
     <div><span>Giro n.</span><b id="tGiro">0</b></div>
    </div>
   </div>
-  <div class="w g-delta" data-f="delta" data-t="Delta sul tuo migliore">
+  <div class="w g-delta" data-w="delta" data-f="delta" data-t="Delta sul tuo migliore">
    <span class="etic">Rispetto al tuo giro migliore</span>
    <b id="gDelta">—</b>
   </div>
-  <div class="w g-mappa" data-f="mappa" data-t="Mappa">
+  <div class="w g-mappa" data-w="mappa" data-f="mappa" data-t="Mappa">
    <svg id="gMappa" viewBox="0 0 300 300"></svg>
    <span class="vuoto" id="gMappaV">La mappa si disegna dopo un giro pulito.</span>
   </div>
-  <div class="w g-carb" data-f="carburante" data-t="Carburante">
+  <div class="w g-carb" data-w="carburante" data-f="carburante" data-t="Carburante">
    <div class="tempi">
     <div><span>Carburante</span><b id="cLitri">—</b></div>
     <div><span>Consumo/giro</span><b id="cCons">—</b></div>
@@ -150,7 +156,56 @@
     <div id="cEnW" hidden><span>Energia virtuale</span><b id="cEn">—</b></div>
    </div>
   </div>
-  <div class="w g-blocco" data-f="blocchi" data-t="Blocco in frenata"><div id="gBlocco" class="blocco">BLOCCO</div></div>
+  <div class="w g-pos" data-w="posizione" data-t="Posizione e distacchi">
+   <div class="tempi">
+    <div><span>Posizione</span><b id="xPos">—</b></div>
+    <div id="xDavW"><span>Davanti</span><b id="xDav">—</b></div>
+    <div id="xDieW"><span>Dietro</span><b id="xDie">—</b></div>
+   </div>
+  </div>
+  <div class="w g-meteo" data-w="meteo" data-t="Meteo e temperature">
+   <div class="tempi">
+    <div><span>Aria</span><b id="xAria">—</b></div>
+    <div><span>Asfalto</span><b id="xAsf">—</b></div>
+    <div id="xMetW"><span>Cielo</span><b id="xMet">—</b></div>
+   </div>
+  </div>
+  <div class="w g-freni" data-w="freni" data-t="Freni">
+   <div class="tempi">
+    <div><span>Disco ant.</span><b id="xFrA">—</b></div>
+    <div><span>Disco post.</span><b id="xFrP">—</b></div>
+    <div id="xRipW"><span>Ripartizione</span><b id="xRip">—</b></div>
+    <div id="xAbsW"><span>ABS / TC</span><b id="xAbs">—</b></div>
+   </div>
+  </div>
+ </div>
+ <div class="w g-blocco" data-f="blocchi" data-t="Blocco in frenata"><div id="gBlocco" class="blocco">BLOCCO</div></div>
+</section>
+
+<!-- PERSONALIZZA CRUSCOTTO (q21): scegli cosa vedere e dove, con l'anteprima -->
+<section id="s-crusc" class="schermo" hidden>
+ <div class="crEd">
+  <div class="card crTesta">
+   <h2>Personalizza il cruscotto di guida</h2>
+   <p class="mu" id="crGioco"></p>
+   <div class="row" id="crVersioni" role="group" aria-label="Versioni del cruscotto"></div>
+   <p class="mu">Ogni modifica si salva da sola e vale subito. Per fare una versione tua: scrivi un nome nella casella e tocca «Salva come nuova versione».</p>
+   <div class="row"><button id="crDuplica">Salva come nuova versione</button><button id="crRinomina">Cambia nome</button><button id="crCancella" hidden>Elimina questa versione</button></div>
+  </div>
+  <div class="crCorpo">
+   <div class="crAnt"><div class="crAntTit mu">Anteprima con dati finti: trascina un riquadro per spostarlo, tira l'angolo in basso a destra per cambiarne la grandezza.</div>
+    <div class="crTela" id="crTela"><div class="guida" id="crPrev"></div></div>
+    <div class="row crAzioni"><button class="pri grande" id="crSalva">Fatto: vai alla Guida ▶</button><button id="crTorna">Torna come prima</button><button id="crAnnulla" hidden>↶ Annulla</button></div>
+    <p class="st" id="crMsg" aria-live="polite"></p></div>
+   <div class="crLato">
+    <div class="card"><h2>Cosa vedere</h2><p class="mu">Spunta i riquadri che vuoi. Si vedono solo quelli che il gioco dà davvero.</p><div id="crElenco"></div></div>
+    <div class="card"><h2>Numeri e colori</h2>
+     <div class="row"><b>Grandezza dei numeri</b><span id="crScalaV"></span></div>
+     <div class="row crScala"><button id="crMeno" aria-label="Numeri più piccoli">A−</button><input type="range" id="crScala" min="70" max="160" step="10" aria-label="Grandezza dei numeri"><button id="crPiu" aria-label="Numeri più grandi">A+</button></div>
+     <div class="row"><b>Colori</b></div><div class="row" id="crTemi" role="group" aria-label="Colori"></div>
+     <label class="row"><input type="checkbox" id="crBlocco" style="flex:none;min-width:0"> Mostra l'avviso grande «BLOCCO» quando una ruota si blocca in frenata</label></div>
+   </div>
+  </div>
  </div>
 </section>
 
@@ -364,5 +419,6 @@
 <script src="/confronto.js"></script>
 <script src="/confronto-pc.js"></script>
 <script src="/telefono-pc.js"></script>
+<script src="/cruscotto.js"></script>
 <script src="/silenzioso.js"></script>
 </body></html>
