@@ -24,6 +24,7 @@
   <button data-s="sessioni">Confronto giri</button>
   <button data-s="brief">Dati della sessione</button>
   <button data-s="community">Gare e calendario</button>
+  <button data-s="tcomm" class="solo-lmu">Tempi community</button>
   <button data-s="richieste" id="navRich">Richieste<i class="badge" id="richN" hidden>0</i></button>
   <span class="navsep">Impostare</span>
   <button data-s="giochi">Scegli il gioco</button>
@@ -229,6 +230,15 @@
  <div class="card"><h2>Gare in arrivo</h2><div id="evLista" class="mu">Carico...</div><div class="row"><button id="evAgg">Aggiorna</button></div></div>
  <div class="card"><h2>Il mio calendario</h2><div id="calLista" class="mu"></div>
   <div class="row"><input id="calQ" type="datetime-local"><input id="calT" placeholder="Cosa fai (es. Misano, 5 giri)" size="26"><button id="calAdd">Aggiungi</button><button id="calProp">Proponi la prossima</button></div></div>
+</section>
+<!-- TEMPI COMMUNITY (q17) -->
+<section id="s-tcomm" class="schermo" hidden>
+ <div class="card"><h2>Tempi community (Le Mans Ultimate)</h2><p class="mu">I tempi di riferimento di una community di piloti, divisi per pista e classe, con le fasce di livello del foglio (Alien, Competitive, Good, Midpack, Tail-ender, Offline). Accanto ai tuoi giri migliori compaiono solo percentuale e fascia.</p>
+  <div class="row"><input id="tcQ" type="search" placeholder="Cerca una pista o un’auto (es. Imola, Porsche)" size="34" autocomplete="off"></div>
+  <div class="row" id="tcClassi"></div>
+  <div class="row"><select id="tcPista" aria-label="Pista"></select></div></div>
+ <div id="tcRis"></div>
+ <p class="mu" id="tcPiede"></p>
 </section>
 <!-- PISTA: ingegnere di pista -->
 <section id="s-pista" class="schermo" hidden>

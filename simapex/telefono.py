@@ -4,7 +4,7 @@ Viene mandato al deposito dati ogni 2-3 minuti mentre Simapex è aperto (solo le
 import json
 import time
 
-from . import classi, coach, community, corso, giochi, obiettivi
+from . import classi, coach, community, corso, giochi, livelli, obiettivi
 from .telemetria import formatta_tempo
 
 FILE_DATI = "pc/telefono.json"
@@ -86,6 +86,10 @@ def costruisci(cartella, giri, versione, adesso=None):
                 "migliore_ms": mig, "migliore": formatta_tempo(mig),
                 "ultimo": formatta_tempo(lst[-1]["tempo_ms"]), "ultimi_ms": ultimi, "progressi": progressi,
                 "ultimo_ts": lst[-1].get("ts") or 0, "sessioni": ses, "deboli": punti_deboli(lst)}
+        if voce["gioco"] == giochi.LMU:      # q17: livello rispetto ai tempi della community (solo se pista e classe si abbinano con certezza)
+            lv = livelli.livello(cartella, pista, voce["classe"], auto, mig)
+            if lv:
+                voce["livello"] = lv
         nome = next((x.get("nome_auto") for x in reversed(lst) if x.get("nome_auto")), "")
         if nome:
             voce["nome_auto"] = str(nome)[:60]

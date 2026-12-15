@@ -69,12 +69,21 @@ def tutte_le_sessioni(giri):
     return list(reversed(sess))
 
 
+def _classe(s):
+    try:
+        from . import classi
+        return classi.di(next((x for x in reversed(s) if x.get("classe")), s[-1]))
+    except Exception:
+        return ""
+
+
 def elenco_sessioni(giri):
     out = []
     for s in tutte_le_sessioni(giri):
         tempi = [x["tempo_ms"] for x in s]
         out.append({"id": s[0].get("ts") or 0, "auto": s[0]["auto"], "pista": s[0]["pista"], "data": s[0].get("ts"),
                     "giri": len(s), "tipo": tipo_sessione(s), "miglior_giro": formatta_tempo(min(tempi)),
+                    "miglior_ms": min(tempi), "classe": _classe(s),
                     "blocchi": sum(len(x.get("blocchi", [])) for x in s)})
     return out
 
@@ -106,7 +115,7 @@ def crea_report(giri, gomme=None, stile=None, sessione=None):
     for _, b in blocchi:
         per_ruota[b["ruota"]] = per_ruota.get(b["ruota"], 0) + 1
     r = {"auto": s[0]["auto"], "pista": s[0]["pista"], "giri": len(s), "tipo": tipo_sessione(s),
-         "miglior_giro": formatta_tempo(migliore),
+         "miglior_giro": formatta_tempo(migliore), "miglior_ms": migliore, "classe": _classe(s),
          "media_migliori_3": formatta_tempo(sum(top) / len(top)) if top else "",
          "costanza_ms": max(x["tempo_ms"] for x in puliti) - min(x["tempo_ms"] for x in puliti) if puliti else 0,
          "giri_lenti_o_sporchi": lenti,

@@ -14,7 +14,7 @@ from . import squadra, aggiorna, analisi, assistente, assistente_f1, claude_api,
 from . import circuito, classi, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import box_radio, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
+from . import box_radio, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import allenamento, confronto, consulta, rete, giochi, profilo
@@ -1614,6 +1614,8 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"online": False, "eventi": []}), "application/json")
+        elif p == "/api/m/livelli":       # q17: tempi della community (copia locale; senza rete va bene l'ultima)
+            self._invia(200, json.dumps(livelli.per_schermo(cartella_dati()), separators=(",", ":")), "application/json")
         elif p == "/api/rotazioni":       # q10: rotazione dei disegni dei circuiti, una per pista
             self._invia(200, json.dumps(rotazioni.leggi(cartella_dati()), ensure_ascii=False), "application/json")
         elif p == "/api/confronto/elenco":
@@ -1803,7 +1805,12 @@ class Gestore(BaseHTTPRequestHandler):
                     t = dict(t, box={"x": bx["x"], "z": bx["z"]})
                 self._invia(200, json.dumps({"pista": t}), "application/json")
             elif self.path.startswith("/api/sessioni"):
-                self._invia(200, json.dumps({"sessioni": elenco_sessioni(giri_di(gioco_da(self.path)))[:50]}), "application/json")
+                el = elenco_sessioni(giri_di(gioco_da(self.path)))[:50]
+                for x in el:      # q17: livello rispetto alla community (solo Le Mans Ultimate, solo se l'abbinamento e' sicuro)
+                    lv = livelli.livello(cartella_dati(), x["pista"], x.get("classe"), x["auto"], x.get("miglior_ms")) if str(x["pista"]).startswith("lmu_") else None
+                    if lv:
+                        x["livello"] = lv
+                self._invia(200, json.dumps({"sessioni": el}), "application/json")
             elif self.path.startswith("/api/sessione?"):
                 from urllib.parse import parse_qs, urlparse
                 q = parse_qs(urlparse(self.path).query)
@@ -1813,6 +1820,9 @@ class Gestore(BaseHTTPRequestHandler):
                     sid = -1
                 det = dettaglio_sessione(registro_stile().giri, sid, registro_stile().profilo())
                 if det:
+                    lv = livelli.livello(cartella_dati(), det["pista"], det.get("classe"), det["auto"], det.get("miglior_ms")) if str(det["pista"]).startswith("lmu_") else None
+                    if lv:
+                        det["livello"] = lv
                     sess = tutte_le_sessioni(registro_stile().giri)
                     cur = next((x for x in sess if (x[0].get("ts") or 0) == sid), [])
                     prec = next((x for x in sess if x and x[0]["auto"] == det["auto"] and x[0]["pista"] == det["pista"]
@@ -2655,6 +2665,41 @@ def _invio_gare(imp, stato, ora=None):
         scrivi_log("gare per il telefono: invio non riuscito (%s)" % e)
 
 
+def _invio_livelli(imp, stato):
+    """q17: la copia dei tempi della community va nei dati privati (pc/community_lmu.json), cosi il telefono la consulta anche fuori casa.
+    Si scrive solo quando la copia e' nuova (al massimo una volta a settimana); mai mentre si guida."""
+    try:
+        d = livelli.carica(cartella_dati())
+        if not d:
+            return
+        firma = "%s|%s" % (d.get("foglio"), d.get("scaricato"))
+        if firma == stato.get("firma"):
+            return
+        invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], livelli.ONLINE,
+                          json.dumps(livelli.per_schermo(cartella_dati()), ensure_ascii=False, separators=(",", ":")),
+                          "tempi community " + time.strftime("%Y-%m-%d_%H%M"))
+        stato["firma"] = firma
+    except Exception as e:
+        scrivi_log("tempi community per il telefono: invio non riuscito (%s)" % e)
+
+
+def _aggiorna_livelli():
+    """q17: controlla il foglio della community al massimo una volta a settimana (e lo riscarica solo se e' cambiato).
+    Solo a PC fermo (mai con il gioco in pista); se la rete non c'e' resta l'ultima copia e Simapex non si accorge di niente."""
+    if _fermati.wait(90):
+        return
+    while True:
+        try:
+            if not in_pista_ora():
+                r = livelli.aggiorna(cartella_dati())
+                if r in ("aggiornato", "errore"):
+                    scrivi_log("tempi community: %s%s" % (r, " (%s)" % livelli._ultimo_errore[0] if r == "errore" else ""))
+        except Exception:
+            pass
+        if _fermati.wait(3600):
+            return
+
+
 def _invio_rete(imp, stato):
     """0.84.1: l'indirizzo del PC nella rete di casa va subito nei dati privati (pc/rete.json), cosi il telefono
     sa dove trovarlo anche se e' cambiato e si e' entrati in pista prima del primo invio. File minuscolo, solo se cambia."""
@@ -2687,6 +2732,7 @@ def _invio_telefono():
     ultima_consulta = [None]
     giri_mandati = {}
     gare = {}
+    liv = {}
     while not _fermati.wait(150):
         try:
             imp = carica_impostazioni()
@@ -2701,6 +2747,8 @@ def _invio_telefono():
                 _invio_rotazioni(imp)
             if not in_pista_ora():
                 _invio_gare(imp, gare)
+            if not in_pista_ora():
+                _invio_livelli(imp, liv)
             d = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE)
             if not d["piste"]:
                 continue
@@ -2890,6 +2938,7 @@ def main(apri_browser=True):
     threading.Thread(target=_guardiano, daemon=True).start()
     avvia_rete()
     threading.Thread(target=_invio_telefono, daemon=True).start()
+    threading.Thread(target=_aggiorna_livelli, daemon=True).start()
     threading.Thread(target=_campionatore, daemon=True).start()
     threading.Thread(target=_ciclo_conversazioni, daemon=True).start()
     _fermati.wait()

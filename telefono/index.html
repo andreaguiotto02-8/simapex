@@ -23,7 +23,7 @@ main{max-width:640px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-rig
 .card h2{margin:0 0 .4em;font-size:18px}
 .card.piano{background:var(--ac-bg);border-color:var(--ac)}.card.piano .t{font-size:20px;font-weight:600}
 .g{font-size:24px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;margin:4px 0;overflow-wrap:anywhere}
-.cr{display:flex;justify-content:space-between;gap:1em;padding:.4em .1em;border-bottom:1px solid var(--line)}
+.liv{color:var(--ac);font-weight:600}.cl .cl-a small.liv{white-space:nowrap;font-size:12.5px}.cr{display:flex;justify-content:space-between;gap:1em;padding:.4em .1em;border-bottom:1px solid var(--line)}
 .cr:last-child{border-bottom:0}.cr span{color:var(--mu);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ob{margin-top:10px}.spark{margin-top:8px;background:var(--track);border:1px solid var(--line);border-radius:10px;padding:6px}
 svg.sp2{display:block;width:100%;height:46px}
@@ -164,9 +164,9 @@ nav.barra .tab .badge{position:absolute;top:4px;left:calc(50% + 6px)}.badge.n::a
 </script>
 <script>
 "use strict";
-const VER='0.86.0',PCV='__VERSIONE__';
+const VER='0.87.0',PCV='__VERSIONE__';
 /* Novità: si leggono da Altro › Novità (pallino sulla voce Altro), mai sopra la Home. */
-const NOVITA=['Sul PC c’è il tasto «🔇 Silenzioso»: solo cruscotto e registrazione dei dati, niente voce né consigli.','Mappa della pista con i numeri delle curve (1, 2, 3... dalla partenza); «Dove perdi di più» dice vicino a quale curva. L’ingegnere usa gli stessi numeri.','Corretto «Comanda il PC»: il telefono ora trova il PC anche quando cambia indirizzo nella rete di casa.','Tempi: scegli una pista e vedi la classifica dei tuoi tempi, dal più veloce: tempo, auto, data, gomma (icona rotonda con la lettera, come in F1) e distacco; il cronometro viola segna il giro più veloce di quell’auto. Tocca un’auto per la sua scheda: giro veloce, passo gara stimato e, in poche parole, dove perdi tempo.','Tempi rifatti, a tre tocchi: Tempi › pista › auto. In alto il tuo migliore col cronometro viola, sotto le sessioni (data, miglior giro, media, giri puliti); tocca una sessione per vedere tutti i giri con la differenza dal migliore, tocca un giro per i settori. «Più recenti» e «Più veloci», ricerca della pista e «Confronta con il tuo migliore». Si legge anche senza rete.','Radio dell’ingegnere più affidabile e che capisce meglio (vedi la Novità sul PC): niente più «radio lenta», ritenta da solo.','Nuova sezione «Allenamento» (Altro › Allenamento): scegli un tema (passo gara, giro veloce, setup, frenata, punto di corda, trazione, freno e acceleratore) e vedi un esercizio di 5-10 minuti con un obiettivo misurabile. Dopo la sessione: cosa è migliorato, cosa lavorare e un solo consiglio. Schede brevi con disegno spiegano le parole della guida. Mentre guidi al PC, l’ingegnere dice una frase breve dopo il giro per aiutarti con l’obiettivo (mai in frenata, mai di fila); si spegne con «consigli spenti».','Gli obiettivi non si facilitano mai da soli: restano impegnativi ma realistici, salgono solo dopo 2 riusciti.','Obiettivi a gradini: partono da ciò che fai davvero (es. «3 giri su 5 con qualche pattinamento») e non chiedono mai zero errori. Se riesci due volte salgono; se non riesci restano uguali (niente sconti: riprova), e durano 5-10 minuti di simulatore.','Tutto dai dati online, anche fuori casa e a PC spento: Sessioni passate (tutte, di tutti i giochi), Gare online, Confronta i giri e Richieste. Nuovo: ruota i disegni dei circuiti (Impostazioni › Rotazione circuiti, o nella scheda della pista), uguale su PC e telefono.','Richieste anche sul telefono (Altro › Richieste, con il numerino): rispondi con un tocco Sì, No o Più tardi, anche fuori casa. In «Confronta i giri» scegli tu 2, 3 o 4 giri qualsiasi, anche di giorni diversi; il cronometro viola segna il giro migliore.',
+const NOVITA=['Le Mans Ultimate: accanto al giro migliore di ogni auto vedi a che livello sei rispetto ai tempi di una community di piloti (una percentuale e una parola, come «Alien» o «Competitive»). Nuova pagina «Tempi community» in Altro per consultare le fasce, anche senza rete.','Sul PC c’è il tasto «🔇 Silenzioso»: solo cruscotto e registrazione dei dati, niente voce né consigli.','Mappa della pista con i numeri delle curve (1, 2, 3... dalla partenza); «Dove perdi di più» dice vicino a quale curva. L’ingegnere usa gli stessi numeri.','Corretto «Comanda il PC»: il telefono ora trova il PC anche quando cambia indirizzo nella rete di casa.','Tempi: scegli una pista e vedi la classifica dei tuoi tempi, dal più veloce: tempo, auto, data, gomma (icona rotonda con la lettera, come in F1) e distacco; il cronometro viola segna il giro più veloce di quell’auto. Tocca un’auto per la sua scheda: giro veloce, passo gara stimato e, in poche parole, dove perdi tempo.','Tempi rifatti, a tre tocchi: Tempi › pista › auto. In alto il tuo migliore col cronometro viola, sotto le sessioni (data, miglior giro, media, giri puliti); tocca una sessione per vedere tutti i giri con la differenza dal migliore, tocca un giro per i settori. «Più recenti» e «Più veloci», ricerca della pista e «Confronta con il tuo migliore». Si legge anche senza rete.','Radio dell’ingegnere più affidabile e che capisce meglio (vedi la Novità sul PC): niente più «radio lenta», ritenta da solo.','Nuova sezione «Allenamento» (Altro › Allenamento): scegli un tema (passo gara, giro veloce, setup, frenata, punto di corda, trazione, freno e acceleratore) e vedi un esercizio di 5-10 minuti con un obiettivo misurabile. Dopo la sessione: cosa è migliorato, cosa lavorare e un solo consiglio. Schede brevi con disegno spiegano le parole della guida. Mentre guidi al PC, l’ingegnere dice una frase breve dopo il giro per aiutarti con l’obiettivo (mai in frenata, mai di fila); si spegne con «consigli spenti».','Gli obiettivi non si facilitano mai da soli: restano impegnativi ma realistici, salgono solo dopo 2 riusciti.','Obiettivi a gradini: partono da ciò che fai davvero (es. «3 giri su 5 con qualche pattinamento») e non chiedono mai zero errori. Se riesci due volte salgono; se non riesci restano uguali (niente sconti: riprova), e durano 5-10 minuti di simulatore.','Tutto dai dati online, anche fuori casa e a PC spento: Sessioni passate (tutte, di tutti i giochi), Gare online, Confronta i giri e Richieste. Nuovo: ruota i disegni dei circuiti (Impostazioni › Rotazione circuiti, o nella scheda della pista), uguale su PC e telefono.','Richieste anche sul telefono (Altro › Richieste, con il numerino): rispondi con un tocco Sì, No o Più tardi, anche fuori casa. In «Confronta i giri» scegli tu 2, 3 o 4 giri qualsiasi, anche di giorni diversi; il cronometro viola segna il giro migliore.',
  'Nuova schermata «Com’è andata»: alla fine di ogni sessione si apre da sola con i progressi, cosa abbiamo concluso, due righe dell’ingegnere e cosa fare la prossima volta. Le trovi tutte in Altro › Sessioni passate, per LMU, ACC e F1 25.',
  'Ingegnere più chiaro: capisce «ripeti» anche detto in altri modi, non taglia più le frasi lunghe, dice «non lo so» invece di inventare e ti dice subito in pista cosa cambiare dal volante (TC, freni).',
  'Setup: se usi già un setup di Simapex, lo salvi sopra con lo stesso nome (te lo dice lui).',
@@ -195,10 +195,10 @@ const ICONE={home:'<path d="M3 11l9-8 9 8v10H3z"/><path d="M9 21v-6h6v6"/>',altr
  giri:'<path d="M3 17c3 0 3-10 8-10s4 8 8 8c3 0 2-8-1-8"/>',crono:'<circle cx="12" cy="14" r="7.5"/><path d="M12 14V9.5M10 2.8h4M12 2.8v3.7M18.2 7.2l1.4-1.4"/>',richieste:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h6"/>',gare:'<path d="M5 21V4"/><path d="M5 4h14v9H5"/><path d="M12 4v9M5 8.5h14"/>'};
 /* MODELLO COMUNE: 4 voci in basso (Home prima, Altro ultima); il resto sono schermate con «Indietro». */
 const PRINC=['home','piste','carriera','altro'];
-const SEZ=PRINC.concat(['rot','comanda','collega','calendario','gare','setup','setupbox','setupv','giri','storico','imp','novita','profilo','comeandata','passate','richieste','allena']);
+const SEZ=PRINC.concat(['rot','comanda','collega','calendario','gare','setup','setupbox','setupv','giri','storico','imp','novita','profilo','comeandata','passate','richieste','allena','tcomm']);
 const TIT={home:'Home',piste:'Tempi',carriera:'Carriera',altro:'Altro',comanda:'Comanda il PC',collega:'Collega il PC',calendario:'Calendario',gare:'Gare online',
- setup:'Modifiche al setup',setupbox:'Setup ai box',setupv:'Setup provati',giri:'Confronta i giri',richieste:'Richieste',storico:'Traguardi e sessioni',imp:'Impostazioni',novita:'Novità',profilo:'Profilo pilota',comeandata:'Com’è andata',passate:'Sessioni passate',rot:'Rotazione circuiti',allena:'Allenamento'};
-const SUB={allena:'Un tema alla volta: 5-10 minuti di simulatore.',rot:'Gira i disegni come preferisci: vale su PC e telefono.',comeandata:'La sessione appena finita, in breve.',passate:'Tutte le tue sessioni, divise per gioco.',comanda:'Tocca una domanda: l’ingegnere risponde qui e in cuffia.',setupbox:'Tutte le modifiche, in ordine come nel gioco. Spunta quelle fatte.',setup:'«Avanti» legge la modifica dopo. Fatta nel gioco? Tocca «Fatto».',
+ setup:'Modifiche al setup',setupbox:'Setup ai box',setupv:'Setup provati',giri:'Confronta i giri',richieste:'Richieste',storico:'Traguardi e sessioni',imp:'Impostazioni',novita:'Novità',profilo:'Profilo pilota',comeandata:'Com’è andata',passate:'Sessioni passate',rot:'Rotazione circuiti',allena:'Allenamento',tcomm:'Tempi community'};
+const SUB={tcomm:'Tempi di riferimento di una community di piloti (Le Mans Ultimate), con le fasce di livello.',allena:'Un tema alla volta: 5-10 minuti di simulatore.',rot:'Gira i disegni come preferisci: vale su PC e telefono.',comeandata:'La sessione appena finita, in breve.',passate:'Tutte le tue sessioni, divise per gioco.',comanda:'Tocca una domanda: l’ingegnere risponde qui e in cuffia.',setupbox:'Tutte le modifiche, in ordine come nel gioco. Spunta quelle fatte.',setup:'«Avanti» legge la modifica dopo. Fatta nel gioco? Tocca «Fatto».',
  giri:'Scegli tu i giri: anche di sessioni e giorni diversi.',richieste:'Una risposta veloce, quando hai un momento.',piste:'Scegli la pista: il tuo migliore è già qui. Anche a PC spento.',
  calendario:'Le sessioni in programma, prese dal PC.',gare:'Gare ACC dei prossimi giorni. «Fattibile» = nei tuoi orari.',
  carriera:SUL_PC?'Cosa fare adesso, il livello e le domande dell’ingegnere.':'Il tuo livello, i traguardi e le ultime sessioni.',
@@ -227,7 +227,7 @@ function struttura(){$('sezioni').innerHTML=SEZ.map(k=>`<section id="s-${k}" hid
  $('s-setupbox').addEventListener('change',clicSetupBox);$('s-setupbox').addEventListener('click',e=>{if(e.target.closest('button[data-sbazzera]'))clicSetupBox(e)});
  $('barra').onclick=e=>{const b=e.target.closest('.tab');if(b){Uso.tasto('barra-'+b.dataset.s);vai(b.dataset.s,true)}};
  $('indietro').onclick=()=>{Uso.tasto('indietro');indietro()};
- $('s-richieste').addEventListener('click',clicRich);$('s-allena').addEventListener('click',clicAllena);$('s-giri').addEventListener('click',clicGiri);
+ $('s-richieste').addEventListener('click',clicRich);$('s-allena').addEventListener('click',clicAllena);$('s-giri').addEventListener('click',clicGiri);$('s-tcomm').addEventListener('click',clicTcomm);$('s-tcomm').addEventListener('input',inputTcomm);
  $('corpo').addEventListener('click',clicComune);ConfrontoSX.legaRot($('sezioni'),ridisegnaRot)}
 const novitaNota=()=>typeof CONS!=='undefined'&&CONS&&CONS.nota_giochi&&leggo('sx_nota_g','')!==CONS.nota_giochi?CONS.nota_giochi:'';
 const novitaNuova=()=>leggo('sx_nov','')!==VER||!!novitaNota();
@@ -241,7 +241,7 @@ function vai(s,mio){s=VECCHIE[s]||s;if(!SEZ.includes(s))s='home';
  if(cfAperto||s==='piste'){cfAperto=false;TAB=s;disegnaPiste()}
  TAB=s;if(PRINC.includes(s))BASE=s;
  SEZ.forEach(k=>$('s-'+k).hidden=k!==s);testa();if(mio)avviso('');disegnaBarra();window.scrollTo(0,0);Uso.schermata(s);
- if(s==='altro')disegnaAltro();else if(s==='profilo')disegnaProfilo();else if(s==='novita')disegnaNovita();else if(s==='imp')disegnaImp();else if(s==='collega')disegnaCollega();else if(s==='home')disegnaHome();else if(s==='setupbox')disegnaSetupBox();else if(s==='comeandata')disegnaComeAndata();else if(s==='passate')disegnaPassate();else if(s==='allena')disegnaAllena();else if(s==='richieste'){disegnaRichieste();if(!SUL_PC)caricaRichieste()}else if(s==='giri'&&!SUL_PC)disegnaGiri(true);else if(s==='gare'&&!SUL_PC)caricaGare();else if(s==='rot')disegnaRot();
+ if(s==='altro')disegnaAltro();else if(s==='profilo')disegnaProfilo();else if(s==='novita')disegnaNovita();else if(s==='imp')disegnaImp();else if(s==='collega')disegnaCollega();else if(s==='home')disegnaHome();else if(s==='setupbox')disegnaSetupBox();else if(s==='comeandata')disegnaComeAndata();else if(s==='passate')disegnaPassate();else if(s==='allena')disegnaAllena();else if(s==='tcomm')disegnaTcomm();else if(s==='richieste'){disegnaRichieste();if(!SUL_PC)caricaRichieste()}else if(s==='giri'&&!SUL_PC)disegnaGiri(true);else if(s==='gare'&&!SUL_PC)caricaGare();else if(s==='rot')disegnaRot();
  if(SUL_PC){apri(s);if(s==='comanda'&&CHIAVE)Uso.inizia('chiedi-ingegnere')}
  if(mio&&SUL_PC&&leggo('sx_segui','')==='1'&&SUL_PC_SCHERMO[s])comanda({schermo:SUL_PC_SCHERMO[s],cruscotto:false})}
 function testa(){const pv=TAB==='piste'&&!cfAperto,sub=cfAperto?'':pv?dovePiste():TAB==='giri'&&GV.file?bello(GV.pista)+(GV.auto?' · '+bello(GV.auto):''):(SUB[TAB]||'');$('titolo').textContent=cfAperto?'Confronto':pv?titoloPiste():TIT[TAB];$('indietro').hidden=!cfAperto&&PRINC.includes(TAB)&&!(TAB==='piste'&&PV.p);$('sub').textContent=sub}
@@ -268,7 +268,7 @@ function clicComune(e){const b=e.target.closest('button');if(!b)return;
 function azione(a){
  if(a==='tutorial')tutorial(0);
  else if(a==='aggiorna'){if(SUL_PC){caricaCose();informa('Aggiorno…')}else aggiornaOra()}
- else if(a==='riprova'){avviso('');if(SUL_PC){apri(TAB);if(!ES)collega()}else{carica();if(TAB==='gare')caricaGare()}}
+ else if(a==='riprova'){avviso('');if(SUL_PC){apri(TAB);if(!ES)collega()}else{carica();if(TAB==='gare')caricaGare();if(TAB==='tcomm')disegnaTcomm()}}
  else if(a==='ricarica')location.reload();
  else if(a==='acc')scegliGioco('ACC','mano');
  else if(a==='pubblica')location.href=PUBBLICA;
@@ -281,7 +281,7 @@ function disegnaAltro(){const nuova=novitaNuova(),r=(go,t,x)=>`<button class="vr
  $('s-altro').innerHTML=`<button class="vriga" data-az="tutorial" data-u="come-funziona">Come funziona<span>›</span></button>
  <button class="vriga" data-go="novita">Novità<span>${nuova?'<i class="punto"></i> nuove ':''}›</span></button>${r('imp','Impostazioni')}
  <button class="vriga" data-go="richieste">Richieste<span>${nRich()?'<i class="badge">'+nRich()+'</i> ':''}›</span></button>
- <div class="cg">Altre cose</div>${r('allena','Allenamento')}${r('passate','Sessioni passate')}${r('calendario','Calendario')}${r('setupbox','Setup ai box')}${SUL_PC?r('setup','Modifiche al setup'):''}${r('setupv','Setup provati')}${r('giri','Confronta i giri')}${r('gare','Gare online')}${SUL_PC?r('storico','Traguardi e sessioni'):''}
+ <div class="cg">Altre cose</div>${r('allena','Allenamento')}${r('passate','Sessioni passate')}${r('calendario','Calendario')}${r('setupbox','Setup ai box')}${SUL_PC?r('setup','Modifiche al setup'):''}${r('setupv','Setup provati')}${r('giri','Confronta i giri')}${r('gare','Gare online')}${r('tcomm','Tempi community')}${SUL_PC?r('storico','Traguardi e sessioni'):''}
  <p class="mu">Versione ${esc(VER)}${pcv&&pcv!=='__VERSIONE__'?' · Simapex sul PC '+esc(pcv):''}</p>`}
 /* --- ALLENAMENTO (q11): dati dal PC (consulta) o, a casa, direttamente dal PC; scelta solo a casa --- */
 
@@ -670,7 +670,7 @@ const gapTm=x=>'+'+(x/1000).toFixed(3);
 /* tutti i giri (con l'auto) delle voci della pista: dai file con i giri, che si leggono anche senza rete */
 function giriPista(voci){const out=[];voci.forEach(v=>{const T=tempiDa(fileTP(v.auto,v.pista));if(!T||!T.g)return;
   const best=Math.min(v.migliore_ms||1e12,...T.g.map(g=>g.t));
-  T.g.forEach(g=>out.push({k:g.k,ts:g.ts,t:g.t,mc:g.mc||'',auto:v.auto,nome:nomeAutoV(v),cl:v.cl,vel:g.t===best}))});
+  T.g.forEach(g=>out.push({k:g.k,ts:g.ts,t:g.t,mc:g.mc||'',auto:v.auto,nome:nomeAutoV(v),cl:v.cl,vel:g.t===best,lv:g.t===best?v.livello:null}))});
  return out.sort((a,b)=>a.t-b.t||b.ts-a.ts)}
 const NRIGHE=60;
 function htmlClassifica(r,G){const tutte=r.voci,classi=[...new Set(tutte.map(v=>v.cl).filter(Boolean))];if(PV.cl&&!classi.includes(PV.cl))PV.cl='';
@@ -679,11 +679,48 @@ function htmlClassifica(r,G){const tutte=r.voci,classi=[...new Set(tutte.map(v=>
  if(classi.length>1)h+=`<div class="filtri">${['',...classi].map(c=>`<button data-pcl="${esc(c)}" data-u="tempi-classe" aria-pressed="${PV.cl===c}" class="${PV.cl===c?'sel':''}">${c?esc(c):'Tutte le classi'}</button>`).join('')}</div>`;
  if(!L.length)return h+'<div class="card"><p class="mu" style="margin:0">'+(caricati?'I giri di questa pista arrivano dal PC dopo la prossima sessione.':'Scarico i tuoi giri…')+'</p></div>';
  const vis=PV.tutti?L:L.slice(0,NRIGHE);
- h+=vis.map((g,i)=>`<button class="cl" data-pa="${esc(g.auto)}" data-u="tempi-auto"><span class="cl-n num">${i+1}</span><b class="cl-t1 num${i===0?' viola':''}">${esc(ms(g.t))}</b><span class="cl-a"><b>${esc(g.nome)}</b><small>${esc(dataBreve(g.ts))}</small></span>${gommaSvg(g.mc)}<span class="cl-g num">${g.vel?crV(0)+' ':''}<b class="${g.vel?'viola':''}">${g.t===mio?'migliore':gapTm(g.t-mio)}</b></span></button>`).join('');
+ h+=vis.map((g,i)=>`<button class="cl" data-pa="${esc(g.auto)}" data-u="tempi-auto"><span class="cl-n num">${i+1}</span><b class="cl-t1 num${i===0?' viola':''}">${esc(ms(g.t))}</b><span class="cl-a"><b>${esc(g.nome)}</b><small>${esc(dataBreve(g.ts))}</small>${lvHtml(g.lv)}</span>${gommaSvg(g.mc)}<span class="cl-g num">${g.vel?crV(0)+' ':''}<b class="${g.vel?'viola':''}">${g.t===mio?'migliore':gapTm(g.t-mio)}</b></span></button>`).join('');
  if(L.length>NRIGHE)h+=`<button class="largo" style="margin-top:4px" data-ptutti="1" data-u="tempi-tutti">${PV.tutti?'Mostra solo i primi '+NRIGHE:'Mostra tutti ('+L.length+')'}</button>`;
  h+=`<p class="mu" style="margin:10px 2px 0;font-size:13px">${svg('crono','crono')} = il più veloce di quell’auto su questa pista. Gomma: S morbida, M media, H dura, I intermedia, W pioggia, A asciutto, – non registrata. Tocca un giro per la scheda dell’auto.</p>
  <button class="largo" style="margin-top:8px" data-pdet="1" data-u="tempi-dettagli">Altro su questa pista: community, setup, note</button>`;
  return h}
+
+/* =================== q17: LIVELLO E TEMPI DELLA COMMUNITY (Le Mans Ultimate) ===================
+   Fonte: foglio pubblico «Ohne Speed's - LMU laptimes spreadsheet» (dati di terzi, uso personale). Le parole delle fasce sono quelle del foglio.
+   Il livello accanto al giro migliore lo calcola il PC (percentuale + sigla); qui sotto la sezione per consultare il foglio a mano. */
+const lvTxt=l=>l?esc(Number(l.pct).toFixed(1).replace('.',','))+'% · '+esc(l.sigla):'';
+const lvHtml=l=>l?`<small class="liv">${lvTxt(l)}</small>`:'';
+const TC={d:null,cl:'',p:'',q:''};
+const tcT=x=>{const t=x/1000,m=Math.floor(t/60);return m+':'+(t-m*60).toFixed(2).padStart(5,'0')};
+const tcData=ts=>ts?new Date(ts*1000).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
+async function disegnaTcomm(){const el=$('s-tcomm');
+ if(!TC.d){try{const c=JSON.parse(leggo('sx_liv','null'));if(c&&c.classi){TC.d=c;tcDisegna()}}catch(e){}}
+ if(!TC.d)metti(el,'<p class="mu">Cerco i tempi…</p>');
+ try{const n=SUL_PC?await api('/api/m/livelli'):(leggo('sx_k','')?await scarica('pc/community_lmu.json'):null);
+  if(n&&n.classi){TC.d=n;if(!SUL_PC)scrivo('sx_liv',JSON.stringify(n));tcDisegna();return}
+  if(!TC.d)metti(el,vuoto('gare','Non ho ancora i tempi della community.',leggo('sx_k','')||SUL_PC?'Il PC li scarica da solo, una volta a settimana, quando Simapex è aperto e il gioco non è in pista.':'Incolla prima la chiave di Simapex in Impostazioni.','Riprova','data-az="riprova"'))}
+ catch(e){if(!TC.d)metti(el,vuoto('pc','Non riesco a leggere i tempi.','Controlla la rete e riprova. Dopo la prima volta li trovi anche senza rete.','Riprova','data-az="riprova"'))}}
+function tcRisultati(){const d=TC.d,R=(d.classi[TC.cl]||{})[TC.p];if(!R)return'<p class="mu">Per questa pista non ci sono tempi in questa classe.</p>';
+ const q=TC.q.trim().toLowerCase(),fasce=d.fasce||[],idx=f=>d.pct.indexOf(f.da);
+ let h=`<div class="card"><h2>${esc(TC.p)} · ${esc(TC.cl)}</h2><div class="mu" style="margin-bottom:4px">Fasce di livello del foglio e il tempo da cui iniziano</div>`
+  +fasce.map(f=>`<div class="cr"><span><b>${esc(f.nome)}</b> <small class="mu">${f.da===100?'~100%':f.da===f.a?f.da+'%':f.da+'–'+f.a+'%'}</small></span><span class="num">${esc(tcT(R.t[idx(f)]))}</span></div>`).join('')+`</div>`;
+ let A=R.auto||[];if(q){const m=A.filter(x=>x[0].toLowerCase().includes(q));if(m.length)A=m}
+ if(A.length)h+=`<div class="card"><h2>Auto di questa classe</h2><div class="mu" style="margin-bottom:4px">Il giro più veloce di ognuna nel foglio</div>${A.map(x=>`<div class="cr"><span>${esc(x[0])}</span><span class="num">${esc(tcT(x[1]))}</span></div>`).join('')}</div>`;
+ return h}
+function tcDisegna(){const d=TC.d,el=$('s-tcomm');if(!d||!d.classi)return;const cls=Object.keys(d.classi);
+ if(!TC.cl||!d.classi[TC.cl])TC.cl=d.classi.LMGT3?'LMGT3':cls[0];
+ const tutte=Object.keys(d.classi[TC.cl]||{}),q=TC.q.trim().toLowerCase();let piste=q?tutte.filter(x=>x.toLowerCase().includes(q)):tutte;if(!piste.length)piste=tutte;
+ if(!TC.p||!piste.includes(TC.p))TC.p=piste[0];
+ metti(el,`<div class="card"><label class="mu" for="tc-q">Cerca una pista o un’auto</label><input id="tc-q" type="search" autocomplete="off" value="${esc(TC.q)}" placeholder="es. Imola, Porsche">
+  <div class="filtri" style="margin-top:8px">${cls.map(c=>`<button data-tccl="${esc(c)}" data-u="tcomm-classe" aria-pressed="${c===TC.cl}" class="${c===TC.cl?'sel':''}">${esc(c)}</button>`).join('')}</div>
+  <select id="tc-p" aria-label="Pista" style="margin-top:8px">${piste.map(x=>`<option ${x===TC.p?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
+  <div id="tc-ris">${tcRisultati()}</div>
+  <p class="mu" style="font-size:13px">Fonte: ${esc(d.fonte||'')}. Foglio aggiornato il ${esc(d.foglio||'?')}; copia scaricata il ${esc(tcData(d.scaricato))}. Funziona anche senza rete. Dati di terzi, solo per uso personale.
+  <a href="${esc(d.link||'#')}" target="_blank" rel="noopener">Apri il foglio originale</a></p>`)}
+function clicTcomm(e){const b=e.target.closest('button[data-tccl]');if(b){TC.cl=b.dataset.tccl;TC.p='';$('s-tcomm').dataset.h='';tcDisegna()}}
+function inputTcomm(e){if(!TC.d)return;if(e.target.id==='tc-q'){TC.q=e.target.value;const pos=e.target.selectionStart,sel=$('tc-p');const tutte=Object.keys(TC.d.classi[TC.cl]||{}),q=TC.q.trim().toLowerCase();let pi=q?tutte.filter(x=>x.toLowerCase().includes(q)):tutte;if(!pi.length)pi=tutte;if(!pi.includes(TC.p))TC.p=pi[0];
+  sel.innerHTML=pi.map(x=>`<option ${x===TC.p?'selected':''}>${esc(x)}</option>`).join('');$('tc-ris').innerHTML=tcRisultati();$('s-tcomm').dataset.h=''}
+ else if(e.target.id==='tc-p'){TC.p=e.target.value;$('tc-ris').innerHTML=tcRisultati();$('s-tcomm').dataset.h=''}}
 /* passo gara stimato: giri puliti e costanti dalla 3ª tornata di ogni sessione in poi (gomme già usate) */
 function passoGara(T){const g=(T&&T.g)||[];if(!g.length)return null;const best=Math.min(...g.map(x=>x.t)),per={};
  g.slice().sort((a,b)=>a.ts-b.ts).forEach(x=>{(per[x.s]=per[x.s]||[]).push(x)});
@@ -696,7 +733,7 @@ function htmlSchedaAuto(r,v,G){const T=tempiDa(fileTP(v.auto,v.pista)),gg=(T&&T.
  const deb=((T&&T.sc&&T.sc.deboli)||[]).slice(),extra=(v.deboli||[]).filter(x=>!/^Costanza/.test(x)||!deb.length);
  const righe=(deb.length?deb.concat(extra.filter(x=>/bloccagg/i.test(x))):extra).slice(0,4);
  return `<div class="card tcr"><div class="mu">Giro veloce · ${esc(nomeAutoV(v))}</div><div class="g viola">${crV(1)}${esc(ms(mio))}</div>
-  <div class="mu">${bestT?esc(dataBreve(bestT.ts))+' · ':''}${gommaSvg(bestT&&bestT.mc)}${v.giri||0} giri su questa pista</div></div>
+  <div class="mu">${bestT?esc(dataBreve(bestT.ts))+' · ':''}${gommaSvg(bestT&&bestT.mc)}${v.giri||0} giri su questa pista</div>${v.livello?`<div class="mu">Livello: <b class="liv">${lvTxt(v.livello)}</b> <small>(tempi community)</small></div>`:''}</div>
  <div class="card tcr"><div class="mu">Passo gara stimato</div>${P?`<div class="g">${esc(ms(P.ms))}</div><div class="mu">+${(P.ms-mio)/1000<10?((P.ms-mio)/1000).toFixed(3):'—'} dal giro veloce · su ${P.n} giri puliti con le gomme già usate</div>`
    :`<div class="mu" style="margin-top:6px">Mi servono almeno 3 giri puliti dopo i primi 2 di una sessione di 5 giri o più.</div>`}</div>
  <div class="card"><h2>Punti deboli</h2>${righe.length?righe.map(x=>`<p style="margin:6px 0">${esc(x)}</p>`).join(''):'<p class="mu" style="margin:0">'+(T?'Servono più giri puliti con questa auto per dire dove perdi tempo.':'Scarico i tuoi giri…')+'</p>'}</div>
