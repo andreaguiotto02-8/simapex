@@ -138,6 +138,18 @@ def leggi_file(repo, token, percorso):
     return None
 
 
+def elimina_file(repo, token, percorso):
+    """Cancella un file del deposito dati (usato solo per le richieste gia' lette, es. gare condivise dal telefono). True se cancellato o gia' assente."""
+    url = "%s/repos/%s/contents/%s" % (base_api(), repo, percorso)
+    codice, info = _richiesta("GET", url, token)
+    if codice == 404:
+        return True
+    if codice != 200 or not isinstance(info, dict) or not info.get("sha"):
+        return False
+    codice, _ = _richiesta("DELETE", url, token, {"message": "letta: " + percorso.rsplit("/", 1)[-1], "sha": info["sha"]})
+    return codice in (200, 404)
+
+
 def invia_risultati(repo, token, pacchetto, diagnostica, automatico=False):
     ora = time.strftime("%Y-%m-%d_%H%M%S")
     nome = "ultimo" if automatico else ora

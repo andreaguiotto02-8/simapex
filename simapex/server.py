@@ -17,7 +17,7 @@ from .stile import RegistroStile, ruota_bloccata
 from . import box_radio, cruscotto, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
-from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal
+from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -598,6 +598,9 @@ def voci_calendario(gioco):
     if c:
         sg = [v for v in simgrid_cal.come_voci(simgrid_cal.prossime(c["gare"])) if not gioco or v["gioco"] in (gioco, simgrid_cal.ALTRO)]
         voci = sorted(voci + sg, key=lambda x: x["quando"])
+    mie = [v for v in gare_condivise.come_voci(gare_condivise.gare(cartella_dati())) if not gioco or v["gioco"] in (gioco, simgrid_cal.ALTRO)]      # q22: gare condivise
+    if mie:
+        voci = sorted(voci + mie, key=lambda x: x["quando"])
     return voci
 
 
@@ -1424,7 +1427,7 @@ def telefono_ora():
     return _cache_telefono["d"]
 
 
-def gare_tutte(forza=False):
+def gare_tutte(forza=False, consigli=None):
     """q18: gare online dei tre giochi (ACC, Le Mans Ultimate, F1 25) dal calendario pubblico di SimGrid.
     Ognuna con gioco, nome, pista, classi, ora italiana, etichetta e se Otto e' iscritto. Senza rete: l'ultima copia."""
     acc, altri, ok = calendario.eventi_tutti(cartella_dati(), forza)
@@ -1437,6 +1440,12 @@ def gare_tutte(forza=False):
     for g in (giochi.LMU, giochi.F1):
         out += gare_giochi.arricchisci(cartella_dati(), gare_giochi.filtra(altri, g))
     out = gare_giochi.con_iscrizione(cartella_dati(), out)
+    if consigli is not None:      # q22: 2-3 gare adatte, dall'elenco pubblico (gia' scaricato: nessuna rete in piu')
+        try:
+            consigli += consigli_gare.consiglia(out, registro_stile().giri)
+        except Exception:
+            scrivi_log("consigli gare: non riesco a calcolarli")
+    out = gare_condivise.unisci(out, gare_condivise.gare(cartella_dati()))      # q22: le gare condivise da Otto (iscritto), senza doppioni
     sg = simgrid_gare(forza)       # q19: le iscrizioni dell'account SimGrid collegato, senza doppioni
     if sg is not None:
         out = simgrid_cal.unisci(out, simgrid_cal.prossime(sg["gare"]))
@@ -1471,8 +1480,9 @@ def gare_ora():
     """Gare della community per il telefono; a guida in corso non si scarica niente."""
     if in_pista_ora():
         return {"occupato": True}
-    ok, ev = gare_tutte()
-    return {"online": ok, "eventi": ev}
+    cons = []
+    ok, ev = gare_tutte(consigli=cons)
+    return {"online": ok, "eventi": ev, "consigli": cons}
 
 
 def info_rete(con_chiave=True):
@@ -1944,9 +1954,11 @@ class Gestore(BaseHTTPRequestHandler):
                     if in_pista_ora():
                         self._invia(200, json.dumps({"ok": True, "occupato": True, "online": True, "eventi": []}), "application/json")
                     else:
-                        ok, ev = gare_tutte(forza="forza=1" in self.path)
+                        cons = []
+                        ok, ev = gare_tutte(forza="forza=1" in self.path, consigli=cons)
                         gq = gioco_da(self.path)
-                        self._invia(200, json.dumps({"ok": True, "online": ok, "gioco": gq, "eventi": [e for e in ev if not gq or e["gioco"] == gq]}), "application/json")
+                        self._invia(200, json.dumps({"ok": True, "online": ok, "gioco": gq, "eventi": [e for e in ev if not gq or e["gioco"] == gq],
+                                                     "consigli": [e for e in cons if not gq or e["gioco"] == gq]}), "application/json")
                 except Exception:
                     scrivi_log(traceback.format_exc())
                     self._invia(200, json.dumps({"ok": False, "eventi": []}), "application/json")
@@ -2203,6 +2215,24 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log("simgrid: salvataggio non riuscito")      # niente traceback: potrebbe contenere il link
                 self._invia(200, json.dumps({"ok": False, "errore": "Non sono riuscito a collegare SimGrid."}), "application/json")
+        elif self.path == "/api/gara-link":      # q22: «Incolla link gara» (PC e telefono a casa): legge la pagina pubblica della gara. Mai in pista.
+            try:
+                d = self._corpo_json()
+                if d.get("togli"):
+                    gare_condivise.togli(cartella_dati(), re.sub(r"\D", "", str(d.get("togli")))[:12])
+                    _cache_telefono["t"] = 0
+                    self._invia(200, json.dumps({"ok": True}), "application/json")
+                elif in_pista_ora():
+                    self._invia(200, json.dumps({"ok": False, "errore": "Sei in pista: aggiungo la gara ai box, per non pesare sul gioco."}), "application/json")
+                else:
+                    r = gare_condivise.aggiungi(cartella_dati(), [d.get("link"), d.get("testo"), d.get("titolo")])
+                    if r["ok"]:
+                        _cache_telefono["t"] = 0
+                        _gare_online_da_rimandare()
+                    self._invia(200, json.dumps(r), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False, "errore": "Non sono riuscito ad aggiungere la gara."}), "application/json")
         elif self.path == "/api/iscrizione":     # q18: «sono iscritto» a una gara online (SimGrid mostra gli iscritti solo a chi ha fatto il login)
             try:
                 d = self._corpo_json()
@@ -2581,7 +2611,7 @@ class GestoreRete(Gestore):
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
               "/api/coach", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
-               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/cruscotto", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
+               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/cruscotto", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid", "/api/gara-link")
 
     def _controlla(self, metodo):
         from urllib.parse import parse_qs, urlparse
@@ -2727,6 +2757,58 @@ def _invio_giri(imp, fatti):
 
 _rot_online = {"cambiate": True, "letto": 0.0}
 OGNI_ROT = 600          # le rotazioni scelte dal telefono arrivano al PC entro 10 minuti (subito se cambiate sul PC)
+_stato_gare = {}
+CARTELLA_GARE_CONDIVISE = "pc/gare-condivise"        # il telefono ci scrive un file per ogni link condiviso (solo il link pubblico della gara)
+ESITI_GARE_CONDIVISE = "pc/gare_condivise_esiti.json"   # cosa e' successo a ogni link, cosi' il telefono lo dice a Otto
+
+
+def _gare_online_da_rimandare():
+    """Le gare condivise sono cambiate: il prossimo giro manda subito l'elenco al telefono (senza aspettare i 30 minuti)."""
+    _stato_gare["t"] = 0
+    _stato_gare.pop("firma", None)
+    _cache_telefono["t"] = 0
+
+
+def _gare_dal_telefono(imp):
+    """q22: legge i link di gare condivisi dal telefono (pc/gare-condivise/*.json), li aggiunge, scrive l'esito e cancella i file letti.
+    Poi il controllo leggero degli orari (al massimo ogni 6 ore per campionato). Mai mentre si guida: chi chiama lo garantisce."""
+    repo, tok = imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp.get("gh_token")
+    try:
+        if gare_condivise.aggiorna(cartella_dati()):
+            _gare_online_da_rimandare()      # SimGrid ha cambiato date o piste
+    except Exception:
+        scrivi_log("gare condivise: controllo orari non riuscito")
+    if not tok:
+        return
+    try:
+        nomi = [n for n in invio.elenco_cartella(repo, tok, CARTELLA_GARE_CONDIVISE) if n.endswith(".json")]
+    except Exception:
+        return
+    if not nomi:
+        return
+    esiti = []
+    try:
+        esiti = json.loads(invio.leggi_file(repo, tok, ESITI_GARE_CONDIVISE) or "[]")
+        esiti = esiti if isinstance(esiti, list) else []
+    except Exception:
+        esiti = []
+    for n in nomi[:10]:
+        try:
+            testo = invio.leggi_file(repo, tok, CARTELLA_GARE_CONDIVISE + "/" + n)
+            d = json.loads(testo) if testo else {}
+            r = gare_condivise.aggiungi(cartella_dati(), [d.get("link"), d.get("testo"), d.get("titolo")])
+        except Exception:
+            r = {"ok": False, "nome": "", "gare": 0, "errore": "Non sono riuscito a leggere quel link."}
+        esiti.append({"file": n[:80], "ok": bool(r["ok"]), "nome": r.get("nome", ""), "gare": r.get("gare", 0), "errore": r.get("errore", ""), "ora": int(time.time())})
+        if r["ok"]:
+            _gare_online_da_rimandare()
+        if r["errore"] and "internet" in r["errore"]:
+            esiti.pop()       # senza rete si riprova al prossimo giro: il file resta
+            continue
+        invio.elimina_file(repo, tok, CARTELLA_GARE_CONDIVISE + "/" + n)
+    invio.carica_file(repo, tok, ESITI_GARE_CONDIVISE, json.dumps(esiti[-12:], ensure_ascii=False), "gare condivise: esiti")
+
+
 OGNI_GARE = 1800        # le gare online per il telefono: al massimo ogni 30 minuti
 
 
@@ -2758,10 +2840,10 @@ def _invio_gare(imp, stato, ora=None):
         d = gare_ora()
         if d.get("occupato") or (not d.get("online") and not d.get("eventi")):
             return
-        firma = json.dumps(d.get("eventi"), sort_keys=True)
+        firma = json.dumps([d.get("eventi"), d.get("consigli")], sort_keys=True)
         if firma == stato.get("firma") and ora - stato.get("scritto", 0) < 6 * 3600:
             return
-        testo = json.dumps({"aggiornato": int(ora), "online": bool(d.get("online")), "eventi": d.get("eventi") or []},
+        testo = json.dumps({"aggiornato": int(ora), "online": bool(d.get("online")), "eventi": d.get("eventi") or [], "consigli": d.get("consigli") or []},
                            ensure_ascii=False, separators=(",", ":"))
         invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], "pc/gare.json", testo,
                           "gare online " + time.strftime("%Y-%m-%d_%H%M"))
@@ -2836,7 +2918,6 @@ def _invio_telefono():
     errore = [0]
     ultima_consulta = [None]
     giri_mandati = {}
-    gare = {}
     liv = {}
     while not _fermati.wait(150):
         try:
@@ -2848,12 +2929,14 @@ def _invio_telefono():
             if in_pista_ora():      # linea rossa: mentre si guida non si calcola e non si manda niente
                 continue
             _invio_rete(imp, rete_stato)
+            if not in_pista_ora():
+                _gare_dal_telefono(imp)      # q22: gare condivise dal telefono (menu Condividi) e controllo leggero degli orari
             _invio_consulta(imp, ultima_consulta)
             _invio_giri(imp, giri_mandati)
             if not in_pista_ora():
                 _invio_rotazioni(imp)
             if not in_pista_ora():
-                _invio_gare(imp, gare)
+                _invio_gare(imp, _stato_gare)
             if not in_pista_ora():
                 _invio_livelli(imp, liv)
             d = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE)

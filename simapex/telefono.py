@@ -124,11 +124,18 @@ def costruisci(cartella, giri, versione, adesso=None):
 
 def _gare_simgrid(cartella):
     """q19: le gare dell'account SimGrid collegato (dall'ultima copia, niente rete). Il link non c'e' mai qui."""
+    out = []
     try:
         from . import simgrid_cal
-        return simgrid_cal.come_voci(simgrid_cal.prossime(simgrid_cal.copia(cartella)["gare"]))
+        out += simgrid_cal.come_voci(simgrid_cal.prossime(simgrid_cal.copia(cartella)["gare"]))
     except Exception:
-        return []
+        pass
+    try:      # q22: le gare condivise da Otto (pagine pubbliche di SimGrid; nessun dato personale oltre al fatto che e' iscritto)
+        from . import gare_condivise
+        out += gare_condivise.come_voci(gare_condivise.gare(cartella))
+    except Exception:
+        pass
+    return out
 
 
 def carica_calendario(cartella):

@@ -65,6 +65,7 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--tx);font:clamp(15px,1.15vw,22px)/1.4 system-ui,Segoe UI,Arial,sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;color:var(--tx);background:var(--btn);border:1px solid var(--line);border-radius:10px;padding:.45em .9em;cursor:pointer}
+a.bott{display:inline-block;font:inherit;color:var(--tx);background:var(--btn);border:1px solid var(--line);border-radius:10px;padding:.3em .8em;text-decoration:none;font-size:.9em}
 button.pri{background:var(--ac);border-color:var(--ac);color:#fff}button.ok{background:var(--ok-bg);border-color:var(--ok-line)}button.ko{background:var(--ko-bg);border-color:var(--ko-line)}button.sel{outline:2px solid var(--tx)}
 input,select,textarea{font:inherit;color:var(--tx);background:var(--pan2);border:1px solid var(--line);border-radius:8px;padding:.45em .6em;min-width:0}
 textarea{width:100%;resize:vertical}select{width:100%}
