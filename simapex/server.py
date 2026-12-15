@@ -17,7 +17,7 @@ from .stile import RegistroStile, ruota_bloccata
 from . import box_radio, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
-from . import allenamento, confronto, consulta, rete, giochi, profilo
+from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -1414,12 +1414,27 @@ def telefono_ora():
     return _cache_telefono["d"]
 
 
+def gare_tutte(forza=False):
+    """q18: gare online dei tre giochi (ACC, Le Mans Ultimate, F1 25) dal calendario pubblico di SimGrid.
+    Ognuna con gioco, nome, pista, classi, ora italiana, etichetta e se Otto e' iscritto. Senza rete: l'ultima copia."""
+    acc, altri, ok = calendario.eventi_tutti(cartella_dati(), forza)
+    out = []
+    for e in calendario.filtra(acc):
+        e["gioco"] = giochi.ACC
+        e["id"] = (e.get("link") or "").rstrip("/").rsplit("/", 1)[-1]
+        e["pista"], e["classi"] = "", []
+        out.append(e)
+    for g in (giochi.LMU, giochi.F1):
+        out += gare_giochi.arricchisci(cartella_dati(), gare_giochi.filtra(altri, g))
+    return ok, gare_giochi.con_iscrizione(cartella_dati(), out)
+
+
 def gare_ora():
     """Gare della community per il telefono; a guida in corso non si scarica niente."""
     if in_pista_ora():
         return {"occupato": True}
-    ev, ok = calendario.eventi(cartella_dati())
-    return {"online": ok, "eventi": calendario.filtra(ev)}
+    ok, ev = gare_tutte()
+    return {"online": ok, "eventi": ev}
 
 
 def info_rete(con_chiave=True):
@@ -1886,10 +1901,12 @@ class Gestore(BaseHTTPRequestHandler):
                     self._invia(200, json.dumps({"ok": False}), "application/json")
             elif self.path.startswith("/api/eventi"):
                 try:
-                    ev, ok = calendario.eventi(cartella_dati(), forza="forza=1" in self.path)
-                    gq = gioco_da(self.path)
-                    solo_acc = gq not in ("", giochi.ACC)      # il calendario della community è di ACC
-                    self._invia(200, json.dumps({"ok": True, "online": ok, "solo_acc": solo_acc, "eventi": [] if solo_acc else calendario.filtra(ev)}), "application/json")
+                    if in_pista_ora():
+                        self._invia(200, json.dumps({"ok": True, "occupato": True, "online": True, "eventi": []}), "application/json")
+                    else:
+                        ok, ev = gare_tutte(forza="forza=1" in self.path)
+                        gq = gioco_da(self.path)
+                        self._invia(200, json.dumps({"ok": True, "online": ok, "gioco": gq, "eventi": [e for e in ev if not gq or e["gioco"] == gq]}), "application/json")
                 except Exception:
                     scrivi_log(traceback.format_exc())
                     self._invia(200, json.dumps({"ok": False, "eventi": []}), "application/json")
@@ -2118,6 +2135,14 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False, "errore": "Non riesco a salvare."}), "application/json")
+        elif self.path == "/api/iscrizione":     # q18: «sono iscritto» a una gara online (SimGrid mostra gli iscritti solo a chi ha fatto il login)
+            try:
+                d = self._corpo_json()
+                gare_giochi.segna_iscritto(cartella_dati(), re.sub(r"\D", "", str(d.get("id", "")))[:12], bool(d.get("si")))
+                self._invia(200, json.dumps({"ok": True}), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/calendario":
             try:
                 d = self._corpo_json()

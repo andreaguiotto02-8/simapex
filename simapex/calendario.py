@@ -112,7 +112,14 @@ def _f(cartella, nome):
 
 
 def eventi(cartella, forza=False):
-    """Scarica il calendario (cache 3 ore). Se la rete non va usa l'ultima copia."""
+    """Scarica il calendario (cache 3 ore). Se la rete non va usa l'ultima copia. Solo le gare ACC (come prima)."""
+    acc, _, ok = eventi_tutti(cartella, forza)
+    return acc, ok
+
+
+def eventi_tutti(cartella, forza=False):
+    """(gare ACC, gare di Le Mans Ultimate e F1 25, scaricato_ok): una sola pagina scaricata, cache 3 ore, senza rete l'ultima copia (q18)."""
+    from . import gare_giochi
     p = _f(cartella, "community_eventi.json")
     cache = {}
     try:
@@ -120,20 +127,21 @@ def eventi(cartella, forza=False):
             cache = json.load(f)
     except Exception:
         pass
-    if not forza and cache.get("t") and time.time() - cache["t"] < 3 * 3600:
-        return cache.get("eventi", []), True
+    if not forza and cache.get("t") and "altri" in cache and time.time() - cache["t"] < 3 * 3600:
+        return cache.get("eventi", []), cache.get("altri", []), True
     try:
         req = urllib.request.Request(URL_CALENDARIO, headers={"User-Agent": "Mozilla/5.0 Simapex"})
         with urllib.request.urlopen(req, timeout=20) as r:
-            ev = parse(r.read(8000000).decode("utf-8", "replace"))
-        if ev:
+            testo = r.read(8000000).decode("utf-8", "replace")
+        ev, altri = parse(testo), gare_giochi.parse(testo)
+        if ev or altri:
             os.makedirs(cartella, exist_ok=True)
             with open(p, "w", encoding="utf-8") as f:
-                json.dump({"t": time.time(), "eventi": ev}, f, ensure_ascii=False)
-            return ev, True
+                json.dump({"t": time.time(), "eventi": ev, "altri": altri}, f, ensure_ascii=False)
+            return ev, altri, True
     except Exception:
         pass
-    return cache.get("eventi", []), False
+    return cache.get("eventi", []), cache.get("altri", []), False
 
 
 # ---- calendario personale ----
