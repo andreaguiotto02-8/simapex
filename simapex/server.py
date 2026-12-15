@@ -17,7 +17,7 @@ from .stile import RegistroStile, ruota_bloccata
 from . import box_radio, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
-from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi
+from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -589,6 +589,16 @@ def giri_di(gioco):
 
 def _gioco_voce(x):
     return giochi.normalizza(x.get("gioco")) or giochi.LMU
+
+
+def voci_calendario(gioco):
+    """Calendario personale di un gioco + le gare dell'account SimGrid collegato (sola lettura, dall'ultima copia: niente rete qui)."""
+    voci = giochi.filtra(calendario.carica(cartella_dati()), gioco, _gioco_voce)
+    c = simgrid_cal.copia(cartella_dati()) if carica_impostazioni().get("simgrid_ical") else None
+    if c:
+        sg = [v for v in simgrid_cal.come_voci(simgrid_cal.prossime(c["gare"])) if not gioco or v["gioco"] in (gioco, simgrid_cal.ALTRO)]
+        voci = sorted(voci + sg, key=lambda x: x["quando"])
+    return voci
 
 
 _lunghezze = {}
@@ -1426,7 +1436,35 @@ def gare_tutte(forza=False):
         out.append(e)
     for g in (giochi.LMU, giochi.F1):
         out += gare_giochi.arricchisci(cartella_dati(), gare_giochi.filtra(altri, g))
-    return ok, gare_giochi.con_iscrizione(cartella_dati(), out)
+    out = gare_giochi.con_iscrizione(cartella_dati(), out)
+    sg = simgrid_gare(forza)       # q19: le iscrizioni dell'account SimGrid collegato, senza doppioni
+    if sg is not None:
+        out = simgrid_cal.unisci(out, simgrid_cal.prossime(sg["gare"]))
+    return ok, out
+
+
+def simgrid_gare(forza=False, rete_ok=True):
+    """q19: gare personali dal calendario SimGrid collegato. None se non e' collegato. Mai la rete a guida in corso
+    (allora l'ultima copia); il link non esce da qui e non finisce mai nel registro."""
+    link = carica_impostazioni().get("simgrid_ical")
+    if not link:
+        return None
+    try:
+        if rete_ok and not in_pista_ora():
+            return simgrid_cal.aggiorna(cartella_dati(), link, forza)
+        return simgrid_cal.copia(cartella_dati())
+    except Exception:
+        return simgrid_cal.copia(cartella_dati())
+
+
+def simgrid_stato():
+    """Per le schermate: collegato o no, quante gare, quando e' stato letto. MAI il link."""
+    imp = carica_impostazioni()
+    if not imp.get("simgrid_ical"):
+        return {"collegato": False}
+    c = simgrid_cal.copia(cartella_dati())
+    return {"collegato": True, "ok": c["ok"] or (not c["errore"] and not c["controllato"]), "errore": c["errore"], "controllato": c["controllato"],
+            "gare": len(simgrid_cal.prossime(c["gare"]))}
 
 
 def gare_ora():
@@ -1911,7 +1949,9 @@ class Gestore(BaseHTTPRequestHandler):
                     scrivi_log(traceback.format_exc())
                     self._invia(200, json.dumps({"ok": False, "eventi": []}), "application/json")
             elif self.path.startswith("/api/calendario"):
-                self._invia(200, json.dumps({"ok": True, "voci": giochi.filtra(calendario.carica(cartella_dati()), gioco_da(self.path), _gioco_voce)}), "application/json")
+                self._invia(200, json.dumps({"ok": True, "voci": voci_calendario(gioco_da(self.path))}), "application/json")
+            elif self.path.startswith("/api/simgrid"):
+                self._invia(200, json.dumps(dict(simgrid_stato(), ok=True)), "application/json")
             elif self.path.startswith("/api/coach"):
                 try:
                     g = giri_di(gioco_da(self.path))
@@ -2135,6 +2175,32 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False, "errore": "Non riesco a salvare."}), "application/json")
+        elif self.path == "/api/simgrid":        # q19: collega / scollega il calendario personale SimGrid. Il link resta solo nelle impostazioni del PC
+            try:
+                d = self._corpo_json()
+                imp = carica_impostazioni()
+                if d.get("scollega"):
+                    imp.pop("simgrid_ical", None)
+                    salva_impostazioni(imp)
+                    simgrid_cal.scollega(cartella_dati())
+                    self._invia(200, json.dumps(dict(simgrid_stato(), ok=True)), "application/json")
+                    return
+                link = simgrid_cal.normalizza_link(d.get("link"))
+                if not link:
+                    self._invia(200, json.dumps({"ok": False, "errore": "Quello non sembra il link del calendario di SimGrid: deve iniziare con https:// (o webcal://) e venire da thesimgrid.com."}), "application/json")
+                    return
+                r = simgrid_cal.aggiorna(cartella_dati(), link, forza=True)      # prima si prova: si salva solo un link che funziona
+                if not r["ok"]:
+                    simgrid_cal.scollega(cartella_dati())
+                    self._invia(200, json.dumps({"ok": False, "errore": r["errore"] or "Non riesco a leggere quel calendario."}), "application/json")
+                    return
+                imp["simgrid_ical"] = link
+                salva_impostazioni(imp)
+                _cache_telefono["t"] = 0         # il telefono rivede subito il Calendario
+                self._invia(200, json.dumps(dict(simgrid_stato(), ok=True)), "application/json")
+            except Exception:
+                scrivi_log("simgrid: salvataggio non riuscito")      # niente traceback: potrebbe contenere il link
+                self._invia(200, json.dumps({"ok": False, "errore": "Non sono riuscito a collegare SimGrid."}), "application/json")
         elif self.path == "/api/iscrizione":     # q18: «sono iscritto» a una gara online (SimGrid mostra gli iscritti solo a chi ha fatto il login)
             try:
                 d = self._corpo_json()
@@ -2160,7 +2226,7 @@ class Gestore(BaseHTTPRequestHandler):
                     auto, pista = (g[-1]["auto"], g[-1]["pista"]) if g else (None, None)
                     o = obiettivi.stato(cartella_dati(), g, auto, pista, _perdita_tratto(auto, pista)) if g else None
                     calendario.proponi_prossima(cartella_dati(), auto, pista, (o or {}).get("testo", "") if isinstance(o, dict) else "", gioco=gq or giochi.LMU)
-                self._invia(200, json.dumps({"ok": True, "voci": giochi.filtra(calendario.carica(cartella_dati()), giochi.normalizza(d.get("gioco")), _gioco_voce)}), "application/json")
+                self._invia(200, json.dumps({"ok": True, "voci": voci_calendario(giochi.normalizza(d.get("gioco")))}), "application/json")
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False}), "application/json")
@@ -2499,9 +2565,9 @@ class GestoreRete(Gestore):
     locale = False
     LIBERI = ("/m", "/m/", "/m/manifest.json", "/m/icona-192.png", "/m/icona-512.png", "/api/m/ping", "/confronto.js", "/m/confronto.js", "/favicon.ico")
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
-              "/api/coach", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento")
+              "/api/coach", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
-               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento")
+               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
 
     def _controlla(self, metodo):
         from urllib.parse import parse_qs, urlparse
@@ -2761,6 +2827,8 @@ def _invio_telefono():
     while not _fermati.wait(150):
         try:
             imp = carica_impostazioni()
+            if imp.get("simgrid_ical") and not in_pista_ora():
+                simgrid_gare()      # q19: si tiene aggiornato da solo (al massimo ogni 3 ore, mai in pista), anche senza il telefono
             if not imp.get("gh_token"):
                 continue
             if in_pista_ora():      # linea rossa: mentre si guida non si calcola e non si manda niente

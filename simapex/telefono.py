@@ -119,7 +119,16 @@ def costruisci(cartella, giri, versione, adesso=None):
     for p in piste:      # piste è già dalla più recente: il primo di ogni gioco è l'ultimo guidato in quel gioco
         per_gioco.setdefault(p["gioco"], passo(p))
     return {"aggiornato": int(adesso), "versione": versione, "piste": piste, "prossimo_passo": prossimo, "prossimo_per_gioco": per_gioco,
-            "calendario": carica_calendario(cartella)}
+            "calendario": sorted(carica_calendario(cartella) + _gare_simgrid(cartella), key=lambda x: str(x.get("quando", "")))}
+
+
+def _gare_simgrid(cartella):
+    """q19: le gare dell'account SimGrid collegato (dall'ultima copia, niente rete). Il link non c'e' mai qui."""
+    try:
+        from . import simgrid_cal
+        return simgrid_cal.come_voci(simgrid_cal.prossime(simgrid_cal.copia(cartella)["gare"]))
+    except Exception:
+        return []
 
 
 def carica_calendario(cartella):
