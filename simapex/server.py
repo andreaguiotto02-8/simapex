@@ -18,7 +18,7 @@ from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, 
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google
-from . import tutor, regolazioni_lmu
+from . import tutor, regolazioni_lmu, impara, memoria_ing
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -120,6 +120,18 @@ def _file_richieste():
     return os.path.join(cartella_dati(), "richieste.json")
 
 
+def proposte_ingegnere():
+    """q29: proposte nate dall'apprendimento dell'ingegnere, come domande Si/No in «Richieste» (non stanno nel file delle richieste)."""
+    try:
+        return [{"id": p["id"][:60], "titolo": p["titolo"][:160], "tipo": "idea", "riga": False, "passi": []}
+                for p in tutor.Tutor(os.path.join(cartella_dati(), "tutor.json")).imparato().get("proposte") or []][-MAX_PROPOSTE_ING:]
+    except Exception:
+        return []
+
+
+MAX_PROPOSTE_ING = 3
+
+
 def carica_richieste():
     try:
         with open(_file_richieste(), "r", encoding="utf-8") as f:
@@ -127,13 +139,17 @@ def carica_richieste():
         if isinstance(d, dict):
             d.setdefault("lista", [])
             d.setdefault("risposte", {})
+            d["lista"] = [r for r in d["lista"] if not str(r.get("id", "")).startswith("ing-")]
+            aperte = [p for p in proposte_ingegnere() if p["id"] not in d["risposte"]]
+            d["lista"] = d["lista"] + aperte
             return d
     except Exception:
         pass
-    return {"lista": [], "risposte": {}, "t": 0}
+    return {"lista": proposte_ingegnere(), "risposte": {}, "t": 0}
 
 
 def salva_richieste(d):
+    d = dict(d, lista=[r for r in d.get("lista", []) if not str(r.get("id", "")).startswith("ing-")])
     with open(_file_richieste(), "w", encoding="utf-8") as f:
         json.dump(d, f, ensure_ascii=False)
 
@@ -552,6 +568,7 @@ def box_squadra():
         _squadra[0].al_confermato = lambda gioco, nome: corso.salva_setup(cartella_dati(), gioco, nome)
         _squadra[0].consumo = consumo_per_giro
         _squadra[0].storico = storico_benzina      # q28b: consumo, energia e passo per la benzina della sessione
+        _squadra[0].ricordo = lambda info, passi: memoria_dati().ricordo(info, passi)      # q29: «l'altra volta a Imola avevi...»
     return _squadra[0]
 
 
@@ -1175,6 +1192,11 @@ def tutor_dati():
     return tutor.Tutor(_file_radio("tutor.json"))
 
 
+def memoria_dati():
+    """q29: cosa Otto ha detto nelle sessioni passate (problemi dell'auto, preferenze). Solo sul PC."""
+    return memoria_ing.MemoriaIng(_file_radio("memoria_ing.json"))
+
+
 def tutor_momento(m=None):
     """Momento in cui e' successo qualcosa: box o pista, giro, tipo di sessione, gioco e pista (dal gioco, non dalla finestra)."""
     st = _lettore.stato()
@@ -1198,6 +1220,7 @@ def tutor_setup_guida(c):
     try:      # la sensazione resta in nota per il setup dei box, come quando risponde l'IA
         if risp["sensazioni"]:
             box_squadra().sensazione(st, risp["sensazioni"])
+            memoria_dati().problema(st, risp["sensazioni"], c.get("testo") if c.get("testo") not in regolazioni_lmu.PROBLEMI else "")
     except Exception:
         scrivi_log("tutor: sensazione non salvata: " + traceback.format_exc().splitlines()[-1])
     return {"ok": True, "testo": risp["testo"], "problema": risp["problema"], "fase": risp["fase"], "chiede_fase": risp.get("chiede_fase", False)}
@@ -1234,6 +1257,13 @@ def _contesto_radio():
         riga = allenamento.per_radio(cart, gioco)
         if riga:
             fatti.append(riga)
+        try:      # q29: cosa Otto ha detto altre volte su questa auto e pista, cosa e' gia' stato provato, cosa preferisce, modi di dire imparati
+            fatti += memoria_dati().per_radio(st, box_squadra().passi_di(st), tutor_dati().livello())
+            modi = tutor_dati().stato()["modi"][-8:]
+            if modi:
+                fatti.append("MODI DI DIRE IMPARATI (frasi che prima non capivi): " + "; ".join("«%s» = %s" % (m["n"], m["i"].replace("_", " ")) for m in modi))
+        except Exception:
+            scrivi_log("memoria ingegnere: " + traceback.format_exc().splitlines()[-1])
         fatti.append("LIVELLO RADIO scelto da Otto: " + {"meno": "PARLA MENO (una frase sola, solo l'essenziale)", "piu": "PARLA DI PIU (puoi spiegare il perche in una frase)"}.get(tutor_dati().livello(), "normale"))
     except Exception:
         scrivi_log("radio AI: contesto incompleto: " + traceback.format_exc().splitlines()[-1])
@@ -1256,6 +1286,8 @@ def radio_azioni(st, v, in_pista):
             sq.annulla()
             return
         annotato = sq.sensazione(st, v.get("sensazione") or [])
+        if annotato:
+            memoria_dati().problema(st, v.get("sensazione") or [], v.get("capito") or "")
         if not in_pista and (v.get("azione") == "prepara_setup" or annotato and v.get("tipo") != "domanda"):
             sq.prepara_ora(st)
     except Exception:
@@ -1325,6 +1357,10 @@ def radio_ai_eventi(wav, info):
                     if v.get(k):
                         voce[k] = v[k]
                 radio_azioni(st, v, in_pista)
+                try:
+                    memoria_dati().preferenza(v.get("capito"))
+                except Exception:
+                    pass
                 _ultima_risposta.clear()
                 _ultima_risposta.update(t=time.time(), tipo=v["tipo"], radio=v["radio"])
                 if v["tipo"] == "non_capito":
@@ -1976,7 +2012,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/cruscotto.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -2091,6 +2127,8 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps(dict(gcal_stato(), ok=True)), "application/json")
             elif self.path == "/api/tutor":
                 self._invia(200, json.dumps(dict(tutor_dati().stato(), ok=True)), "application/json")
+            elif self.path == "/api/migliora":      # q29: «L'ingegnere migliora» (solo numeri e conteggi, nessuna frase)
+                self._invia(200, json.dumps(dict(impara.migliora(tutor_dati().imparato()), ok=True, ricordi=memoria_dati().riepilogo())), "application/json")
             elif self.path.startswith("/api/coach"):
                 try:
                     g = giri_di(gioco_da(self.path))
@@ -2516,8 +2554,14 @@ class Gestore(BaseHTTPRequestHandler):
                 if not k:
                     self._invia(200, json.dumps({"ok": False, "errore": "Prima collega Claude (chiave API) nelle Impostazioni."}), "application/json")
                 else:
-                    r = ingegnere.rispondi(k, c.get("domanda"), c.get("dati") if isinstance(c.get("dati"), dict) else {}, bool(c.get("piano")),
-                                           setup_lmu=c.get("modo") == "setup_lmu")
+                    dd = c.get("dati") if isinstance(c.get("dati"), dict) else {}
+                    try:      # q29: cosa Otto ha detto altre volte su questa auto e pista
+                        info = {x: dd.get(x) for x in ("gioco", "auto", "pista", "nome_pista")}
+                        memo = memoria_dati().per_radio(info, box_squadra().passi_di(info), tutor_dati().livello()) if dd.get("collegato") else []
+                    except Exception:
+                        memo = []
+                    r = ingegnere.rispondi(k, c.get("domanda"), dd, bool(c.get("piano")), setup_lmu=c.get("modo") == "setup_lmu",
+                                           storia=c.get("storia"), momento=c.get("momento") if c.get("momento") in ("pista", "box") else None, memoria=memo)
                     self._invia(200, json.dumps({"ok": True, "risposta": r}), "application/json")
             except RuntimeError as e:
                 self._invia(200, json.dumps({"ok": False, "errore": str(e)}), "application/json")
@@ -3302,9 +3346,42 @@ def controlla_conversazioni(ora=None):
         scrivi_log("radio: analisi di fine sessione non riuscita, riprovo: " + str(e)[:200])
 
 
+_impara_stato = {"prossima": 0.0, "errore": ""}
+
+
+def controlla_impara(ora=None):
+    """q29: a sessione finita (gioco chiuso, mai in pista) l'ingegnere impara: numeri, correzioni sicure, nuovi modi di capire, proposte."""
+    ora = ora or time.time()
+    try:
+        if ora < _impara_stato["prossima"]:
+            return None
+        st = _lettore.stato()
+        collegato = bool(st.get("collegato"))
+        if collegato and not st.get("in_box") and (st.get("velocita") or 0) >= 5:
+            return None
+        T = tutor_dati()
+        imp = T.imparato()
+        righe, giud, nonc = impara.da_imparare(T, conversazioni.leggi(_file_radio("radio_ai.jsonl")), imp.get("fino_a", 0))
+        eventi = impara._eventi_ora(righe, giud, nonc)
+        if not eventi or not impara.pronta(eventi, collegato, False, ora):
+            return None
+        v = impara.impara(T, righe, giud, nonc, chiave_radio(), ora)
+        _impara_stato["prossima"] = ora + 60
+        if v.get("gemini") is False:
+            _impara_stato["prossima"] = ora + impara.RIPROVA_SECONDI
+        scrivi_log("ingegnere impara: %s domande, capite %s%%, %d modi nuovi" % (v["domande"], v["pct"], v["modi_nuovi"]))
+        return v
+    except Exception:
+        _impara_stato["errore"] = traceback.format_exc().splitlines()[-1][:200]
+        _impara_stato["prossima"] = ora + impara.RIPROVA_SECONDI
+        scrivi_log("ingegnere impara: non riuscito, riprovo: " + _impara_stato["errore"])
+    return None
+
+
 def _ciclo_conversazioni():
     time.sleep(40)
     while True:
+        controlla_impara()
         controlla_conversazioni()
         time.sleep(60)
 

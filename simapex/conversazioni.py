@@ -141,11 +141,11 @@ Rispondi SOLO con un JSON:
  "audio": [{"id": "...", "voce": true, "parole": "...", "problema": "..."}]}"""
 
 
-def chiedi_gemini(chiave, testo, audio):
+def chiedi_gemini(chiave, testo, audio, istruzioni=None):
     parti = [{"text": testo}]
     for ident, dati in list(audio.items())[-MAX_AUDIO_ANALISI:]:
         parti += [{"text": "Registrazione id=%s:" % ident}, {"inlineData": {"mimeType": "audio/wav", "data": dati}}]
-    corpo = json.dumps({"systemInstruction": {"parts": [{"text": ISTRUZIONI}]}, "contents": [{"role": "user", "parts": parti}],
+    corpo = json.dumps({"systemInstruction": {"parts": [{"text": istruzioni or ISTRUZIONI}]}, "contents": [{"role": "user", "parts": parti}],
                         "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}}).encode("utf-8")
     base = os.environ.get("SIMAPEX_GEMINI_API", "https://generativelanguage.googleapis.com")
     for modello in MODELLI:

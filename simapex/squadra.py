@@ -529,6 +529,8 @@ class Squadra:
         self.al_confermato = None # (gioco, nome) quando il setup nuovo è in uso
         self.consumo = None       # funzione (auto, pista) -> litri a giro
         self.storico = None       # q28b: funzione (auto, pista) -> {consumo, energia, giro_s, serbatoio} dai giri salvati
+        self.ricordo = None       # q29: funzione (info, passi) -> frase «l'altra volta avevi...» o None
+        self._ricordo_ts = {}
         self.benzina_msg = None   # q28b: ultimo consiglio di benzina per la sessione che parte (testo, litri, giri)
         self._benz = None         # (chiave sessione, tempo sessione) gia' annunciata
         self._benz_ora = 0.0
@@ -703,6 +705,31 @@ class Squadra:
                 break
         self._di(righe + self._benzina(c["info"]))
 
+    def passi_di(self, info):
+        """q29: i setup provati su questa auto e pista (copia), per la memoria dell'ingegnere."""
+        with self._l:
+            c = self.d["combo"].get("%s|%s|%s" % (info.get("gioco") or ACC, info.get("auto"), info.get("pista")))
+            return [dict(p) for p in (c or {}).get("passi") or []]
+
+    def _frase_ricordo(self, c):
+        """«L'altra volta a Imola avevi sottosterzo...»: una volta ogni tanto per auto e pista, uguale se l'annuncio si rifa' subito."""
+        if not self.ricordo:
+            return []
+        k = "%s|%s|%s" % (c["info"]["gioco"], c["info"].get("auto"), c["info"].get("pista"))
+        ora = time.time()
+        prima = self._ricordo_ts.get(k)
+        if prima and 600 < ora - prima < 12 * 3600:
+            return []
+        try:
+            t = self.ricordo(c["info"], c.get("passi") or [])
+        except Exception:
+            t = None
+        if not t:
+            return []
+        if not prima or ora - prima >= 12 * 3600:
+            self._ricordo_ts[k] = ora
+        return [(t, None)]
+
     def _annuncia(self, c, pochi=False):
         gioco, f = c["info"]["gioco"], c.get("da_fare")
         c["sentito"] = False
@@ -711,7 +738,7 @@ class Squadra:
             return
         if not f:
             testo = ("Pochi giri per cambiare qualcosa: " if pochi else "") + "il setup va bene così, puoi uscire tranquillo."
-            self._di([(testo[0].upper() + testo[1:], None)] + self._benzina(c["info"]))
+            self._di(self._frase_ricordo(c) + [(testo[0].upper() + testo[1:], None)] + self._benzina(c["info"]))
             return
         righe = []
         if f.get("solo_volante"):
@@ -732,6 +759,7 @@ class Squadra:
                           % ("una modifica" if n == 1 else "%d modifiche" % n, "la" if n == 1 else "le"), 0))
         else:
             righe.append(("L'ultima prova è andata peggio: ricarica il setup %s." % nome_voce(f["carica"]), 0))
+        righe = self._frase_ricordo(c) + righe
         detto = set()
         for i, m in enumerate(f["modifiche"], 1):
             voce = m["voce"].split("> ")[-1].split(" (")[0]
@@ -1036,10 +1064,20 @@ class Squadra:
             return
         self._provati.add(k)
         c = self.d["combo"].get(k)
-        if c and (c.get("prima_fatta") or c.get("passi") or c.get("da_fare") or c.get("diagnosi")):
-            return
-        try:
-            self.partenza(info)
+        if not (c and (c.get("prima_fatta") or c.get("passi") or c.get("da_fare") or c.get("diagnosi"))):
+            try:
+                self.partenza(info)
+            except Exception:
+                pass
+        try:      # q29: prima di uscire, «l'altra volta a Imola avevi...» (una frase, solo se c'e' qualcosa da ricordare)
+            c = self.d["combo"].get(k) or self._combo(info)
+            r = self._frase_ricordo(c)
+            if r:
+                a = self.annuncio
+                if a and time.time() * 1000 - a["id"] < 600000:
+                    a["righe"] = [{"t": t, "p": p} for t, p in r] + a["righe"]
+                else:
+                    self._di(r)
         except Exception:
             pass
 

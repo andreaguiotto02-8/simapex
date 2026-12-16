@@ -26,6 +26,12 @@ def normalizza(t):
     return " ".join(re.sub(r"[^a-z# ]+", " ", t).split())
 
 
+def normalizza_semplice(t):
+    """Minuscolo e senza accenti (i numeri restano): per cercare parole in una frase detta da Otto."""
+    t = unicodedata.normalize("NFD", str(t or ""))
+    return "".join(c for c in t if not unicodedata.combining(c)).lower()
+
+
 def _momento(m):
     m = m if isinstance(m, dict) else {}
     dove = "box" if str(m.get("dove")) == "box" else "pista"
@@ -108,10 +114,31 @@ class Tutor:
                     out.append(k)
         return out[-60:]
 
+    # ---- q29: quello che l'ingegnere ha imparato dalle sessioni ----
+    def imparato(self):
+        v = self._leggi().get("imparato")
+        return v if isinstance(v, dict) else {}
+
+    def salva_imparato(self, imp):
+        with _lock:
+            d = self._leggi()
+            d["imparato"] = imp
+            self._scrivi(d)
+
+    def eventi_dopo(self, ts):
+        """(giudizi, non capite) piu' recenti di `ts`: quello che resta da imparare."""
+        d = self._leggi()
+        return ([g for g in d.get("giudizi") or [] if g.get("ts", 0) > ts], [n for n in d.get("non_capite") or [] if n.get("ts", 0) > ts])
+
+    def tutti_i_giudizi(self):
+        return list(self._leggi().get("giudizi") or [])
+
     def stato(self):
         d = self._leggi()
+        imp = d.get("imparato") if isinstance(d.get("imparato"), dict) else {}
         return {"livello": self.livello(), "corte": self.corte(), "giudizi": len(d.get("giudizi") or []),
-                "non_capite": len(d.get("non_capite") or [])}
+                "non_capite": len(d.get("non_capite") or []), "silenziate": list(imp.get("silenziate") or []),
+                "preferite": list(imp.get("preferite") or []), "modi": list(imp.get("modi") or [])}
 
     def riepilogo(self):
         """Per q29: quante frasi per giudizio e quante non capite, senza le frasi."""

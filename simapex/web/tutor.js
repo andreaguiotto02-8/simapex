@@ -42,6 +42,15 @@ function livelloDa(cm){cm=String(cm||"").replace(/^(ok |allora |senti )+/,"").tr
  if(/\b(parla|parli)\b.*\b(piu|di piu|molto|spesso)\b/.test(cm)&&!/\b(meno|poco)\b/.test(cm))return"piu";
  if(/^(parla |parli )?(normale|normalmente|come prima|livello normale|parla come prima)( grazie)?$/.test(cm)||/^(torna|tornare|ritorna) (normale|come prima)$/.test(cm))return"normale";
  return null}
+/* q29: modi di dire imparati dalle domande non capite: «modi» = [{n: frase normalizzata, q: domanda che il programma gia' capisce}].
+   Stessa frase, oppure quasi (almeno 80% di parole in comune su due o piu' parole). */
+function modoDa(cm,modi){const n=normFrase(cm);if(!n||!modi||!modi.length)return null;const t=new Set(n.split(" "));if(t.size<2)return null;
+ let q=null,bs=0;for(const m of modi){if(!m||!m.n)continue;if(m.n===n)return m.q;const u=new Set(m.n.split(" "));let i=0;t.forEach(x=>{if(u.has(x))i++});
+  const j=i/(t.size+u.size-i);if(j>bs){bs=j;q=m.q}}
+ return bs>=0.8?q:null}
+/* q29: frase da non dire piu' / da dire piu' spesso, decise dal PC dai giudizi di Otto (mai le frasi di sicurezza) */
+function zittaPerSempre(chiave,silenziate){return!!chiave&&silenziate&&silenziate.has(chiave)&&!CRITICHE.test(chiave)&&minimo(chiave)>0}
+function pausaFrase(chiave,cool,preferite){if(!chiave||!preferite||!preferite.has(chiave))return cool;return Math.round((cool==null?60000:cool)*0.5)}
 const CONFERMA_LIVELLO={meno:"Ok, parlo meno.",normale:"Ok, livello normale.",piu:"Ok, parlo di più."};
 const CONFERMA_GIUDIZIO={inutile:"Ok, non la ripeto.",troppo_lunga:"Ok, più breve.",utile:"Bene."};
 const NON_CAPITO=["Scusa, non ho capito bene. Me lo dici con altre parole?","Non ti seguo. Riprova con parole diverse.","Mi è sfuggito. Puoi dirmelo in un altro modo?","Non sono sicuro di aver capito. Lo ripeti con altre parole?"];
@@ -103,14 +112,14 @@ function tickSessione(S,u,livello,ora){const out=[];
  return out}
 function nuovoStatoSessione(prog){return{ch:null,fatte:{},rim:null,corrente:null,prog:prog||{},cambiato:false}}
 
-const PURO={LIV,minimo,ammesso,CRITICHE,SPIEGA,normFrase,accorcia,giudizioDa,livelloDa,regolazioneDa,faseDa,tickSessione,nuovoStatoSessione,soglie,minuti,
+const PURO={modoDa,zittaPerSempre,pausaFrase,LIV,minimo,ammesso,CRITICHE,SPIEGA,normFrase,accorcia,giudizioDa,livelloDa,regolazioneDa,faseDa,tickSessione,nuovoStatoSessione,soglie,minuti,
  CONFERMA_LIVELLO,CONFERMA_GIUDIZIO,NON_CAPITO};
 if(typeof module!=="undefined"&&module.exports){module.exports=PURO}
 g.TUTP=PURO;
 if(typeof document==="undefined"||typeof ING==="undefined"||typeof parla!=="function")return;
 
 /* ================= parte nella finestra ================= */
-const TUT={livello:"normale",vietate:new Set(),corte:new Set(),brevita:0,chiavi:{},sessKey:null,attesaFase:null,nc:0,ses:null};
+const TUT={livello:"normale",vietate:new Set(),silenziate:new Set(),preferite:new Set(),modi:[],inModo:false,corte:new Set(),brevita:0,chiavi:{},sessKey:null,attesaFase:null,nc:0,ses:null};
 g.TUT=TUT;TUT.imposta=l=>applicaLivello(l,true);
 const $$=id=>document.getElementById(id);
 function postJ(u,c){try{return api(u,c||{}).catch(()=>null)}catch(e){return Promise.resolve(null)}}
@@ -120,12 +129,14 @@ function applicaLivello(l,salva){if(!LIV.includes(l))return;TUT.livello=l;ING.fr
  if(salva)postJ("/api/tutor/livello",{livello:l})}
 try{const f=localStorage.getItem("simapex_freq2");if(localStorage.getItem("simapex_tut_liv")==="1"&&DAFREQ[f])applicaLivello(DAFREQ[f],false);else applicaLivello("normale",false)}catch(e){applicaLivello("normale",false)}
 /* il PC ricorda anche se la finestra viene azzerata */
-fetch("/api/tutor").then(r=>r.json()).then(j=>{if(!j||!j.ok)return;if(LIV.includes(j.livello))applicaLivello(j.livello,false);(j.corte||[]).forEach(k=>TUT.corte.add(k))}).catch(()=>{});
+fetch("/api/tutor").then(r=>r.json()).then(j=>{if(!j||!j.ok)return;if(LIV.includes(j.livello))applicaLivello(j.livello,false);(j.corte||[]).forEach(k=>TUT.corte.add(k));(j.silenziate||[]).forEach(k=>TUT.silenziate.add(k));(j.preferite||[]).forEach(k=>TUT.preferite.add(k));TUT.modi=j.modi||[]}).catch(()=>{});
 {const s=$$("ingFreq");if(s)s.addEventListener("change",e=>{const l=DAFREQ[e.target.value];if(l){TUT.livello=l;postJ("/api/tutor/livello",{livello:l})}})}
 
 /* ---- filtro: ogni frase automatica passa da qui ---- */
 const parlaO=g.parla;
 g.parla=function(chiave,testo,cool,grave){
+ if(zittaPerSempre(chiave,TUT.silenziate))return;      /* q29: segnata «inutile» piu' volte, mai «utile» */
+ cool=pausaFrase(chiave,cool,TUT.preferite);
  const gioco=ST&&ST.gioco;
  if(chiave&&/^tr(600|300|60)$/.test(chiave)&&gioco==="Le Mans Ultimate")return;      /* i tempi della sessione in LMU li dice tickSessione */
  if(chiave&&!ammesso(chiave,TUT.livello))return;
@@ -179,6 +190,8 @@ g.tutorVoce=function(cm,stretto){
  const gd=giudizioDa(cm);if(gd)return giudica(gd);
  if(TUT.attesaFase&&Date.now()-TUT.attesaFase.t<25000){const f=faseDa(cm);if(f){const p=TUT.attesaFase.problema;TUT.attesaFase=null;return regola({problema:p,fase:f})}}
  const r=regolazioneDa(cm);if(r&&(!stretto||cm.split(" ").length<=18))return regola(r);
+ /* q29: una domanda che prima non capiva e ora conosce: si risponde come alla domanda giusta */
+ if(!TUT.inModo&&typeof chiediIng==="function"){const q=modoDa(cm,TUT.modi);if(q){TUT.inModo=true;try{chiediIng(q)}finally{TUT.inModo=false}return true}}
  return false};
 
 /* ---- «non ho capito» naturale, registrato per imparare ---- */

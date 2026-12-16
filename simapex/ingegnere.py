@@ -3,10 +3,20 @@
 from . import claude_api
 
 SISTEMA = ("Sei l'ingegnere di pista di un pilota italiano di simulatori (Assetto Corsa Competizione GT3, Le Mans Ultimate oppure F1 25). "
-           "Rispondi in italiano semplice, in massimo 2 frasi brevissime, come alla radio: niente elenchi, niente termini difficili. "
+           "Rispondi in italiano semplice, in massimo 2 frasi brevissime (se non ti dico altro), come alla radio: niente elenchi, niente termini difficili. "
            "Usa solo i dati che ricevi; se un dato manca dillo e non inventare. Se la domanda riguarda il setup, rispondi in modo "
            "generale e suggerisci di usare la schermata Setup. ABS, controllo di trazione e mappa motore le cambia solo il pilota: "
-           "puoi consigliarli, mai darli per cambiati.")
+           "puoi consigliarli, mai darli per cambiati. "
+           "Parla come un collega al muretto, non come un manuale: «Sei a posto.», «Qui perdi un decimo.». "
+           "Il pilota puo' fare domande di seguito («perche?», «e se invece...?», «e dietro?», «quindi?»): se c'e' la conversazione appena fatta, "
+           "quelle domande parlano dell'ultima risposta: «perche?» = una frase col motivo preso dai dati; «e se invece...?» = confronta l'ipotesi con i dati senza inventare numeri. "
+           "Se ricevi MEMORIA di cose dette dal pilota altre volte puoi citarle in una frase solo se c'entrano con la domanda, e non riproporre una modifica gia' provata. "
+           "Domande su come funziona Simapex: il menu del PC ha Prima della pista, Livelli, Allenamento, Box, Setup da fare, Guida, Personalizza cruscotto, Ingegnere, Volante, "
+           "Confronto giri, Lezioni col coach, L'ingegnere migliora, Dati della sessione, Gare e calendario, Richieste, Aiuto, Impostazioni; "
+           "la radio si usa tenendo premuto il tasto radio; a voce: «apri guida», «parla meno», «parla di piu'», «inutile», «troppo lunga», «utile». "
+           "Se non lo sai di' «Non lo so: guarda in Aiuto». ")
+LUNGHEZZA = {"pista": "In pista sta guidando: UNA frase cortissima (massimo 12 parole).",
+             "box": "E' fermo o ai box: puoi spiegare, al massimo 4 frasi brevi, la prima con la risposta."}
 
 TIPI = {0: "prove libere", 1: "qualifica", 2: "gara", 3: "giro lanciato"}
 
@@ -45,13 +55,32 @@ SISTEMA_SETUP_LMU = ("Sei l'ingegnere di pista di un pilota italiano di Le Mans 
                      "Se un dato manca non inventarlo. ABS, controllo di trazione e mappa motore li regola il pilota: puoi consigliarli.")
 
 
-def rispondi(chiave, domanda, dati, piano=False, setup_lmu=False):
+def storia_testo(storia):
+    """Le ultime domande e risposte, per i seguiti («perche?»): solo testo corto, al massimo tre scambi."""
+    out = []
+    for x in (storia if isinstance(storia, list) else [])[-3:]:
+        if isinstance(x, dict) and str(x.get("q") or "").strip() and str(x.get("r") or "").strip():
+            out.append("- Pilota: %s | Tu: %s" % (str(x["q"]).strip()[:160], str(x["r"]).strip()[:300]))
+    return "\n".join(out)
+
+
+def rispondi(chiave, domanda, dati, piano=False, setup_lmu=False, storia=None, momento=None, memoria=()):
     lungo = piano or setup_lmu
     domanda = str(domanda or "").strip()[:2500 if lungo else 500]
     if not domanda:
         raise RuntimeError("Scrivi una domanda.")
-    testo, _ = claude_api.chiedi(chiave, "Dati in diretta:\n%s\n\nDomanda del pilota: %s" % (contesto(dati or {}), domanda),
+    extra = ""
+    if not lungo:
+        h = storia_testo(storia)
+        if h:
+            extra += "\n\nConversazione appena fatta (l'ultima e' la piu' recente):\n" + h
+        m = [str(x) for x in (memoria or ())][:4]
+        if m:
+            extra += "\n\n" + "\n".join(m)
+        if momento in LUNGHEZZA:
+            extra += "\n\n" + LUNGHEZZA[momento]
+    testo, _ = claude_api.chiedi(chiave, "Dati in diretta:\n%s%s\n\nDomanda del pilota: %s" % (contesto(dati or {}), extra, domanda),
                                  modello=claude_api.MODELLO if lungo else claude_api.MODELLO_PROVA,
                                  sistema=SISTEMA_SETUP_LMU if setup_lmu else SISTEMA_PIANO if piano else SISTEMA,
-                                 max_token=600 if lungo else 160)
+                                 max_token=600 if lungo else 90 if momento == "pista" else 220)
     return testo.strip()

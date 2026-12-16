@@ -161,7 +161,7 @@ function mostraScheda(k){try{const d=SCHEDE[k];if(!d)return;const ch="simapex_sc
  const e=document.createElement("div");e.className="scheda";e.innerHTML="<b>Novità qui</b><ol>"+d.map(x=>"<li>"+esc(x)+"</li>").join("")+"</ol>";
  const b=document.createElement("button");b.textContent="Ok";b.onclick=()=>{try{localStorage.setItem(ch,"1")}catch(x){}e.remove()};e.appendChild(b);setTimeout(()=>{if(e.isConnected)b.click()},25000);sec.insertBefore(e,sec.firstChild)}catch(e){}}
 function vai(s){schermo=s;$("titoloSes").hidden=s==="adesso"||s==="carriera"||!$("titoloSes").innerHTML;document.querySelectorAll(".schermo").forEach(x=>x.hidden=x.id!=="s-"+s);document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("act",b.dataset.s===s));document.querySelectorAll("#barra .tab").forEach(b=>{if(b.dataset.s===s)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});menuNome(s);menuChiudi();
- if(s==="tcomm")disegnaTcomm();if(s==="allena")disegnaAllena();if(s==="comandi")disegnaComandi();if(s==="pronto")disegnaPronto();mostraScheda(s);if(s==="lezioni"&&typeof disegnaLezioni==="function")disegnaLezioni();if(s==="giochi")disegnaGiochi();if(s==="sessioni")giroSessioni();if(s==="setup"){giroQuaderno();riempiAss();disegnaLmuGomme()}if(s==="brief"){disegnaBrief();disegnaCoach();disegnaObiettivo();disegnaCommunity();sincPiano();disegnaProgramma(true)}if(s==="impostazioni")disegnaNota();if(s==="community"){disegnaEventi();disegnaCal()}if(s==="richieste")disegnaRichieste();if(s==="pronto")lmuAggiorna();if(s==="pista")disegnaBox();if(s==="guida")disegnaGuida();if((s==="adesso"||s==="corso"||s==="carriera")&&window.disegnaAdesso)window.disegnaAdesso(true);if(s==="dafare"&&window.disegnaDaFare)window.disegnaDaFare()}
+ if(s==="tcomm")disegnaTcomm();if(s==="allena")disegnaAllena();if(s==="comandi")disegnaComandi();if(s==="pronto")disegnaPronto();mostraScheda(s);if(s==="lezioni"&&typeof disegnaLezioni==="function")disegnaLezioni();if(s==="migliora"&&typeof disegnaMigliora==="function")disegnaMigliora();if(s==="giochi")disegnaGiochi();if(s==="sessioni")giroSessioni();if(s==="setup"){giroQuaderno();riempiAss();disegnaLmuGomme()}if(s==="brief"){disegnaBrief();disegnaCoach();disegnaObiettivo();disegnaCommunity();sincPiano();disegnaProgramma(true)}if(s==="impostazioni")disegnaNota();if(s==="community"){disegnaEventi();disegnaCal()}if(s==="richieste")disegnaRichieste();if(s==="pronto")lmuAggiorna();if(s==="pista")disegnaBox();if(s==="guida")disegnaGuida();if((s==="adesso"||s==="corso"||s==="carriera")&&window.disegnaAdesso)window.disegnaAdesso(true);if(s==="dafare"&&window.disegnaDaFare)window.disegnaDaFare()}
 $("aiutoVai").onclick=()=>{try{localStorage.setItem("simapex_aiuto_visto","1")}catch(e){}vai("guida")};
 $("giochiLista").onclick=e=>{const b=e.target.closest("button[data-g]");if(!b)return;impostaGioco(b.dataset.g,"mano");disegnaGiochi()};
 $("giocoSel").onclick=e=>{const b=e.target.closest("button[data-g]");if(b)impostaGioco(b.dataset.g,"mano")};
@@ -516,6 +516,74 @@ setTimeout(riempiVoci,800);
 $("ingProva").onclick=()=>{const v=ING.voce;ING.voce=true;parla(null,"Prova radio. Qui è l'ingegnere di pista, mi senti?",0,true);ING.voce=v;if(!window.speechSynthesis)$("ingRis").textContent="Questo programma non ha la voce: puoi comunque leggere i messaggi qui."};
 
 /* ---------- DOMANDE ALL'INGEGNERE ---------- */
+/* ---------- q29 DIALOGO NATURALE: seguiti («perché?», «e dietro?»), situazione, «cosa faccio», risposte corte in pista ---------- */
+const DIAL={storia:[],tema:null,motivo:null,t:0};
+function ricordaDialogo(q,r){DIAL.storia.push({q:String(q).slice(0,160),r:String(r).slice(0,300),t:Date.now()});if(DIAL.storia.length>4)DIAL.storia.shift()}
+function storiaRecente(){const t=Date.now();return DIAL.storia.filter(x=>t-x.t<180000).slice(-3).map(x=>({q:x.q,r:x.r}))}
+/* stesso ordine delle regole di rispostaLocale: serve a sapere di cosa si sta parlando per un «perché?» di seguito */
+function temaDomanda(q){q=String(q||"").toLowerCase();
+ if(/perdo|perdita|costa|costo|quanto tempo.*(box|pit|sosta)|pit ?stop/.test(q))return"pit";
+ if(/distacc|davanti|chi ho/.test(q)&&!/dietro/.test(q))return"davanti";
+ if(/dietro|vantaggio|difend/.test(q))return"dietro";
+ if(/ritmo|passo|differenza|veloc/.test(q))return"passo";
+ if(/gomm|usura|pression/.test(q))return"gomme";
+ if(/carburante|benzina|serbatoio/.test(q))return"benzina";
+ if(/mete|piogg|bagnato|asciutto/.test(q))return"meteo";
+ if(/posizion|che sono|in che/.test(q))return"posizione";
+ if(/quanti giri|mancano|rimast/.test(q))return"giri";
+ if(/box|rientr|pit|sosta/.test(q))return"box";
+ return null}
+function spiegaPerche(tema,u,F,c){const corto=guidando();
+ if(tema==="situazione"||tema==="azione")return DIAL.motivo?"Perché "+DIAL.motivo+".":null;
+ if(tema==="benzina"&&u.carburante!=null){const U=F?"chili":"litri";
+  if(u.consumo_giro)return"Perché hai "+u.carburante.toFixed(1).replace(".",",")+" "+U+" e ne consumi circa "+u.consumo_giro.toFixed(1).replace(".",",")+" a giro"+(corto||c.gf==null?".":": bastano per "+c.gf.toFixed(1).replace(".",",")+" giri"+(c.rimasti!=null?" e ne mancano "+c.rimasti:"")+".");
+  return"Perché è quello che leggo adesso nel serbatoio."}
+ if(tema==="gomme"){const t=media(u.temp_gomme);if(t)return"Perché la media delle quattro gomme è "+Math.round(t)+" gradi"+(F&&u.usura_gomme?" e l'usura "+Math.round(media(u.usura_gomme))+" per cento":"")+"."}
+ if(tema==="davanti"&&F&&u.ultimo_davanti_ms&&u.ultimo_giro_ms&&u.ultimo_giro_ms<36000000){const d=u.ultimo_giro_ms-u.ultimo_davanti_ms;return"Perché nell'ultimo giro lui ha fatto "+decimi(d)+(d>0?" meglio":" peggio")+" di te."}
+ if(tema==="dietro"&&F&&u.ultimo_dietro_ms&&u.ultimo_giro_ms&&u.ultimo_giro_ms<36000000){const d=u.ultimo_giro_ms-u.ultimo_dietro_ms;return"Perché nell'ultimo giro quello dietro ha fatto "+decimi(d)+(d>0?" meglio":" peggio")+" di te."}
+ if(tema==="passo"){const l=ING.tempi.slice(-3);if(l.length)return"Perché è la media dei tuoi ultimi "+l.length+(l.length===1?" giro.":" giri.")}
+ if(tema==="posizione"||tema==="davanti"||tema==="dietro")return"Perché è quello che mi dà il gioco in questo momento."
+ return null}
+function ms1(x){return(x/1000).toFixed(1).replace(".",",")+" secondi"}
+/* situazione (in pista: le due cose piu' urgenti; ai box: tutto) e «cosa faccio» (una cosa sola, col suo perché) */
+function situazioneLocale(n,u,F){
+ const c=margineCarb(),corto=guidando(),dv=F?u.distacco_davanti_ms:null,dt=F?u.distacco_dietro_ms:null,us=F&&u.usura_gomme?media(u.usura_gomme):null;
+ if(/^(cosa faccio|che faccio|cosa devo fare|che devo fare|cosa mi consigli|che mi consigli|che si fa|e adesso|e ora|adesso cosa faccio|ora cosa faccio)$/.test(n)){
+  let t,m;
+  if(u.safety_car){t="C'è la "+u.safety_car+": tieni la posizione e rientra solo se serve";m="c'è la "+u.safety_car+" in pista"}
+  else if(c.m!=null&&c.m<0){t="Risparmia carburante: ti mancano "+Math.abs(c.m).toFixed(1).replace(".",",")+" giri";m="il carburante non basta fino alla fine, ti mancano "+Math.abs(c.m).toFixed(1).replace(".",",")+" giri"}
+  else if(us!=null&&us>=70){t="Gestisci le gomme e prepara il pit";m="le gomme sono al "+Math.round(us)+" per cento di usura"}
+  else if(dt!=null&&dt<1000){t="Difenditi: quello dietro è a "+ms1(dt);m="hai quello dietro a "+ms1(dt)}
+  else if(dv!=null&&dv<1500){t="Spingi: quello davanti è a "+ms1(dv);m="quello davanti è a "+ms1(dv)}
+  else{t="Tieni il tuo passo, non c'è motivo di cambiare";m="non vedo carburante, gomme o avversari che richiedano altro"}
+  DIAL.tema="azione";DIAL.motivo=m;return t+"."}
+ if(/^(com e la situazione|la situazione|situazione|come sono messo|come siamo messi|come sta andando|come va la gara|come sta la gara|com e la gara|come e la gara|a che punto siamo|a che punto sono|fammi il punto|dammi la situazione|situazione gara)\b/.test(n)&&n.split(" ").length<=7){
+  const L=[];
+  if(u.safety_car)L.push("c'è la "+u.safety_car);
+  if(c.m!=null&&c.m<0)L.push("benzina: ti mancano "+Math.abs(c.m).toFixed(1).replace(".",",")+" giri");
+  if(us!=null&&us>=60)L.push("gomme consumate, "+Math.round(us)+" per cento");
+  if(dt!=null&&dt<1000)L.push("quello dietro è a "+ms1(dt)+": difenditi");
+  if(dv!=null&&dv<1500)L.push("quello davanti è a "+ms1(dv)+": spingi");
+  const R=[];if(u.posizione>0)R.push("sei in posizione "+u.posizione);
+  if(!corto){if(dv!=null&&dv>=1500)R.push("davanti hai "+ms1(dv));if(dt!=null&&dt>=1000)R.push("dietro hai "+ms1(dt)+" di vantaggio");
+   if(c.m!=null&&c.m>=0)R.push("la benzina basta con "+c.m.toFixed(1).replace(".",",")+" giri di margine");else if(c.m==null&&c.gf!=null)R.push("benzina per "+c.gf.toFixed(1).replace(".",",")+" giri");
+   if(us!=null&&us<60)R.push("gomme al "+Math.round(us)+" per cento di usura");else if(!F&&media(u.temp_gomme))R.push("gomme a "+Math.round(media(u.temp_gomme))+" gradi");
+   if(c.rimasti!=null)R.push("mancano circa "+c.rimasti+" giri")}
+  const tutto=L.concat(R).slice(0,corto?2:8);
+  if(!tutto.length)return"Non ho ancora abbastanza dati per dirti come stai messo: fai qualche giro.";
+  DIAL.tema="situazione";DIAL.motivo=L.length?L[0].replace(/^benzina: /,"la benzina: "):"questi sono i dati che leggo adesso";
+  return tutto.map(x=>x.charAt(0).toUpperCase()+x.slice(1)).join(". ")+"."}
+ return null}
+/* seguiti di una risposta appena data; ritorna il testo oppure null (allora decide l'ingegnere online, con la storia) */
+function dialogoLocale(q){if(!ST.collegato)return null;const n=VOCE.normalizza(q),u=ST,F=F1G();
+ const s=situazioneLocale(n,u,F);if(s)return s;
+ if(!DIAL.tema||Date.now()-DIAL.t>180000||n.split(" ").length>7)return null;
+ if(/^(e |ma )?(perche|come mai)( lo dici| dici cosi| e cosi| cosi)?$/.test(n))return spiegaPerche(DIAL.tema,u,F,margineCarb());
+ if(/^e (quello |chi ho |chi c e |chi e )?dietro$/.test(n)&&["davanti","dietro","posizione"].includes(DIAL.tema)){DIAL.tema="dietro";return rispostaLocale("vantaggio dietro")}
+ if(/^e (quello |chi ho |chi c e |chi e )?davanti$/.test(n)&&["davanti","dietro","posizione"].includes(DIAL.tema)){DIAL.tema="davanti";return rispostaLocale("distacco davanti")}
+ if(/^e (la |il )?(benzina|carburante)$/.test(n)){DIAL.tema="benzina";return rispostaLocale("benzina")}
+ if(/^e (le )?gomme$/.test(n)){DIAL.tema="gomme";return rispostaLocale("gomme")}
+ return null}
 function rispostaLocale(q){q=q.toLowerCase();const u=ST,F=F1G();if(!u.collegato)return"Non sono collegato al gioco: entra in pista e chiedimelo.";
  const c=margineCarb(),gc=u.giri_completati||0,ms=x=>secs(x);
  if(/perdo|perdita|costa|costo|quanto tempo.*(box|pit|sosta)|pit ?stop/.test(q)){const b=u.box_info;if(!b)return"Non ho ancora misurato la corsia dei box su questa pista: fai un passaggio dai box (anche senza fermarti) e poi te lo dico.";
@@ -543,11 +611,12 @@ function rispostaLocale(q){q=q.toLowerCase();const u=ST,F=F1G();if(!u.collegato)
   return L.length?L.join(". ")+".":"Ritmo da mantenere: nessuna ragione per cambiare."}
  if(/ers|batteria/.test(q))return u.ers_pct!=null?"Batteria ERS al "+u.ers_pct+" per cento.":"Non ho il dato ERS.";
  return null}
-async function chiediIng(q){q=(q||"").trim();if(!q)return;if(window.tutorVoce&&window.tutorVoce(VOCE.normalizza(q),false)){$("ingDom").value="";return}$("ingDom").value=q;const l=rispostaLocale(q);
- if(l){$("ingRis").textContent="";parla(null,l,0,true);disegnaBox();return}
+async function chiediIng(q){q=(q||"").trim();if(!q)return;if(window.tutorVoce&&window.tutorVoce(VOCE.normalizza(q),false)){$("ingDom").value="";return}$("ingDom").value=q;
+ const dl=dialogoLocale(q);const l=dl||rispostaLocale(q);
+ if(l){if(!dl){DIAL.tema=temaDomanda(q);DIAL.motivo=null}DIAL.t=Date.now();ricordaDialogo(q,l);$("ingRis").textContent="";parla(null,l,0,true);disegnaBox();return}
  $("ingRis").textContent="L'ingegnere sta guardando i dati...";
- try{const d=Object.assign({},ST,{blocchi:ING.blocchi});delete d.funzioni;const j=await api("/api/ingegnere",{domanda:q,dati:d});
-  if(j.ok){$("ingRis").textContent="";parla(null,j.risposta,0,true);disegnaBox()}else $("ingRis").textContent="Non riesco: "+j.errore}catch(e){$("ingRis").textContent="Il programma non risponde."}}
+ try{const d=Object.assign({},ST,{blocchi:ING.blocchi});delete d.funzioni;const j=await api("/api/ingegnere",{domanda:q,dati:d,storia:storiaRecente(),momento:guidando()?"pista":"box"});
+  if(j.ok){$("ingRis").textContent="";DIAL.tema=DIAL.tema&&Date.now()-DIAL.t<180000&&/^(e |ma |quindi )/.test(VOCE.normalizza(q))?DIAL.tema:"libero";DIAL.motivo=null;DIAL.t=Date.now();ricordaDialogo(q,j.risposta);parla(null,j.risposta,0,true);disegnaBox()}else $("ingRis").textContent="Non riesco: "+j.errore}catch(e){$("ingRis").textContent="Il programma non risponde."}}
 $("ingChiedi").onclick=()=>chiediIng($("ingDom").value);
 $("ingChips").onclick=e=>{const b=e.target.closest("button[data-q]");if(b)chiediIng(b.dataset.q)};
 $("spotOn").checked=SPOT.on;$("spotInv").checked=SPOT.inv;

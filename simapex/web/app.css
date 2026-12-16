@@ -342,3 +342,12 @@ body.cruscotto #lezCrusc{display:block}body.cruscotto #lezCrusc.rec{opacity:.85}
 #lezToast{position:fixed;left:50%;bottom:1.2em;transform:translateX(-50%);z-index:60;background:#000;border:1px solid var(--ac);border-radius:.6em;padding:.5em 1em;max-width:90vw;font-size:.95em}
 #lezAvv{position:fixed;left:8px;top:68px;z-index:30;background:#3a1212;border:1px solid #d33;border-radius:.4em;padding:.2em .6em;font-size:.8em;max-width:60vw}
 .lezTesto{margin-top:.6em;max-height:50vh;overflow:auto;font-size:.9em}.lezTesto .otto b{color:var(--ac)}.lezione h3{margin:.2em 0}.avv{color:#f99}
+
+/* q29 L'ingegnere migliora */
+.migBig{font-size:1.5rem;margin:.2rem 0}
+.migTab{width:100%;border-collapse:collapse;margin-top:.6rem}
+.migTab th,.migTab td{text-align:left;padding:.35rem .5rem;border-bottom:1px solid #2a3140;font-size:.95rem}
+.migTab th{color:#98a2b3;font-weight:600}
+.migBarra{display:inline-block;width:8rem;height:.7rem;background:#232a36;border-radius:.35rem;vertical-align:middle;overflow:hidden}
+.migBarra i{display:block;height:100%;background:#4ea1ff}
+.migImp{margin:.3rem 0 .6rem 1.1rem}

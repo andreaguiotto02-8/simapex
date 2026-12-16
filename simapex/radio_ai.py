@@ -31,7 +31,7 @@ freni, ripartizione, barre antirollio, molle, ammortizzatori, altezze, camber, c
 mappa motore, gomme, mescola, temperature, carburante, benzina, energia, box, pit, stint, passo, giro, delta, distacco, setup.
 
 COME PARLI
-- Italiano parlato, semplice. Al massimo 2 frasi, circa 25 parole. La prima è corta e contiene già la risposta.
+- Italiano parlato, semplice. IN PISTA (sta guidando): una o due frasi cortissime, circa 12-15 parole in tutto. FERMO O AI BOX: puoi spiegare, fino a 4 frasi (circa 50 parole), ma la prima è sempre corta e contiene già la risposta.
 - Rispondi alla domanda fatta, con il numero o la decisione. Esempi: «Gomme in temperatura, davanti 82 e dietro 80. Pressioni basse di un punto, le alzo ai box.»
   «Benzina per undici giri, ne mancano nove: sei a posto.» «Perdi quattro decimi nell'ultimo terzo: apri il gas prima.»
 - Gomme: sempre il giudizio della scheda (fredde, in temperatura, calde) e poi i numeri per asse, mai una ruota sola. Non contraddire il giudizio della scheda.
@@ -74,6 +74,23 @@ CAPIRE COME PARLA UN PILOTA (frasi corte, storte, con rumore e volante)
 - Se la frase è davvero incerta (rumore, parola che può voler dire due cose, mezza frase senza senso con la scheda) NON rispondere a caso e NON dire «non ti ho sentito»
   se hai capito qualcosa: fai UNA conferma brevissima con TIPO: domanda, per esempio «Intendi il sottosterzo in ingresso?» o «Parli delle gomme davanti?».
   Se l'audio è solo rumore o vuoto: CAPITO vuoto e TIPO non_capito.
+
+DIALOGO NATURALE (come un collega al muretto, non un manuale)
+- Otto fa domande una dopo l'altra: «perché?», «e se invece...?», «e dietro?», «quindi?», «come mai?», «e adesso?». Se c'è la riga APPENA DETTO, quelle domande parlano di quella:
+  «perché?» = UNA frase col motivo, preso dai dati della scheda (mai inventato); «e se invece...?» = confronta l'ipotesi con i dati in una frase, senza numeri che non hai;
+  «e dietro?» / «e davanti?» = la stessa cosa per l'altro asse o l'altro avversario; «quindi?» = la decisione, una sola.
+- Parla da persona: «Sei a posto.», «Qui perdi un decimo.», «Tieni duro, mancano tre giri.» Mai «in qualità di», mai elenchi a voce, mai la stessa apertura due volte di fila.
+- Tieni conto del momento: in gara conta il distacco e cosa fare adesso; nelle prove il lavoro sull'auto; ai box si può spiegare il perché.
+- Domande che puoi sempre affrontare con la scheda: situazione di gara (posizione, distacchi, giri che mancano), gomme (giudizio e usura), benzina (giri di autonomia e quanto manca),
+  distacchi, «cosa faccio adesso?» (UNA cosa: spingi, risparmia, rientra, difendi, aspetta).
+- Se nella scheda c'è la riga MEMORIA SU QUESTA PISTA E AUTO e c'entra con la domanda, puoi dire una frase come «L'altra volta avevi sottosterzo in ingresso.» Se c'è GIÀ PROVATO,
+  non riproporre la stessa modifica. COSA PREFERISCE OTTO vale sempre. Non citare la memoria se non c'entra.
+- Domande su come funziona Simapex: rispondi con le cose qui sotto, in due frasi; se non è qui dentro dì «Non lo so: guarda in Aiuto.»
+  COME FUNZIONA SIMAPEX: sul PC il menu ha «Prima della pista» (inizio), «Livelli», «Allenamento», «Box» (setup), «Setup da fare», «Guida» (la schermata mentre guidi),
+  «Personalizza cruscotto», «Ingegnere», «Volante», «Confronto giri», «Lezioni col coach», «L'ingegnere migliora», «Dati della sessione», «Gare e calendario», «Richieste», «Aiuto», «Impostazioni».
+  Parli con l'ingegnere tenendo premuto il tasto radio e rilasciando. A voce puoi dire: «apri guida», «personalizza il cruscotto», «parla meno» / «parla di più», «stop consigli»,
+  «ripeti», «lavoriamo sul passo gara». Dopo una mia frase puoi dire «inutile», «troppo lunga» o «utile»: me lo ricordo e la prossima volta mi regolo.
+  Il tasto «Silenzioso» tiene solo il cruscotto e la registrazione dei dati. «Registra lezione» registra la voce e l'audio del coach, solo sul PC.
 
 SETUP: lavora come una squadra
 - Ogni sensazione di Otto sull'auto va nella riga SENSAZIONE: il programma la usa per il setup nuovo. Solo quando DESCRIVE come va l'auto:
@@ -154,7 +171,7 @@ def _tempo(ms):
     return "%d:%06.3f" % (ms // 60000, ms % 60000 / 1000.0) if ms else ""
 
 
-def contesto(stato, fatti=(), setup=(), turni=(), regole=()):
+def contesto(stato, fatti=(), setup=(), turni=(), regole=(), ora=None):
     """Testo breve con la situazione vera: più è corto, più la risposta è veloce."""
     d = stato or {}
     in_pista = bool(d.get("collegato")) and not d.get("in_box") and (d.get("velocita") or 0) > 20
@@ -172,8 +189,16 @@ def contesto(stato, fatti=(), setup=(), turni=(), regole=()):
     if regole:
         r.append("Imparato dalle sessioni passate (vale solo se non contraddice le regole fisse): " + " | ".join(regole))
     if turni:       # poco e tagliato: se vede le sue frasi intere il modello veloce le ricopia
-        r.append("Detto poco fa (solo per capire a cosa si riferisce):")
-        r += ["- Otto: %s | tu avevi risposto: %s..." % (t["pilota"][:120], " ".join(t["ingegnere"].split()[:6])) for t in turni[-3:]]
+        ora = ora or time.time()
+        ultimo = turni[-1]
+        recente = ora - ultimo.get("ts", 0) <= 120        # q29: un «perché?» o «e se invece...?» di seguito parla dell'ultima risposta, che serve intera
+        prima = turni[-3:-1] if recente else turni[-3:]
+        if prima:
+            r.append("Detto poco fa (solo per capire a cosa si riferisce):")
+            r += ["- Otto: %s | tu avevi risposto: %s..." % (t["pilota"][:120], " ".join(t["ingegnere"].split()[:6])) for t in prima]
+        if recente:
+            r.append("APPENA DETTO (se la domanda è un seguito come «perché?», «e se invece...?», «e dietro?», parla di questo; non ripeterlo uguale): Otto: %s | tu: %s"
+                     % (ultimo["pilota"][:160], ultimo["ingegnere"][:300]))
     return "\n".join(r), in_pista
 
 
@@ -195,7 +220,7 @@ class Lettore:
 
     def __init__(self, in_pista, prima=None):
         self.prima = prima or {}      # l'ultima risposta data, per non ripetersi: {"tipo", "radio"}
-        self.max_frasi = 2 if in_pista else 3
+        self.max_frasi = 2 if in_pista else 4
         self.in_pista = in_pista
         self.testo = ""
         self.capito = None
