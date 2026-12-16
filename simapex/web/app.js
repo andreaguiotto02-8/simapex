@@ -543,7 +543,7 @@ function rispostaLocale(q){q=q.toLowerCase();const u=ST,F=F1G();if(!u.collegato)
   return L.length?L.join(". ")+".":"Ritmo da mantenere: nessuna ragione per cambiare."}
  if(/ers|batteria/.test(q))return u.ers_pct!=null?"Batteria ERS al "+u.ers_pct+" per cento.":"Non ho il dato ERS.";
  return null}
-async function chiediIng(q){q=(q||"").trim();if(!q)return;$("ingDom").value=q;const l=rispostaLocale(q);
+async function chiediIng(q){q=(q||"").trim();if(!q)return;if(window.tutorVoce&&window.tutorVoce(VOCE.normalizza(q),false)){$("ingDom").value="";return}$("ingDom").value=q;const l=rispostaLocale(q);
  if(l){$("ingRis").textContent="";parla(null,l,0,true);disegnaBox();return}
  $("ingRis").textContent="L'ingegnere sta guardando i dati...";
  try{const d=Object.assign({},ST,{blocchi:ING.blocchi});delete d.funzioni;const j=await api("/api/ingegnere",{domanda:q,dati:d});
@@ -665,6 +665,7 @@ function comandiVoce(testo,stretto){let cm=VOCE.normalizza(testo).replace(/^(puo
  else if(/\bmodalita guida$|^(apri|mostra|vai)\b.*\b(dashboard|cruscotto)$/.test(cm))cm="apri guida";
  if(window.daFareVoce&&window.daFareVoce(cm))return true;
  if(LIM.att){if(/\b(si|ok|autorizzo|va bene|certo|procedi)\b/.test(cm)){LIM.att(true);return true}if(/\b(no|non|annulla|stop|basta)\b/.test(cm)){LIM.att(false);return true}}
+ if(window.tutorVoce&&window.tutorVoce(cm,stretto))return true;
  if(stretto){
   if(VUOLE_RIPETI(cm)){const m=ING.msgs[0];if(m)rispondiVoce(m.testo.replace(/^\s+/,""));return !!m}
   if(/^(ok|va bene|chiudi|capito|avanti|continua|vai avanti|ok avanti|ok vai)$/.test(cm))return okSchede();
@@ -699,7 +700,7 @@ function micElabora(){micBadge("");if(MIC.annulla){MIC.annulla=false;micEsito("a
  if(s.k&&!LIM.att){const r=rispostaVoce(s.k,VOCE.normalizza(s.testo));if(r)rispondiVoce(r);return}
  if(comandiVoce(s.testo,false))return;
  if(VOCE.parole(s.testo)<2||(s.conf&&s.conf<0.5))return;
- if(!ST.in_box&&(ST.velocita||0)>20){rispondiVoce("Non ho capito.");return}
+ if(!ST.in_box&&(ST.velocita||0)>20){rispondiVoce(window.tutorNonCapito?tutorNonCapito(s.testo):"Non ho capito.");return}
  chiediIng(s.testo)}
 function comandiProgramma(cm){
  const NAVV={crusc:"crusc",personalizza:"crusc",pronto:"pronto",controllo:"pronto",comandi:"comandi",guida:"guida",sessioni:"sessioni",box:"setup",richieste:"richieste",aiuto:"aiuto",impostazioni:"impostazioni",giochi:"giochi",percorso:"carriera",carriera:"carriera",corso:"corso",adesso:"adesso",pista:"pista",community:"community",gare:"community",calendario:"community",volante:"volante"};
@@ -713,8 +714,7 @@ function comandiProgramma(cm){
  if(/\b(volume|voce)\b.*\b(alza|su|piu forte|aumenta)\b|\b(alza|aumenta)\b.*\bvolume\b/.test(cm)){const v=Math.min(1,(+(volIng())||0.8)+0.2);try{localStorage.setItem("simapex_vol",v)}catch(e){}rispondiVoce("Volume alzato.");return true}
  {const tv=typeof AllenaTemaVoce==='function'?AllenaTemaVoce(cm):'';if(tv){scegliTemaVoce(tv);return true}}
  if(/\bconsigli\b/.test(cm)&&!/\bcoach\b/.test(cm)){const spegni=/\b(spent\w*|spegn\w*|basta|niente|no|non|off|stop|senza|zitt\w*)\b/.test(cm);consigliImposta(!spegni);rispondiVoce(spegni?"Ok, niente consigli di guida.":"Ok, consigli di guida accesi.");return true}
- if(/\b(parla|parli)\b.*\b(meno|poco)\b|\bzitto\b|\bsilenzio\b/.test(cm)){ING.freq="minima";try{localStorage.setItem("simapex_freq2","minima")}catch(e){}rispondiVoce("Ok, parlo meno.");return true}
- if(/\b(parla|parli)\b.*\b(piu|di piu)\b/.test(cm)){ING.freq="normale";try{localStorage.setItem("simapex_freq2","normale")}catch(e){}rispondiVoce("Ok, parlo di più.");return true}
+ if(/\bzitto\b|\bsilenzio\b/.test(cm)&&window.TUT){TUT.imposta("meno");rispondiVoce("Ok, parlo meno.");return true}
  return false}
 (function(){const b=$("ingMic");if(!b)return;if(!(window.SpeechRecognition||window.webkitSpeechRecognition||navigator.mediaDevices)){b.hidden=true;return}b.onclick=()=>{MIC.on?micFerma():micInizia()}})();
 $("ingDom").onkeydown=e=>{if(e.key==="Enter")chiediIng($("ingDom").value)};

@@ -53,7 +53,7 @@ COSA SAI E COSA NO
 - Force feedback (fastidioso, o chiede cosa cambiare): «Nel gioco abbassa la forza del volante di dieci punti e riprova.» Mai SENSAZIONE per il force feedback.
 - Se chiede solo se lo senti: «Forte e chiaro.» e nient'altro.
 - Non sai aprire schermate, cambiare modalità o dare il via: non dire mai di averlo fatto, niente «semaforo verde». Se chiede una schermata: «Di' solo: apri guida.»
-- Se hai trascritto delle parole, TIPO non è non_capito: rispondi a quelle. Se si arrabbia o contesta un numero: niente difese e non dire che i dati sono giusti: ridai subito il numero della scheda.
+- Se hai trascritto delle parole e le capisci, TIPO non è non_capito: rispondi a quelle. Se si arrabbia o contesta un numero: niente difese e non dire che i dati sono giusti: ridai subito il numero della scheda.
 - Strategia: usa BENZINA, usura gomme e giri mancanti. Solo se la scheda dice «gioco non collegato»: «Non sono ancora collegato al gioco.»
 - Se chiede di aspettare mentre lui cambia qualcosa: «Ti aspetto.»
 - Non sai la forma delle curve: se chiede di fare il navigatore o le note da rally, di' chiaramente che le note curva per curva non le puoi dare,
@@ -105,7 +105,9 @@ AZIONE: <prepara_setup (vuole il setup adesso) | annulla_setup (dice che non l'h
 AVVISA: <gomme (vuole sapere quando sono in temperatura) | pressioni | tempi (tempo e dove perde a ogni giro) | carburante | stop (non vuole più avvisi)>
 Se è fermo ai box e serve un elenco da leggere, per ultima:
 BOX: <al massimo 4 righe brevi>
-Se TIPO è non_capito, RADIO è «Non ti ho sentito bene, ripeti.»
+Se l'audio è vuoto o solo rumore: TIPO non_capito, CAPITO vuoto e RADIO «Non ti ho sentito bene, ripeti.»
+Se hai sentito parole ma non capisci cosa vuole o a cosa si riferisce (e non basta una domanda breve): CAPITO con le sue parole, TIPO non_capito e RADIO una frase naturale
+che chiede di dirlo con altre parole, per esempio «Scusa, non ho capito bene. Me lo dici con altre parole?». Mai «comando non riconosciuto».
 Se prometti un avviso devi scrivere la riga AVVISA: senza quella non succede niente. Una domanda normale NON è una richiesta di avviso."""
 
 
@@ -239,6 +241,13 @@ class Lettore:
                 self.tipo = "non_capito"
                 self.frasi.append(ANCORA_NON_SENTITO if self.prima.get("tipo") == "non_capito" else NON_SENTITO)
                 ev.append(("frase", self.frasi[0]))
+        elif v is not None and self.tipo == "non_capito" and self.capito:     # q28: ha sentito parole ma non le ha capite: lo dice con naturalezza
+            if not self.frasi and ok:
+                from . import tutor
+                frase = tutor.frase_non_capito(self.prima.get("radio", ""))
+                self.frasi.append(frase)
+                self._fatto = len(v)
+                ev.append(("frase", frase))
         elif v is not None:
             nuovo = v[self._fatto:]
             while len(self.frasi) < self.max_frasi:

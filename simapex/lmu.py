@@ -175,7 +175,7 @@ def decodifica(leggi, riga_nota=None):
          "in_pista": False, "pista": _txt(ses.mTrackName), "sessione": SESSIONI.get(ses.mSession, ""),
          "fase": ses.mGamePhase, "auto_in_pista": max(0, min(ses.mNumVehicles, MAX_AUTO)),
          "pioggia": _num(ses.mRaining, 2), "temp_aria": _num(ses.mAmbientTemp, 1), "temp_pista": _num(ses.mTrackTemp, 1),
-         "tempo_rimasto": _num(ses.mSessionTimeRemaining, 0)}
+         "tempo_rimasto": _num(ses.mSessionTimeRemaining, 0), "tempo_sessione": _num(ses.mCurrentET, 0)}
     if not ha_auto or idx >= MAX_AUTO:
         d["collegato"] = bool(d["pista"]) or gen.gameVersion > 0
         return d
@@ -192,6 +192,9 @@ def decodifica(leggi, riga_nota=None):
         "imbardata": _num(t.mLocalRot.y, 4), "alt_terra": [_num(t.mFrontRideHeight, 4), _num(t.mRearRideHeight, 4)],
         "cartella_utente": _txt(leggi(Memoria.paths.offset, MAX_PERCORSO)),
         "gas": _num(t.mFilteredThrottle, 2), "freno": _num(t.mFilteredBrake, 2),
+        "reg": {"tc": (t.mTC, t.mTCMax), "tc_slip": (t.mTCSlip, t.mTCSlipMax), "tc_cut": (t.mTCCut, t.mTCCutMax), "abs": (t.mABS, t.mABSMax),
+                "mappa": (t.mMotorMap, t.mMotorMapMax), "migrazione": (t.mMigration, t.mMigrationMax),
+                "barra_ant": (t.mFrontAntiSway, t.mFrontAntiSwayMax), "barra_post": (t.mRearAntiSway, t.mRearAntiSwayMax)},
         "tc": t.mTC, "abs": t.mABS, "mappa": t.mMotorMap, "ripartizione_freno": _num((1 - t.mRearBrakeBias) * 100, 1),
         "gap_davanti": _num(t.mTimeGapCarAhead, 2), "gap_dietro": _num(t.mTimeGapCarBehind, 2),
         "giro_annullato": bool(t.mLapInvalidated), "delta_migliore": _num(t.mDeltaBest),
@@ -237,6 +240,18 @@ def nome_chiave(testo):
     """'Ferrari 499P' -> 'ferrari_499p' (per nomi di file e confronti)."""
     s = "".join(ch.lower() if ch.isalnum() else "_" for ch in (testo or ""))
     return "_".join(p for p in s.split("_") if p)[:60]
+
+
+def regolazioni_auto(reg, freno_davanti=None):
+    """q28: cosa si puo' cambiare DA DENTRO l'auto, letto dal gioco (massimo 0 = l'auto non ha quella regolazione).
+    {nome: {"v": valore ora, "max": massimo}}; la ripartizione freni c'e' su ogni auto (percentuale davanti)."""
+    out = {}
+    for k, (v, m) in (reg or {}).items():
+        if m and 0 < m < 100:
+            out[k] = {"v": int(v), "max": int(m)}
+    if freno_davanti is not None and 20 < freno_davanti < 90:
+        out["ripartizione"] = {"v": freno_davanti, "max": None}
+    return out
 
 
 def tipo_comune(n):
@@ -300,6 +315,13 @@ def comune(d):
         out["tempo_rimasto_s"] = int(tr)
     if d.get("giri_sessione"):
         out["giri_totali"] = d["giri_sessione"]
+    out["regolazioni"] = regolazioni_auto(d.get("reg"), d.get("ripartizione_freno"))
+    out["fase"] = d.get("fase")
+    ts = d.get("tempo_sessione")
+    if ts is not None and 0 <= ts < 86400:
+        out["tempo_sessione_s"] = int(ts)
+    if ts is not None and -900 < ts < 0 and d.get("fase") is not None and d["fase"] <= 4:
+        out["tempo_alla_partenza_s"] = int(-ts)      # q28: da verificare col gioco vero (il tempo della sessione e' negativo prima del via)
     return out
 
 

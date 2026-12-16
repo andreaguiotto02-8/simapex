@@ -18,6 +18,7 @@ from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, 
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google
+from . import tutor, regolazioni_lmu
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -1131,6 +1132,39 @@ def radio_scalda():
     threading.Thread(target=f, daemon=True).start()
 
 
+def tutor_dati():
+    """q28: livello di parlato, giudizi sulle frasi e domande non capite (dati privati, file tutor.json)."""
+    return tutor.Tutor(_file_radio("tutor.json"))
+
+
+def tutor_momento(m=None):
+    """Momento in cui e' successo qualcosa: box o pista, giro, tipo di sessione, gioco e pista (dal gioco, non dalla finestra)."""
+    st = _lettore.stato()
+    m = dict(m) if isinstance(m, dict) else {}
+    if st.get("collegato"):
+        m.setdefault("dove", "box" if st.get("in_box") or (st.get("velocita") or 0) <= 20 else "pista")
+        m.setdefault("giro", st.get("giri_completati"))
+        m.setdefault("sessione", ("prove libere", "qualifica", "gara", "giro lanciato")[st["sessione"]] if st.get("sessione") in (0, 1, 2, 3) else "")
+        m.setdefault("gioco", st.get("gioco") or "")
+        m.setdefault("pista", st.get("nome_pista") or st.get("pista") or "")
+    return m
+
+
+def tutor_setup_guida(c):
+    """«Cosa posso cambiare?» in pista (Le Mans Ultimate): regolazioni da dentro l'auto. Ritorna {ok, testo} o {ok: False}."""
+    st = dict(_lettore.stato())
+    fase = c.get("fase") if c.get("fase") in regolazioni_lmu.FASI else None
+    risp = regolazioni_lmu.consiglia(c.get("testo"), st, c.get("problema"), fase) if c.get("problema") in (None,) + regolazioni_lmu.PROBLEMI else None
+    if not risp:
+        return {"ok": False}
+    try:      # la sensazione resta in nota per il setup dei box, come quando risponde l'IA
+        if risp["sensazioni"]:
+            box_squadra().sensazione(st, risp["sensazioni"])
+    except Exception:
+        scrivi_log("tutor: sensazione non salvata: " + traceback.format_exc().splitlines()[-1])
+    return {"ok": True, "testo": risp["testo"], "problema": risp["problema"], "fase": risp["fase"], "chiede_fase": risp.get("chiede_fase", False)}
+
+
 def _giri_di(st):
     return [g for g in misure().giri if g.get("auto") == st.get("auto") and g.get("pista") == st.get("pista")][-30:]
 
@@ -1162,6 +1196,7 @@ def _contesto_radio():
         riga = allenamento.per_radio(cart, gioco)
         if riga:
             fatti.append(riga)
+        fatti.append("LIVELLO RADIO scelto da Otto: " + {"meno": "PARLA MENO (una frase sola, solo l'essenziale)", "piu": "PARLA DI PIU (puoi spiegare il perche in una frase)"}.get(tutor_dati().livello(), "normale"))
     except Exception:
         scrivi_log("radio AI: contesto incompleto: " + traceback.format_exc().splitlines()[-1])
     titolo = radio_ai.titolo_memoria(nome, st.get("nome_pista") or st.get("pista"), st.get("nome_auto") or st.get("auto"))
@@ -1256,6 +1291,10 @@ def radio_ai_eventi(wav, info):
                 _ultima_risposta.update(t=time.time(), tipo=v["tipo"], radio=v["radio"])
                 if v["tipo"] == "non_capito":
                     audio_da_riascoltare()
+                    try:
+                        tutor_dati().non_capita(v["capito"], tutor_momento(), "radio")
+                    except Exception:
+                        pass
                 with _radio_ai_lock:
                     _radio_ai_attesa[ident] = {"titolo": titolo, "capito": v["capito"], "radio": v["radio"], "tipo": v["tipo"]}
                     for k in sorted(_radio_ai_attesa)[:-10]:
@@ -1898,7 +1937,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/lezione.js", "/cruscotto.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/cruscotto.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -2011,6 +2050,8 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps(dict(simgrid_stato(), ok=True)), "application/json")
             elif self.path.startswith("/api/gcal"):      # q25: solo sul PC (la porta del telefono non lo conosce)
                 self._invia(200, json.dumps(dict(gcal_stato(), ok=True)), "application/json")
+            elif self.path == "/api/tutor":
+                self._invia(200, json.dumps(dict(tutor_dati().stato(), ok=True)), "application/json")
             elif self.path.startswith("/api/coach"):
                 try:
                     g = giri_di(gioco_da(self.path))
@@ -2200,6 +2241,27 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": True}), "application/json")
             except Exception:
                 self._invia(200, json.dumps({"ok": False, "errore": "Numero non valido."}), "application/json")
+        elif self.path.startswith("/api/tutor/"):
+            try:
+                c = self._corpo_json()
+                a = self.path[len("/api/tutor/"):]
+                T = tutor_dati()
+                if a == "livello":
+                    ok = T.imposta_livello(c.get("livello"))
+                    self._invia(200, json.dumps({"ok": ok, "livello": T.livello()}), "application/json")
+                elif a == "giudizio":
+                    v = T.giudica(c.get("frase"), c.get("giudizio"), c.get("chiave"), tutor_momento(c.get("momento")))
+                    self._invia(200, json.dumps({"ok": bool(v), "corte": T.corte()}), "application/json")
+                elif a == "non-capita":
+                    T.non_capita(c.get("testo"), tutor_momento(c.get("momento")), c.get("perche"))
+                    self._invia(200, json.dumps({"ok": True}), "application/json")
+                elif a == "setup-guida":
+                    self._invia(200, json.dumps(tutor_setup_guida(c)), "application/json")
+                else:
+                    self._invia(404, json.dumps({"ok": False}), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/radio-ai":
             self._radio_ai()
         elif self.path == "/api/radio-ai-misura":
