@@ -17,8 +17,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Costruzione del programma
         run: |
-          pip install pyinstaller
-          pyinstaller --onefile --noconsole --name Simapex --icon simapex/icone/icona.ico --add-data "simapex/icone;simapex/icone" --add-data "simapex/piste;simapex/piste" --add-data "simapex/web;simapex/web" --add-data "telefono;telefono" avvia.py
+          pip install pyinstaller pyaudiowpatch lameenc
+          pyinstaller --onefile --noconsole --hidden-import audioop --hidden-import pyaudiowpatch --hidden-import lameenc --name Simapex --icon simapex/icone/icona.ico --add-data "simapex/icone;simapex/icone" --add-data "simapex/piste;simapex/piste" --add-data "simapex/web;simapex/web" --add-data "telefono;telefono" avvia.py
       - name: Pubblicazione
         shell: bash
         env:
