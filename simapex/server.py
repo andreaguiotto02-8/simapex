@@ -17,7 +17,7 @@ from .stile import RegistroStile, ruota_bloccata
 from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
-from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare
+from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -1468,6 +1468,38 @@ def simgrid_gare(forza=False, rete_ok=True):
         return simgrid_cal.copia(cartella_dati())
 
 
+_gcal = {"t": 0.0, "lock": threading.Lock()}
+
+
+def gcal_stato():
+    """q25: per le schermate: collegato o no, quante gare, ultimo invio. MAI chiave o indirizzo dello script."""
+    imp = carica_impostazioni()
+    if not imp.get("gcal_url"):
+        return {"collegato": False, "preparato": bool(imp.get("gcal_chiave"))}
+    st = calendario_google.carica(cartella_dati())
+    return {"collegato": True, "errore": st.get("errore", ""), "n": st.get("n", 0), "ultimo_ok": int(st.get("ultimo_ok", 0)),
+            "creati": st.get("creati", 0), "tolti": st.get("tolti", 0)}
+
+
+def gcal_sincronizza(forza=False):
+    """q25: manda le gare a cui Otto e' iscritto al suo Google Calendar. Mai in pista; senza rete riprova fra mezz'ora; un solo invio alla volta."""
+    imp = carica_impostazioni()
+    url, chiave = imp.get("gcal_url"), imp.get("gcal_chiave")
+    if not url or not chiave or in_pista_ora() or not _gcal["lock"].acquire(False):
+        return None
+    try:
+        if not forza and time.time() - _gcal["t"] < 300:
+            return None
+        _gcal["t"] = time.time()
+        ok, gare = gare_tutte()
+        return calendario_google.sincronizza(cartella_dati(), url, chiave, gare, forza=forza)
+    except Exception:
+        scrivi_log("calendario Google: invio non riuscito")
+        return None
+    finally:
+        _gcal["lock"].release()
+
+
 def simgrid_stato():
     """Per le schermate: collegato o no, quante gare, quando e' stato letto. MAI il link."""
     imp = carica_impostazioni()
@@ -1977,6 +2009,8 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": True, "voci": voci_calendario(gioco_da(self.path))}), "application/json")
             elif self.path.startswith("/api/simgrid"):
                 self._invia(200, json.dumps(dict(simgrid_stato(), ok=True)), "application/json")
+            elif self.path.startswith("/api/gcal"):      # q25: solo sul PC (la porta del telefono non lo conosce)
+                self._invia(200, json.dumps(dict(gcal_stato(), ok=True)), "application/json")
             elif self.path.startswith("/api/coach"):
                 try:
                     g = giri_di(gioco_da(self.path))
@@ -2249,6 +2283,46 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log("simgrid: salvataggio non riuscito")      # niente traceback: potrebbe contenere il link
                 self._invia(200, json.dumps({"ok": False, "errore": "Non sono riuscito a collegare SimGrid."}), "application/json")
+        elif self.path == "/api/gcal":        # q25: collega il Google Calendar di Otto con un suo script. Chiave e indirizzo restano solo nelle impostazioni del PC
+            try:
+                d = self._corpo_json()
+                imp = carica_impostazioni()
+                a = d.get("azione")
+                if a == "scollega":
+                    for k in ("gcal_url", "gcal_chiave"):
+                        imp.pop(k, None)
+                    salva_impostazioni(imp)
+                    self._invia(200, json.dumps(dict(gcal_stato(), ok=True)), "application/json")
+                elif a == "prepara":
+                    if not imp.get("gcal_chiave"):
+                        imp["gcal_chiave"] = calendario_google.nuova_chiave()
+                        salva_impostazioni(imp)
+                    self._invia(200, json.dumps({"ok": True, "script": calendario_google.script_testo(imp["gcal_chiave"])}), "application/json")
+                elif a == "collega":
+                    url = calendario_google.url_valido(d.get("url"))
+                    if not url or not imp.get("gcal_chiave"):
+                        self._invia(200, json.dumps({"ok": False, "errore": "Quello non sembra l'indirizzo dello script: inizia con https://script.google.com/macros/s/ e finisce con /exec."}), "application/json")
+                        return
+                    if in_pista_ora():
+                        self._invia(200, json.dumps({"ok": False, "errore": "Sei in pista: lo collego ai box, per non pesare sul gioco."}), "application/json")
+                        return
+                    r = calendario_google.prova(cartella_dati(), url, imp["gcal_chiave"])
+                    if not r["ok"]:
+                        self._invia(200, json.dumps({"ok": False, "errore": r["errore"]}), "application/json")
+                        return
+                    imp["gcal_url"] = url
+                    salva_impostazioni(imp)
+                    calendario_google.salva(cartella_dati(), {})
+                    threading.Thread(target=lambda: gcal_sincronizza(True), daemon=True).start()
+                    self._invia(200, json.dumps(dict(gcal_stato(), ok=True)), "application/json")
+                elif a == "ora":
+                    threading.Thread(target=lambda: gcal_sincronizza(True), daemon=True).start()
+                    self._invia(200, json.dumps(dict(gcal_stato(), ok=True)), "application/json")
+                else:
+                    self._invia(200, json.dumps({"ok": False}), "application/json")
+            except Exception:
+                scrivi_log("calendario Google: collegamento non riuscito")      # niente traceback: potrebbe contenere l'indirizzo
+                self._invia(200, json.dumps({"ok": False, "errore": "Non sono riuscito a collegare Google Calendar."}), "application/json")
         elif self.path == "/api/gara-link":      # q22: «Incolla link gara» (PC e telefono a casa): legge la pagina pubblica della gara. Mai in pista.
             try:
                 d = self._corpo_json()
@@ -3038,6 +3112,8 @@ def _invio_telefono():
             imp = carica_impostazioni()
             if _canale["attesa"] and not in_pista_ora():
                 _canale_gare_lavora()      # q24: gare arrivate mentre si guidava (o senza rete)
+            if imp.get("gcal_url") and not in_pista_ora():
+                gcal_sincronizza()      # q25: le gare iscritte nel Google Calendar di Otto (solo se cambiano, mai in pista)
             if imp.get("simgrid_ical") and not in_pista_ora():
                 simgrid_gare()      # q19: si tiene aggiornato da solo (al massimo ogni 3 ore, mai in pista), anche senza il telefono
             if not imp.get("gh_token"):

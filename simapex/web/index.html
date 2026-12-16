@@ -288,6 +288,14 @@
  <details class="card"><summary><b>Tutte le altre gare</b> <span class="mu" id="evQuante"></span></summary><div id="evLista" class="mu">Carico...</div><div class="row"><button id="evAgg">Aggiorna</button></div></details>
  <div class="card"><h2>Il mio calendario</h2><div id="calLista" class="mu"></div>
   <div class="row"><input id="calQ" type="datetime-local"><input id="calT" placeholder="Cosa fai (es. Misano, 5 giri)" size="26"><button id="calAdd">Aggiungi</button><button id="calProp">Proponi la prossima</button></div></div>
+ <div class="card" id="gcalCard"><h2>Le mie gare nel Google Calendar</h2><p class="mu" id="gcalSt">Controllo...</p>
+  <div id="gcalPassi" hidden><ol class="mu" style="margin:.4em 0 .6em 1.2em;padding:0">
+   <li>Tocca «Copia il codice» qui sotto.</li>
+   <li>Apri <a href="https://script.google.com/home/start" target="_blank" rel="noopener">script.google.com</a> con il tuo account Google › «Nuovo progetto», cancella tutto e incolla il codice (Ctrl+V).</li>
+   <li>In alto a destra «Distribuisci» › «Nuova distribuzione» › ingranaggio «Applicazione web» › «Chi ha accesso»: <b>Chiunque</b> › «Distribuisci». Accetta il permesso del Calendario (se Google dice «app non verificata»: Avanzate › Vai a progetto).</li>
+   <li>Copia l'«URL applicazione web» e incollalo qui sotto.</li></ol>
+   <div class="row"><button id="gcalCopia">Copia il codice</button><input id="gcalUrl" placeholder="https://script.google.com/macros/s/.../exec" size="44" autocomplete="off"><button class="pri" id="gcalCollega">Collega</button></div></div>
+  <div class="row"><button class="pri" id="gcalInizia">Collega Google Calendar</button><button id="gcalOra" hidden>Aggiorna ora</button><button id="gcalToglie" hidden>Scollega</button></div><div class="st" id="gcalMsg"></div></div>
  <div class="card"><h2>Aggiungi una gara SimGrid</h2><p class="mu">Ti sei iscritto a una gara? Incolla qui il link della sua pagina su SimGrid (thesimgrid.com/championships/...). Dal telefono è più veloce: su SimGrid tocca Condividi › Simapex.</p>
   <div class="row"><input id="gcLink" placeholder="Incolla link gara" size="40" autocomplete="off"><button class="pri" id="gcAggiungi">Aggiungi</button></div><div class="st" id="gcMsg"></div></div>
 </section>
