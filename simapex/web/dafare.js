@@ -11,7 +11,7 @@ function passiDaFare(){const f=DF&&DF.da_fare;if(!f||f.errore)return[];
 function daFareHtml(){const D=DF;if(!D||D.vuoto)return annPannello()+'<h2>Setup da fare</h2><div class="passo">Apri il gioco ed entra in pista: poi qui trovi cosa fare.</div>';
  const f=D.da_fare,P=passiDaFare();let h=annPannello()+`<h2>${esc(D.titolo)}</h2>`;
  if(f&&f.errore)h+=`<div class="passo ora">${esc(f.errore)}</div><button class="grande pri" data-df="partenza">Riprova</button>`;
- else if(f){if(f.nota)h+=`<p class="mu">${esc(f.nota)}</p>`;
+ else if(f){if(f.nota)h+=`<p class="mu">${esc(f.nota)}</p>`;if(f.benzina)h+=`<p class="mu">${esc(f.benzina)}</p>`;
   h+=P.map((p,i)=>`<div class="passo ${i===dfPasso?"ora":i<dfPasso?"fatta":""}">${p.gia?"<small>Già nel file</small>":""}${p.n?p.n+". ":""}${esc(p.t)}<br><b>${esc(p.v)}</b>${p.nota?`<small>${esc(p.nota)}</small>`:""}</div>`).join("");
   h+=`<div class="row">${annAttivo()?"":'<button class="grande" data-df="leggi">▶ Avanti (leggi)</button>'}<button class="grande pri" data-df="fatto">Fatto: l'ho nel gioco</button><button class="grande" data-df="salta">Non la faccio</button></div>
   <p class="mu">Senza mouse: Pag Su (o «avanti» alla radio) legge il passo dopo; dopo l'ultimo segna «Fatto». Pag Giù = non la faccio.</p>`}

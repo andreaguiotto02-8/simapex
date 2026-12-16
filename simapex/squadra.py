@@ -13,7 +13,7 @@ import threading
 import time
 import unicodedata
 
-from . import assistente, carriera, pressioni, setup_acc
+from . import assistente, carriera, pressioni, setup_acc, setup_prima_box
 from .stile import ruota_bloccata
 
 LMU, ACC, F1 = "Le Mans Ultimate", "ACC", "F1 25"
@@ -528,6 +528,7 @@ class Squadra:
         self.al_confermato = None # (gioco, nome) quando il setup nuovo è in uso
         self.consumo = None       # funzione (auto, pista) -> litri a giro
         self._fuori = False       # è uscito in pista e non è ancora rientrato
+        self._provati = set()     # auto+pista di cui si è già preparato il setup di partenza (q26)
         self._l = threading.RLock()
         try:
             with open(self.file, "r", encoding="utf-8") as f:
@@ -559,6 +560,7 @@ class Squadra:
             collegato = bool(d.get("collegato"))
             if collegato:
                 self.live = d
+                self.prima_uscita(d)
             if (collegato and not self._fuori and not d.get("in_box") and (d.get("velocita") or 0) > 40
                     and d.get("stato_codice") in (None, 2)):
                 self._fuori = True
@@ -707,6 +709,14 @@ class Squadra:
             righe.append(("Il setup resta lo stesso. Cambia solo questo.", 0))
         elif gioco == ACC:
             righe.append(("Ho preparato il setup nuovo. Carica: %s." % nome_voce(f["carica"]), 0))
+        elif f.get("tipo") == "partenza" and gioco == LMU:
+            n = len(f["modifiche"])
+            if f.get("file_trovato"):
+                righe.append(("Prima di uscire carica il setup «%s»." % f["carica"], 0))
+            else:
+                righe.append(("Prima di uscire carica il setup di base del gioco per quest'auto.", 0))
+            if n:
+                righe.append(("Poi %s, sono anche sullo schermo." % ("una modifica" if n == 1 else "%d modifiche" % n), 0))
         elif f["modifiche"]:
             n = len(f["modifiche"])
             righe.append(("Ho %s. Te %s leggo con calma, sono anche sullo schermo."
@@ -724,6 +734,8 @@ class Squadra:
                 detto.add(m["senti"])
             righe.append((frase[0].upper() + frase[1:], i))
         righe += self._benzina(c["info"])
+        if f.get("benzina"):
+            righe.append((f["benzina"], None))
         if f.get("solo_volante"):
             righe.append(("Poi puoi uscire tranquillo.", None))
         elif gioco == ACC:
@@ -907,6 +919,8 @@ class Squadra:
             c = self._combo(info)
             sapere = self._sapere(c["info"])
             gioco = info["gioco"]
+            if gioco == LMU:
+                return self._partenza_lmu(c, info, sapere)
             scelte = [{"id": k, "passi": v, "motivo": m} for k, v, m in PARTENZA[gioco]
                       if sapere.get("%s:%+d" % (k, v), [0, 0])[1] <= sapere.get("%s:%+d" % (k, v), [0, 0])[0]]
             visti = {s["id"] for s in scelte}
@@ -917,6 +931,61 @@ class Squadra:
                     visti.add(nome)
             self._crea(c, scelte, "partenza", "Base di partenza: regole generali per rendere l'auto stabile, non ancora misurate su di te.")
             self._salva()
+
+    def _partenza_lmu(self, c, info, sapere):
+        """q26: prima di uscire in LMU: quale setup caricare (dai file veri, sola lettura) e 3-6 modifiche per il circuito."""
+        live = self.live if self.live.get("auto") == info.get("auto") else {}
+        cart = live.get("cartella_utente") or self.d.get("cartella_lmu")
+        if live.get("cartella_utente"):
+            self.d["cartella_lmu"] = live["cartella_utente"]
+        try:
+            trovati = setup_prima_box.elenco(cart, info.get("auto"), info.get("pista"), info.get("nome_auto"), info.get("nome_pista"))
+        except Exception:
+            trovati = []
+        buoni = [p["nome"] for p in reversed(c.get("passi") or []) if p.get("esito") == "meglio" and p.get("nome")]
+        nome, spiega = setup_prima_box.da_caricare(trovati, c.get("caricato"), buoni)
+        if nome:
+            c["caricato"] = nome
+        tipo = setup_prima_box.tipo_circuito(info.get("pista"), info.get("nome_pista"))
+        valori = valori_lmu(cart, nome) if nome else None
+        vietate = {"%s:%+d" % (m["id"], m["passi"]) for p in c.get("passi") or [] if p.get("esito") == "peggio" for m in p["modifiche"]}
+        scelte = setup_prima_box.modifiche(tipo, MENU[LMU], valori, vietate, sapere)
+        for x in scelte:
+            x["gruppo"] = x["id"]
+        nota = "Circuito %s. %s Sono regole sicure di partenza: prima un'auto stabile, non il tempo." % (
+            setup_prima_box.NOME_TIPO[tipo], spiega)
+        self._crea(c, scelte, "partenza", nota)
+        f = c.get("da_fare")
+        if f and not f.get("errore"):
+            f["carica"] = nome or "il setup di base del gioco per quest'auto"
+            f["circuito"] = tipo
+            f["file_trovato"] = bool(nome)
+            ben = setup_prima_box.benzina(self.consumo(info.get("auto"), info.get("pista")) if self.consumo else None,
+                                          giri=live.get("giri_totali"), minuti=(live.get("tempo_rimasto_s") or 0) / 60.0,
+                                          giro_s=(live.get("miglior_giro_ms") or 0) / 1000.0, serbatoio=live.get("serbatoio"))
+            if ben:
+                f["benzina"] = ben
+        c["prima_fatta"] = True
+        self._salva()
+
+    def prima_uscita(self, d):
+        """Appena si vede auto+pista in LMU (anche fermi ai box, prima del primo giro): il setup di partenza è già pronto.
+        Una volta sola per auto+pista, mai mentre si guida."""
+        info = self._info(d)
+        if (info["gioco"] != LMU or not info.get("auto") or not info.get("pista") or (d.get("velocita") or 0) > 5
+                or not (d.get("in_box") or (d.get("giri_completati") or 0) == 0)):
+            return
+        k = "%s|%s|%s" % (info["gioco"], info["auto"], info["pista"])
+        if k in self._provati:
+            return
+        self._provati.add(k)
+        c = self.d["combo"].get(k)
+        if c and (c.get("prima_fatta") or c.get("passi") or c.get("da_fare") or c.get("diagnosi")):
+            return
+        try:
+            self.partenza(info)
+        except Exception:
+            pass
 
     def conferma(self, fatto):
         """«Fatto»: il setup è nel gioco. Altrimenti la proposta si scarta."""
@@ -955,7 +1024,10 @@ class Squadra:
             mod, stato, nome = f.get("modifiche") or [], "da_fare", f.get("salva") or f.get("carica")
             quando, carica, salva = c.get("diagnosi", {}).get("quando", "") if c.get("diagnosi") else "", f.get("carica"), f.get("salva")
             sovrascrive = f.get("sovrascrive")
+            extra = {"nota": str(f.get("nota") or "")[:300], "benzina": f.get("benzina") or "", "partenza": f.get("tipo") == "partenza",
+                     "file_trovato": bool(f.get("file_trovato"))}
         else:
+            extra = {}
             p = next((x for x in reversed(c.get("passi") or []) if x.get("modifiche")), None)
             if not p:
                 return None
@@ -965,15 +1037,19 @@ class Squadra:
         for m in sorted(mod, key=lambda x: ordine.get(x.get("id"), 99)):
             voce = str(m.get("voce") or "")
             prima = m.get("attuale")
-            righe.append({"parametro": voce.replace(">", "›"), "prima": prima if prima not in (None, "quello che vedi") else "",
-                          "nuovo": str(m.get("nuovo") or ""), "motivo": str(m.get("motivo") or "")[:120],
+            nuovo = str(m.get("nuovo") or "")
+            prima = prima if prima not in (None, "quello che vedi") else ""
+            if prima and nuovo[:1] in ("+", "−") and gioco == LMU:      # «P5 → +1 scatto» non si capisce: meglio «un scatto in più (ora P5)»
+                nuovo, prima = "%s (ora %s)" % (valore_voce(gioco, dict(m, attuale="quello che vedi")), prima), ""
+            righe.append({"parametro": voce.replace(">", "›"), "prima": prima,
+                          "nuovo": nuovo, "motivo": str(m.get("motivo") or "")[:120],
                           "volante": m.get("id") in VOLANTE, "gia_nel_file": gioco == ACC and m.get("a_mano") is False})
         auto = info.get("nome_auto") or str(info.get("auto") or "").replace("lmu_", "").replace("f1_", "").replace("_", " ")
         firma = ",".join("%s:%+d" % (m.get("id"), m.get("passi") or 0) for m in mod)     # uguale prima e dopo l'uscita dai box
         return {"id": "%s|%s|%s|%s|%s" % (gioco, info.get("auto"), info.get("pista"), nome, firma), "stato": stato,
                 "gioco": gioco, "auto": auto, "pista": info.get("nome_pista") or pista_corta(info.get("pista") or ""),
                 "nome": nome or "", "quando": quando, "carica": carica or "", "salva": salva or "",
-                "sovrascrive": bool(sovrascrive), "righe": righe}
+                "sovrascrive": bool(sovrascrive), "righe": righe, **extra}
 
     def scheda_box(self, gioco):
         """La scheda «Setup ai box» dell'ultimo lavoro di quel gioco (per il pacchetto del telefono)."""
@@ -1066,3 +1142,29 @@ class Squadra:
                                 "migliorato": p.get("migliorato", []), "peggiorato": p.get("peggiorato", [])}
                                for p in reversed(c["passi"][-10:])],
                     "info": info}
+
+
+def consiglio_gara(pista, nome_pista="", classe=""):
+    """q26: il setup consigliato per una gara in calendario (Le Mans Ultimate), senza auto in mano: voci nell'ordine del menu,
+    con il passo da fare partendo dal setup di base. Solo regole sicure per il tipo di circuito."""
+    tipo = setup_prima_box.tipo_circuito(pista, nome_pista)
+    scelte = setup_prima_box.modifiche(tipo, MENU[LMU])
+    righe = sorted((riga_modifica(LMU, m, {}) for m in scelte), key=lambda r: r["ordine"])
+    return {"circuito": setup_prima_box.NOME_TIPO[tipo],
+            "carica": "il setup di base del gioco per la tua auto (o il tuo setup salvato per questa pista, se ce l'hai)",
+            "righe": [{"voce": r["voce"].replace(">", "›"), "cosa": valore_voce(LMU, dict(r, attuale="quello che vedi")), "motivo": r["motivo"]}
+                      for r in righe],
+            "nota": "Regole sicure di partenza: prima un'auto stabile, non il tempo. Il giorno della gara, in garage, Simapex le adatta al tuo setup vero."}
+
+
+def annota_gare(voci):
+    """Aggiunge «setup» alle voci del calendario di Le Mans Ultimate (pista = ultima parte del titolo «campionato · pista»)."""
+    for v in voci:
+        try:
+            if (v.get("gioco") or LMU) == LMU and " · " in str(v.get("titolo") or ""):
+                pista = str(v.get("titolo") or "").split(" · ")[-1]
+                if pista:
+                    v["setup"] = consiglio_gara(pista)
+        except Exception:
+            pass
+    return voci

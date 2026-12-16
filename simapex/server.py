@@ -601,7 +601,7 @@ def voci_calendario(gioco):
     mie = [v for v in gare_condivise.come_voci(gare_condivise.gare(cartella_dati())) if not gioco or v["gioco"] in (gioco, simgrid_cal.ALTRO)]      # q22: gare condivise
     if mie:
         voci = sorted(voci + mie, key=lambda x: x["quando"])
-    return voci
+    return squadra.annota_gare(voci)       # q26: setup consigliato per ogni gara di LMU
 
 
 _lunghezze = {}

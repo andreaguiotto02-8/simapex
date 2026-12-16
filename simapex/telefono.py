@@ -5,6 +5,7 @@ import json
 import time
 
 from . import classi, coach, community, corso, giochi, livelli, obiettivi
+from .squadra import annota_gare
 from .telemetria import formatta_tempo
 
 FILE_DATI = "pc/telefono.json"
@@ -119,7 +120,7 @@ def costruisci(cartella, giri, versione, adesso=None):
     for p in piste:      # piste è già dalla più recente: il primo di ogni gioco è l'ultimo guidato in quel gioco
         per_gioco.setdefault(p["gioco"], passo(p))
     return {"aggiornato": int(adesso), "versione": versione, "piste": piste, "prossimo_passo": prossimo, "prossimo_per_gioco": per_gioco,
-            "calendario": sorted(carica_calendario(cartella) + _gare_simgrid(cartella), key=lambda x: str(x.get("quando", "")))}
+            "calendario": annota_gare(sorted(carica_calendario(cartella) + _gare_simgrid(cartella), key=lambda x: str(x.get("quando", ""))))}
 
 
 def _gare_simgrid(cartella):
