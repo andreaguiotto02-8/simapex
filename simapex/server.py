@@ -14,7 +14,7 @@ from . import squadra, aggiorna, analisi, assistente, assistente_f1, claude_api,
 from . import circuito, classi, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import box_radio, cruscotto, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
+from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare
@@ -777,6 +777,8 @@ def silenzioso():
 
 
 _silenzio = [None]
+_lezione = lezione.Registratore(lambda: cartella_dati(), gioco=lambda: _gioco_ora())     # q23: «Registra lezione» (processo a parte, priorità bassa)
+_lez_lavoro = {"nome": "", "avanza": "", "errore": "", "prossima": 0, "saltate": {}}
 _ptt.alla_pressione = lambda: None if silenzioso() else (_radio.premuto(), radio_scalda())
 # se F11 è anche il tasto radio scelto vale sempre: niente avviso «tasti spenti»
 _scorciatoie.parla_spenta = lambda: not silenzioso() and _ptt.tasto != 1000 + scorciatoie.TASTI["parla"][0] and _radio.subito(lambda: _radio.avvisa("spenti"))
@@ -1671,6 +1673,8 @@ class Gestore(BaseHTTPRequestHandler):
         elif p == "/api/m/telefono":
             d = telefono_ora()
             self._invia(200, json.dumps(d if d is not None else {"occupato": True}, separators=(",", ":")), "application/json")
+        elif p == "/api/m/lezioni":       # q23: solo i riassunti (mai audio né trascrizione)
+            self._invia(200, json.dumps(lezione.pubblico_per_telefono(cartella_dati()), ensure_ascii=False), "application/json")
         elif p == "/api/m/gare":
             try:
                 self._invia(200, json.dumps(gare_ora()), "application/json")
@@ -1807,6 +1811,7 @@ class Gestore(BaseHTTPRequestHandler):
                 d["annuncio"] = box_squadra().annuncio
                 d["radio_avviso"] = _avvisi.msg
                 d["silenzioso"] = silenzioso()
+                d["lezione"] = _lezione.stato()
                 d["funzioni"] = funzioni()
                 d["radio_ai"] = bool(chiave_radio())
                 d["ptt"] = _ptt.premuto
@@ -1847,6 +1852,12 @@ class Gestore(BaseHTTPRequestHandler):
                 while _ptt.premuto and time.time() < fine:
                     time.sleep(0.01)
                 self._invia(200, json.dumps({"premuto": _ptt.premuto}), "application/json")
+            elif self.path.startswith("/api/lezione-testo"):
+                from urllib.parse import parse_qs, urlparse
+                nome = (parse_qs(urlparse(self.path).query).get("nome") or [""])[0][:60]
+                self._invia(200, json.dumps({"righe": lezione.righe_con_giri(cartella_dati(), nome, registro_stile().giri) or []}), "application/json")
+            elif self.path.startswith("/api/lezione"):
+                self._invia(200, json.dumps(vista_lezioni()), "application/json")
             elif self.path.startswith("/api/dafare"):
                 self._invia(200, json.dumps(vista_squadra(gioco_da(self.path))), "application/json")
             elif self.path.startswith("/api/allenamento"):
@@ -1855,7 +1866,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/cruscotto.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/lezione.js", "/cruscotto.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -2109,6 +2120,29 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False, "errore": "Non sono riuscito a cambiare."}), "application/json")
+        elif self.path == "/api/lezione":
+            try:
+                on = bool(self._corpo_json().get("on"))
+                st = _lezione.avvia() if on else _lezione.ferma()
+                scrivi_log("registra lezione " + ("accesa" if on else "spenta") + ((" (" + st.get("errore") + ")") if st.get("errore") else ""))
+                self._invia(200, json.dumps(dict(vista_lezioni(), stato=st)), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False, "errore": "Non sono riuscito."}), "application/json")
+        elif self.path == "/api/lezione-cancella-audio":
+            try:
+                ok = lezione.cancella_audio(cartella_dati(), str(self._corpo_json().get("nome") or ""))
+                scrivi_log("lezione: audio cancellato su richiesta" if ok else "lezione: nessun audio da cancellare")
+                self._invia(200, json.dumps(dict(vista_lezioni(), ok=ok)), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/lezione-riprova":
+            try:
+                _lez_lavoro.update(errore="", prossima=0, saltate={})
+                self._invia(200, json.dumps(vista_lezioni()), "application/json")
+            except Exception:
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/silenzioso":
             try:
                 on = bool(self._corpo_json().get("on"))
@@ -3016,6 +3050,75 @@ def _ciclo_conversazioni():
         time.sleep(60)
 
 
+def vista_lezioni():
+    """Pagina «Lezioni col coach» sul PC: stato della registrazione + lezioni (riassunto sì, trascrizione solo a richiesta)."""
+    out = []
+    for m in lezione.elenco(cartella_dati()):
+        out.append({k: m.get(k) for k in ("nome", "inizio", "inizio_txt", "durata_s", "stato", "gioco", "trascritta", "audio", "byte", "riassunto",
+                                          "cpu_percento_di_un_core", "memoria_picco_mb", "livello_mic", "livello_uscita", "interruzioni_mic",
+                                          "interruzioni_uscita", "avvisi")})
+    return {"ok": True, "stato": _lezione.stato(), "lezioni": out[:30], "gemini": bool(chiave_radio()),
+            "lavoro": {"nome": _lez_lavoro["nome"], "avanza": _lez_lavoro["avanza"], "errore": _lez_lavoro["errore"]}}
+
+
+def _pubblica_lezioni(imp, nuova=None):
+    """Su internet (dati privati) vanno solo i riassunti, mai l'audio né la trascrizione. Le idee per Simapex diventano UNA richiesta."""
+    repo, tok = imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"]
+    invio.carica_file(repo, tok, "pc/lezioni.json", json.dumps(lezione.pubblico_per_telefono(cartella_dati()), ensure_ascii=False, indent=1),
+                      "lezioni col coach: riassunti")
+    idee = (nuova or {}).get("come_il_coach") or []
+    if idee:
+        testo = invio.leggi_file(repo, tok, "pc/richieste.json")
+        lista = json.loads(testo) if testo else []
+        rid = "idea-" + nuova["nome"].replace("lezione_", "lezione-coach-")
+        if isinstance(lista, list) and not any(isinstance(r, dict) and r.get("id") == rid for r in lista):
+            lista.append({"id": rid, "tipo": "idea", "titolo": "Idee dalla lezione col coach: far fare a Simapex quello che ha fatto il coach",
+                          "passi": [str(x.get("idea") or "")[:280] for x in idee[:5]] + ["Rispondi Sì se vuoi che le faccia, No se no."]})
+            invio.carica_file(repo, tok, "pc/richieste.json", json.dumps(lista, ensure_ascii=False, indent=1), "richieste: idee dalla lezione col coach")
+            aggiorna_richieste_dopo()
+
+
+def controlla_lezioni(ora=None):
+    """DOPO la lezione, a gioco chiuso e macchina ferma: trascrizione (Gemini gratis), riassunto, pagina sul telefono. Mai mentre si guida."""
+    ora = ora or time.time()
+    try:
+        if _lezione.attiva() or ora < _lez_lavoro["prossima"]:
+            return
+        if gioco_aperto() or lmu_aperto():
+            return
+        chiave = chiave_radio()
+        if not chiave:
+            return
+        cart = cartella_dati()
+        m = lezione.da_elaborare(cart)
+        if not m or _lez_lavoro["saltate"].get(m["nome"], 0) >= 3:
+            return
+        _lez_lavoro.update(nome=m["nome"], avanza="Trascrivo la lezione…", errore="")
+        scrivi_log("lezione: trascrivo e riassumo " + m["nome"])
+        pub = lezione.elabora(cart, m, chiave, registro_stile().giri,
+                              lambda i, n: _lez_lavoro.update(avanza="Trascrivo la lezione: parte %d di %d…" % (i + 1, n)))
+        _lez_lavoro.update(nome="", avanza="")
+        scrivi_log("lezione: pronta (%d frasi)" % pub["frasi"])
+        imp = carica_impostazioni()
+        if imp.get("gh_token"):
+            try:
+                _pubblica_lezioni(imp, pub)
+            except Exception as e:
+                scrivi_log("lezione: riassunto non ancora online, riprovo: " + str(e)[:120])
+    except Exception as e:
+        n = (lezione.da_elaborare(cartella_dati()) or {}).get("nome", "")
+        _lez_lavoro["saltate"][n] = _lez_lavoro["saltate"].get(n, 0) + 1
+        _lez_lavoro.update(nome="", avanza="", errore=str(e)[:160], prossima=ora + 20 * 60)
+        scrivi_log("lezione: trascrizione non riuscita, riprovo più tardi: " + str(e)[:160])
+
+
+def _ciclo_lezioni():
+    time.sleep(90)
+    while True:
+        controlla_lezioni()
+        time.sleep(60)
+
+
 def main(apri_browser=True):
     if sys.stdout is None:
         sys.stdout = open(os.devnull, "w")
@@ -3131,7 +3234,12 @@ def main(apri_browser=True):
     threading.Thread(target=_aggiorna_livelli, daemon=True).start()
     threading.Thread(target=_campionatore, daemon=True).start()
     threading.Thread(target=_ciclo_conversazioni, daemon=True).start()
+    threading.Thread(target=_ciclo_lezioni, daemon=True).start()
     _fermati.wait()
+    try:
+        _lezione.ferma(5)      # se si stava registrando, il file si chiude e si salva
+    except Exception:
+        pass
     srv.shutdown()
     ferma_rete()
     scrivi_log("chiuso")

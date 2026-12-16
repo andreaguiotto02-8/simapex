@@ -334,3 +334,11 @@ body.cruscotto .g-carb .tempi div[hidden]{display:none}
 #silCrusc{display:none;position:fixed;left:8px;top:8px;z-index:30;font-size:.8em;opacity:.5}
 body.cruscotto #silCrusc{display:block}body.cruscotto.silenzioso #silCrusc{opacity:.8}
 body.silenzioso #radioTxt,body.silenzioso #temaChip,body.silenzioso #micBadge{display:none!important}
+
+/* 0.92.0 registra lezione */
+.lezBtn.rec{border-color:#d33;background:#3a1212;color:#fff}.lezBtn.rec::first-letter{color:#f55}
+#lezCrusc{display:none;position:fixed;left:8px;top:40px;z-index:30;font-size:.8em;opacity:.5}
+body.cruscotto #lezCrusc{display:block}body.cruscotto #lezCrusc.rec{opacity:.85}
+#lezToast{position:fixed;left:50%;bottom:1.2em;transform:translateX(-50%);z-index:60;background:#000;border:1px solid var(--ac);border-radius:.6em;padding:.5em 1em;max-width:90vw;font-size:.95em}
+#lezAvv{position:fixed;left:8px;top:68px;z-index:30;background:#3a1212;border:1px solid #d33;border-radius:.4em;padding:.2em .6em;font-size:.8em;max-width:60vw}
+.lezTesto{margin-top:.6em;max-height:50vh;overflow:auto;font-size:.9em}.lezTesto .otto b{color:var(--ac)}.lezione h3{margin:.2em 0}.avv{color:#f99}
