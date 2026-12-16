@@ -24,7 +24,7 @@ TIENI_GIORNI = 14            # un campionato finito si dimentica dopo 2 settiman
 MAX_CAMPIONATI = 40
 _HOST_OK = ("thesimgrid.com",)
 _URL = re.compile(r"https?://[^\s<>\"']+", re.I)
-_PAGINA = re.compile(r"^/(?:[a-z]{2}/)?(championships|events)/(\d+)(?:[/?#].*)?$", re.I)
+_PAGINA = re.compile(r"^/(?:[a-z]{2}/)?(championships|events)/(\d+)(?:[-/?#].*)?$", re.I)
 _TITOLO = re.compile(r'<h1[^>]*class="[^"]*event-title[^"]*"[^>]*>(.*?)</h1>', re.S)
 _TITOLO_TAG = re.compile(r"<title>(.*?)</title>", re.S)
 _GIOCO = re.compile(r'<a[^>]*href="/games/([a-z0-9-]+)"[^>]*>(.*?)</a>', re.S)
