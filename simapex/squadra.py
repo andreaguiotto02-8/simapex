@@ -14,6 +14,7 @@ import time
 import unicodedata
 
 from . import assistente, carriera, pressioni, setup_acc, setup_prima_box
+from . import benzina_gara
 from .stile import ruota_bloccata
 
 LMU, ACC, F1 = "Le Mans Ultimate", "ACC", "F1 25"
@@ -527,6 +528,10 @@ class Squadra:
         self.annuncio = None      # quello che l'ingegnere legge con calma ai box
         self.al_confermato = None # (gioco, nome) quando il setup nuovo è in uso
         self.consumo = None       # funzione (auto, pista) -> litri a giro
+        self.storico = None       # q28b: funzione (auto, pista) -> {consumo, energia, giro_s, serbatoio} dai giri salvati
+        self.benzina_msg = None   # q28b: ultimo consiglio di benzina per la sessione che parte (testo, litri, giri)
+        self._benz = None         # (chiave sessione, tempo sessione) gia' annunciata
+        self._benz_ora = 0.0
         self._fuori = False       # è uscito in pista e non è ancora rientrato
         self._provati = set()     # auto+pista di cui si è già preparato il setup di partenza (q26)
         self._l = threading.RLock()
@@ -561,6 +566,10 @@ class Squadra:
             if collegato:
                 self.live = d
                 self.prima_uscita(d)
+                try:
+                    self.benzina_sessione(d)
+                except Exception:
+                    pass
             if (collegato and not self._fuori and not d.get("in_box") and (d.get("velocita") or 0) > 40
                     and d.get("stato_codice") in (None, 2)):
                 self._fuori = True
@@ -960,13 +969,60 @@ class Squadra:
             f["carica"] = nome or "il setup di base del gioco per quest'auto"
             f["circuito"] = tipo
             f["file_trovato"] = bool(nome)
-            ben = setup_prima_box.benzina(self.consumo(info.get("auto"), info.get("pista")) if self.consumo else None,
-                                          giri=live.get("giri_totali"), minuti=(live.get("tempo_rimasto_s") or 0) / 60.0,
-                                          giro_s=(live.get("miglior_giro_ms") or 0) / 1000.0, serbatoio=live.get("serbatoio"))
+            r = self._benz_calcola(info, live)
+            ben = r["testo"] if r else None
+            if r:
+                self.benzina_msg = {"testo": r["testo"], "litri": r["litri"], "giri": r["giri"], "soste": r["soste"], "ts": int(time.time())}
             if ben:
                 f["benzina"] = ben
         c["prima_fatta"] = True
         self._salva()
+
+    def _benz_calcola(self, info, d):
+        """q28b: consiglio di benzina per la sessione che sta per partire, dai giri salvati (None se mancano i dati)."""
+        st = None
+        try:
+            st = self.storico(info.get("auto"), info.get("pista")) if self.storico else None
+        except Exception:
+            st = None
+        st = st or {}
+        cons = st.get("consumo") or (self.consumo(info.get("auto"), info.get("pista")) if self.consumo else None) or d.get("consumo_gioco")
+        giro_s = st.get("giro_s") or ((d.get("miglior_giro_ms") or 0) / 1000.0) or None
+        minuti = (d.get("tempo_rimasto_s") or 0) / 60.0
+        nome = str(d.get("tipo_sessione") or "").lower()
+        tipo = ("Gara" if "gara" in nome or d.get("sessione") == 2 else "Qualifica" if "qualif" in nome or d.get("sessione") == 1 else "Prove")
+        return benzina_gara.calcola(cons, giro_s, minuti=minuti or None, giri=d.get("giri_totali"),
+                                    serbatoio=d.get("serbatoio") or st.get("serbatoio"), energia_giro=st.get("energia"),
+                                    litri_ora=d.get("carburante"), tipo=tipo)
+
+    def _benz_segna(self, info, d, r):
+        self._benz = (("%s|%s|%s|%s" % (info.get("auto"), info.get("pista"), d.get("sessione"), d.get("tipo_sessione"))), d.get("tempo_sessione_s"))
+        self.benzina_msg = {"testo": r["testo"], "litri": r["litri"], "giri": r["giri"], "soste": r["soste"], "ts": int(time.time())}
+
+    def benzina_sessione(self, d):
+        """q28b: a ogni sessione di Le Mans Ultimate, fermo ai box o prima del primo giro, l'ingegnere prepara la riga della benzina
+        (una volta per sessione; si rifa' se la sessione riparte). Mai in pista, al massimo un conto ogni 10 secondi."""
+        info = self._info(d)
+        if (info["gioco"] != LMU or not info.get("auto") or not info.get("pista") or (d.get("velocita") or 0) > 5
+                or not (d.get("in_box") or (d.get("giri_completati") or 0) == 0)):
+            return
+        ora = time.time()
+        if ora - self._benz_ora < 10:
+            return
+        self._benz_ora = ora
+        chiave = "%s|%s|%s|%s" % (info.get("auto"), info.get("pista"), d.get("sessione"), d.get("tipo_sessione"))
+        ts = d.get("tempo_sessione_s")
+        if self._benz and self._benz[0] == chiave and not (ts is not None and self._benz[1] is not None and ts < self._benz[1] - 30):
+            return
+        r = self._benz_calcola(info, d)
+        if not r:
+            return
+        self._benz_segna(info, d, r)
+        a = self.annuncio
+        if a and time.time() * 1000 - a["id"] < 600000 and not any("Benzina per" in x["t"] for x in a["righe"]):
+            a["righe"].append({"t": r["testo"], "p": None})        # c'e' gia' qualcosa da leggere ai box (setup): la benzina si aggiunge in fondo
+        else:
+            self._di([(r["testo"], None)])
 
     def prima_uscita(self, d):
         """Appena si vede auto+pista in LMU (anche fermi ai box, prima del primo giro): il setup di partenza è già pronto.
@@ -1157,14 +1213,19 @@ def consiglio_gara(pista, nome_pista="", classe=""):
             "nota": "Regole sicure di partenza: prima un'auto stabile, non il tempo. Il giorno della gara, in garage, Simapex le adatta al tuo setup vero."}
 
 
-def annota_gare(voci):
-    """Aggiunge «setup» alle voci del calendario di Le Mans Ultimate (pista = ultima parte del titolo «campionato · pista»)."""
+def annota_gare(voci, giri=None):
+    """Aggiunge «setup» alle voci del calendario di Le Mans Ultimate (pista = ultima parte del titolo «campionato · pista»).
+    q28b: con i giri salvati aggiunge anche «benzina» (quanta ne serve per la gara, dai tuoi giri su quella pista)."""
     for v in voci:
         try:
             if (v.get("gioco") or LMU) == LMU and " · " in str(v.get("titolo") or ""):
                 pista = str(v.get("titolo") or "").split(" · ")[-1]
                 if pista:
                     v["setup"] = consiglio_gara(pista)
+                    if giri and v.get("sessioni"):
+                        b = benzina_gara.per_gara_calendario(giri, pista, v.get("auto"), v.get("sessioni"))
+                        if b:
+                            v["benzina"] = b
         except Exception:
             pass
     return voci

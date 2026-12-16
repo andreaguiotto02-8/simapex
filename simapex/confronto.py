@@ -69,8 +69,8 @@ def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto=
         if g.get("mc"):
             out[-1]["mc"] = str(g["mc"])
     pista_d = circuito.carica_tracciato(pista, cartella_piste) if cartella_piste else None
-    try:      # q13: i punti deboli dell'auto su questa pista, scritti dallo script sui giri veri
-        punti = scheda_pista.deboli(out)
+    try:      # q13: i punti deboli dell'auto su questa pista, scritti dallo script sui giri veri (q28b: con i numeri delle curve)
+        punti = scheda_pista.deboli(out, (pista_d or {}).get("curve"))
     except Exception:
         punti = []
     return {"auto": auto, "pista": pista, "gioco": gioco, "giri": out, "nome_auto": str(nome_auto or "")[:60],

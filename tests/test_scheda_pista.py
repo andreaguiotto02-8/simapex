@@ -64,3 +64,38 @@ class TestGommaNeiGiri(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCurveNumerate(unittest.TestCase):
+    """q28b: «alla curva 3» come sulla mappa, e la curva dove la velocita' minima cambia troppo da un giro all'altro."""
+
+    def _giri(self):
+        return [giro(100000)] + [giro(100600, 600, tratto=22, gas=40, vmin=130) for _ in range(6)]
+
+    def test_dice_la_curva_se_c_e_la_mappa(self):
+        curve = [0.2, 0.5, 0.89]          # la terza cade nel tratto 22 (0.88-0.92)
+        frasi = scheda_pista.deboli(self._giri(), curve)
+        self.assertIn("alla curva 3", frasi[0])
+        self.assertNotIn("verso la fine", frasi[0])
+
+    def test_senza_mappa_resta_la_frase_di_prima(self):
+        self.assertIn("verso la fine", scheda_pista.deboli(self._giri())[0])
+
+    def test_curva_dove_la_velocita_cambia(self):
+        giri = [giro(100000 + 100 * k) for k in range(7)]
+        per = N // tracce.SEGMENTI
+        for k, g in enumerate(giri):                # curva a meta' giro: velocita' minima da 50 a 80 km/h
+            for i in range(100 - 2, 100 + 3):
+                g["v"][i] = 50 + 5 * k
+        frasi = scheda_pista.deboli(giri, [0.5])
+        self.assertTrue(any("Alla curva 1 la velocità più bassa cambia molto" in x for x in frasi), frasi)
+
+    def test_un_errore_isolato_non_e_irregolarita(self):
+        giri = [giro(100000 + 100 * k) for k in range(7)]
+        for g in giri:
+            for i in range(98, 103):
+                g["v"][i] = 120
+        for i in range(98, 103):
+            giri[3]["v"][i] = 60            # un solo giro con un errore
+        frasi = scheda_pista.deboli(giri, [0.5])
+        self.assertFalse(any("cambia molto" in x for x in frasi))

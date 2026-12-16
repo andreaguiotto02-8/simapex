@@ -11,7 +11,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import squadra, aggiorna, analisi, assistente, assistente_f1, claude_api, corso, invio
-from . import circuito, classi, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
+from . import benzina_gara, circuito, classi, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
 from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
@@ -551,6 +551,7 @@ def box_squadra():
         _squadra[0] = squadra.Squadra(cartella_dati())
         _squadra[0].al_confermato = lambda gioco, nome: corso.salva_setup(cartella_dati(), gioco, nome)
         _squadra[0].consumo = consumo_per_giro
+        _squadra[0].storico = storico_benzina      # q28b: consumo, energia e passo per la benzina della sessione
     return _squadra[0]
 
 
@@ -592,6 +593,38 @@ def _gioco_voce(x):
     return giochi.normalizza(x.get("gioco")) or giochi.LMU
 
 
+_gara_cache = {"t": 0.0, "v": None}
+
+
+def gara_vicina_lmu(gioco, adesso):
+    """q28b: la prossima gara di Le Mans Ultimate in calendario entro 35 giorni (per «Oggi ti consiglio»). Copia per 2 minuti."""
+    if time.time() - _gara_cache["t"] < 120:
+        return _gara_cache["v"]
+    risultato = None
+    try:
+        import datetime
+        ora = datetime.datetime.now()
+        for v in voci_calendario(giochi.LMU):
+            if v.get("fatto") or " · " not in str(v.get("titolo") or ""):
+                continue
+            quando = datetime.datetime.strptime(str(v["quando"])[:16], "%Y-%m-%d %H:%M")
+            giorni = (quando - ora).total_seconds() / 86400.0
+            if giorni < 0 or giorni > 35:
+                continue
+            parti = str(v["titolo"]).split(" · ")
+            corta = carriera.corta_da_testo(parti[-1])
+            if not corta:
+                continue
+            risultato = {"corta": corta, "pista": parti[-1], "quando": v["quando"], "giorni": int(giorni), "nome": parti[0],
+                         "sessioni": v.get("sessioni") or []}
+            break
+    except Exception:
+        risultato = None
+    _gara_cache.update(t=time.time(), v=risultato)
+    return risultato
+
+
+
 def voci_calendario(gioco):
     """Calendario personale di un gioco + le gare dell'account SimGrid collegato (sola lettura, dall'ultima copia: niente rete qui)."""
     voci = giochi.filtra(calendario.carica(cartella_dati()), gioco, _gioco_voce)
@@ -602,7 +635,7 @@ def voci_calendario(gioco):
     mie = [v for v in gare_condivise.come_voci(gare_condivise.gare(cartella_dati())) if not gioco or v["gioco"] in (gioco, simgrid_cal.ALTRO)]      # q22: gare condivise
     if mie:
         voci = sorted(voci + mie, key=lambda x: x["quando"])
-    return squadra.annota_gare(voci)       # q26: setup consigliato per ogni gara di LMU
+    return squadra.annota_gare(voci, registro_stile().giri)       # q26: setup consigliato per ogni gara di LMU (q28b: e benzina)
 
 
 _lunghezze = {}
@@ -684,6 +717,11 @@ def consumo_per_giro(auto, pista):
          if g[i].get("ts", 0) - g[i - 1].get("ts", 0) <= (g[i].get("tempo_ms") or 200000) / 1000.0 * 1.3 + 15]
     d = sorted(x for x in d if x > 0)
     return round(d[(len(d) - 1) // 2], 2) if d else None
+
+
+def storico_benzina(auto, pista):
+    """q28b: consumo (litri a giro), energia (% a giro) e passo gara di quest'auto su questa pista, dai giri salvati."""
+    return benzina_gara.dai_giri(registro_stile().giri, auto, pista)
 
 
 def passo_storico(auto, pista):
@@ -1880,6 +1918,7 @@ class Gestore(BaseHTTPRequestHandler):
                 d["staccate"] = misure().staccate(d.get("auto"), d.get("pista")) if d.get("collegato") else None
                 d["radio_fine"] = misure().fine
                 d["annuncio"] = box_squadra().annuncio
+                d["benzina_sessione"] = box_squadra().benzina_msg      # q28b
                 d["radio_avviso"] = _avvisi.msg
                 d["silenzioso"] = silenzioso()
                 d["lezione"] = _lezione.stato()
@@ -3356,6 +3395,7 @@ def main(apri_browser=True):
         if apri_browser:
             apri_finestra("http://127.0.0.1:%d/" % PORTA)
         return
+    carriera.GARA_VICINA[0] = gara_vicina_lmu      # q28b: solo nel programma vero (nei test la gara in calendario non c'e')
     scrivi_log("avviato versione " + VERSIONE)
     try:
         r = giochi.migra(cartella_dati(), VERSIONE)
