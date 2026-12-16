@@ -2226,6 +2226,7 @@ class Gestore(BaseHTTPRequestHandler):
                     self._invia(200, json.dumps({"ok": False, "errore": "Sei in pista: aggiungo la gara ai box, per non pesare sul gioco."}), "application/json")
                 else:
                     r = gare_condivise.aggiungi(cartella_dati(), [d.get("link"), d.get("testo"), d.get("titolo")])
+                    scrivi_log("gara aggiunta col link: %s" % (("ok, %s (%d gare)" % (r.get("nome"), r.get("gare", 0))) if r["ok"] else "no, " + str(r.get("errore"))))
                     if r["ok"]:
                         _cache_telefono["t"] = 0
                         _gare_online_da_rimandare()
