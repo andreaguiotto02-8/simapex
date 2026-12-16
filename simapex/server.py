@@ -17,7 +17,7 @@ from .stile import RegistroStile, ruota_bloccata
 from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
-from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare
+from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -2843,6 +2843,85 @@ def _gare_dal_telefono(imp):
     invio.carica_file(repo, tok, ESITI_GARE_CONDIVISE, json.dumps(esiti[-12:], ensure_ascii=False), "gare condivise: esiti")
 
 
+_canale = {"attesa": [], "lock": threading.Lock()}
+
+
+def _esito_gara_condivisa(imp, esito):
+    """q24: l'esito di una gara condivisa torna al telefono: per la buca delle lettere (subito, ovunque) e, se c'e' la chiave
+    del PC, anche nel file degli esiti dei dati privati (lo legge il telefono con la sua chiave di lettura)."""
+    try:
+        canale_gare.pubblica(canale_gare.argomento(chiave_rete(), "esiti"), esito)
+    except Exception:
+        pass
+    tok = (imp or {}).get("gh_token")
+    if not tok:
+        return
+    repo = imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO)
+    try:
+        esiti = json.loads(invio.leggi_file(repo, tok, ESITI_GARE_CONDIVISE) or "[]")
+        esiti = esiti if isinstance(esiti, list) else []
+    except Exception:
+        esiti = []
+    esiti.append({"file": esito["id"], "ok": esito["ok"], "nome": esito["nome"], "gare": esito["gare"], "errore": esito["errore"], "ora": esito["ora"]})
+    try:
+        invio.carica_file(repo, tok, ESITI_GARE_CONDIVISE, json.dumps(esiti[-12:], ensure_ascii=False), "gare condivise: esiti")
+    except Exception:
+        pass
+
+
+def _canale_gare_lavora():
+    """q24: legge le gare arrivate dalla buca delle lettere (mai in pista: restano in attesa). Ritorna quante ne ha chiuse."""
+    fatte = 0
+    with _canale["lock"]:
+        while _canale["attesa"] and not in_pista_ora():
+            m = _canale["attesa"][0]
+            if canale_gare.gia_visto(cartella_dati(), m["id"]):
+                _canale["attesa"].pop(0)
+                continue
+            try:
+                r = gare_condivise.aggiungi(cartella_dati(), [m["link"]])
+            except Exception:
+                r = {"ok": False, "nome": "", "gare": 0, "errore": "Non sono riuscito a leggere quel link."}
+            if r.get("errore") and "internet" in r["errore"]:
+                break                          # senza rete si riprova al prossimo giro
+            _canale["attesa"].pop(0)
+            canale_gare.segna_visto(cartella_dati(), m["id"])
+            if r["ok"]:
+                _gare_online_da_rimandare()
+            _esito_gara_condivisa(carica_impostazioni(), {"v": 1, "id": m["id"], "ok": bool(r["ok"]), "nome": r.get("nome", ""),
+                                                          "gare": r.get("gare", 0), "errore": r.get("errore", ""), "ora": int(time.time())})
+            fatte += 1
+    return fatte
+
+
+def _canale_gare_riga(riga):
+    m = canale_gare.leggi_messaggio(riga)
+    if not m:
+        return
+    with _canale["lock"]:
+        if canale_gare.gia_visto(cartella_dati(), m["id"]) or any(x["id"] == m["id"] for x in _canale["attesa"]):
+            return
+        if len(_canale["attesa"]) < 20:
+            _canale["attesa"].append(m)
+    if not in_pista_ora():
+        _canale_gare_lavora()
+
+
+def _canale_gare_ascolto():
+    """q24: sta in ascolto della buca delle lettere delle gare condivise (un filo, quasi nessun consumo); se cade, riprova."""
+    attesa = 5
+    while not _fermati.wait(attesa):
+        attesa = 60
+        try:
+            chiave = chiave_rete()
+            if not chiave:
+                continue
+            canale_gare.ascolta(canale_gare.argomento(chiave, "gare"), _canale_gare_riga, _fermati.is_set)
+            attesa = 10
+        except Exception:
+            attesa = 60
+
+
 OGNI_GARE = 1800        # le gare online per il telefono: al massimo ogni 30 minuti
 
 
@@ -2956,6 +3035,8 @@ def _invio_telefono():
     while not _fermati.wait(150):
         try:
             imp = carica_impostazioni()
+            if _canale["attesa"] and not in_pista_ora():
+                _canale_gare_lavora()      # q24: gare arrivate mentre si guidava (o senza rete)
             if imp.get("simgrid_ical") and not in_pista_ora():
                 simgrid_gare()      # q19: si tiene aggiornato da solo (al massimo ogni 3 ore, mai in pista), anche senza il telefono
             if not imp.get("gh_token"):
@@ -3231,6 +3312,7 @@ def main(apri_browser=True):
     threading.Thread(target=_guardiano, daemon=True).start()
     avvia_rete()
     threading.Thread(target=_invio_telefono, daemon=True).start()
+    threading.Thread(target=_canale_gare_ascolto, daemon=True).start()      # q24: gare condivise dal telefono, subito, anche fuori casa
     threading.Thread(target=_aggiorna_livelli, daemon=True).start()
     threading.Thread(target=_campionatore, daemon=True).start()
     threading.Thread(target=_ciclo_conversazioni, daemon=True).start()
