@@ -153,7 +153,8 @@ class Consigli(unittest.TestCase):
 
     def test_non_propone_cio_che_non_va(self):
         non = [self.gara(id="2", gioco=giochi.ACC), self.gara(id="3", etichetta="fuori orario"), self.gara(id="4", iscritto=True),
-               self.gara(id="5", etichetta="tosta"), self.gara(id="6", inizio_utc="2026-12-10T20:00:00")]
+               self.gara(id="5", etichetta="tosta"), self.gara(id="6", inizio_utc="2026-12-10T20:00:00"),
+               self.gara(id="7", inizio_utc="2026-12-15T20:00:00")]      # stasera: non fa in tempo a iscriversi
         self.assertEqual(consigli_gare.consiglia(non, self.GIRI, self.ADESSO), [])
         self.assertEqual(consigli_gare.consiglia([self.gara()], [], self.ADESSO), [])      # senza giri non so cosa gli piace
 

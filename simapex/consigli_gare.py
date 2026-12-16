@@ -45,7 +45,7 @@ def punteggio(e, cono, adesso):
         d = datetime.datetime.strptime(e["inizio_utc"][:19], "%Y-%m-%dT%H:%M:%S")
     except Exception:
         return 0, []
-    if d < adesso:
+    if d - adesso < datetime.timedelta(hours=24):      # 16/12: serve il tempo per iscriversi
         return 0, []
     punti, motivi = 2 + (1 if n[g] >= 30 else 0), ["gioco che usi"]
     if _parole(e.get("pista")) & piste.get(g, set()):

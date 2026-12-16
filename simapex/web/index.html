@@ -282,12 +282,14 @@
 </section>
 <!-- GARE E CALENDARIO -->
 <section id="s-community" class="schermo" hidden>
- <div class="card scheda" data-scheda="community"><h2>Gare e calendario</h2><p class="mu">Gare online dei prossimi giorni per il gioco scelto in alto (ACC, Le Mans Ultimate, F1 25), con le italiane per prime. Ogni gara: pista e classe, ora italiana; tocca «Sono iscritto» se ti sei iscritto. «Fattibile» = nei tuoi orari. Sotto c'è il tuo calendario: dopo ogni sessione propongo la prossima.</p></div>
- <div class="card"><h2>Aggiungi una gara SimGrid</h2><p class="mu">Su SimGrid apri la pagina della gara e incolla qui il suo link (thesimgrid.com/championships/...). Dal telefono è più veloce: tocca Condividi › Simapex. Leggo tutte le gare del campionato, con pista, giorno e ora italiana, e ti segno «Iscritto».</p>
-  <div class="row"><input id="gcLink" placeholder="Incolla link gara" size="40" autocomplete="off"><button class="pri" id="gcAggiungi">Aggiungi</button></div><div class="st" id="gcMsg"></div></div>
- <div class="card"><h2>Gare in arrivo</h2><div id="evConsigli"></div><div id="evLista" class="mu">Carico...</div><div class="row"><button id="evAgg">Aggiorna</button></div></div>
+ <div class="card scheda" data-scheda="community"><h2>Gare e calendario</h2><p class="mu">Le tue gare, quelle che ti consiglio e tutte le altre del gioco scelto in alto. Orari italiani.</p></div>
+ <div class="card"><h2>Le tue gare</h2><div id="evMie" class="mu">Carico...</div></div>
+ <div class="card" id="evConsigliCard" hidden><h2>Ti consiglio</h2><p class="mu">Gare a cui fai ancora in tempo a iscriverti, scelte tra quelle che conosci.</p><div id="evConsigli"></div></div>
+ <details class="card"><summary><b>Tutte le altre gare</b> <span class="mu" id="evQuante"></span></summary><div id="evLista" class="mu">Carico...</div><div class="row"><button id="evAgg">Aggiorna</button></div></details>
  <div class="card"><h2>Il mio calendario</h2><div id="calLista" class="mu"></div>
   <div class="row"><input id="calQ" type="datetime-local"><input id="calT" placeholder="Cosa fai (es. Misano, 5 giri)" size="26"><button id="calAdd">Aggiungi</button><button id="calProp">Proponi la prossima</button></div></div>
+ <div class="card"><h2>Aggiungi una gara SimGrid</h2><p class="mu">Ti sei iscritto a una gara? Incolla qui il link della sua pagina su SimGrid (thesimgrid.com/championships/...). Dal telefono è più veloce: su SimGrid tocca Condividi › Simapex.</p>
+  <div class="row"><input id="gcLink" placeholder="Incolla link gara" size="40" autocomplete="off"><button class="pri" id="gcAggiungi">Aggiungi</button></div><div class="st" id="gcMsg"></div></div>
 </section>
 <!-- TEMPI COMMUNITY (q17) -->
 <section id="s-tcomm" class="schermo" hidden>

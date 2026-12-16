@@ -200,7 +200,7 @@ class SchermateDiPrima(unittest.TestCase):
         for pezzo in ("const PRINC=['home','piste','carriera','altro']",
                       "SEZ=PRINC.concat(['rot','comanda','collega','calendario','gare','setup','setupbox','setupv','giri','storico','imp','novita','profilo','comeandata','passate','richieste','allena','tcomm','cruscotto','lezioni'])", "Setup ai box", "sx_spunte",
                       "Comanda il PC", "Prossima sessione", "Prossima gara", "Il tuo migliore", "Più veloci", "Confronta con il tuo migliore", "Come funziona", "Annulla",
-                      "Primo della community", "Tu rispetto al primo", "p.obiettivo.fase", "Nessuna sessione in programma.",
+                      "Primo della community", "Tu rispetto al primo", "p.obiettivo.fase", "Nessuna gara in programma.",
                       "Cerca una pista", "Punti deboli", "Setup provati", "Note dell’ingegnere", "Mostra tutte", "data-pauto",
                       "DOMANDE=", "data-df=\"fatto\"", "data-segui", "data-voce", "/api/m/gare", "ConfrontoSX.calcola", "pc/risposte/", "pc/giri/indice.json", "pc/gare.json", "pc/rotazioni.json", "Rotazione circuiti"):
             self.assertIn(pezzo, self.pagina, pezzo)
