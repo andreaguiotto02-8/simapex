@@ -195,6 +195,19 @@ def _elenco(r):
     return t + "Dimmi cosa fa l'auto e ti dico quale."
 
 
+def box_per_sintomo(k):
+    """q30: per un problema segnalato da Otto (id come in memoria_ing.SINTOMI) la frase per i box con la voce vera del setup, o ''."""
+    inverso = {v: c for c, v in SENSAZIONE.items()}
+    if k not in inverso:
+        return ""
+    problema, fase = inverso[k]
+    try:
+        _, box = _piano_problema(problema, fase, {})
+    except Exception:
+        return ""
+    return _voce_box(*box) if box else ""
+
+
 def consiglia(testo, st, problema=None, fase=None):
     """Risposta dell'ingegnere. `st` = stato del gioco (con «regolazioni»). Ritorna un dizionario o None (non è una domanda per noi
     o non è Le Mans Ultimate): in quel caso risponde il solito ingegnere."""

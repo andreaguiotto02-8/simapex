@@ -51,7 +51,7 @@ function ppGira(){const el=ppCard();const k=ppSceltaCard();const P=ST.prepost||{
  if(k==="ck"){const c=P.checklist;h=`<b>Controllo prima del via</b> <span class="mu">${ppEsc(c.titolo)}</span><ul>${c.righe.map(r=>"<li>"+ppEsc(r.t)+"</li>").join("")}</ul>
   <div class="row">${voce?`<button class="pri" data-pp="voce-ck">▶ Leggi a voce</button>`:""}${sono}<button data-pp="chiudi-ck">Fatto</button></div>`}
  else if(k==="ri"){const r=P.riassunto;h=`<b>Com'è andata${r.pista?" a "+ppEsc(r.pista):""}</b> <span class="mu">30 secondi</span>
-  <p class="ppBene">${r.bene.map(x=>"✔ "+ppEsc(x)).join("<br>")}</p><p class="ppLav">${r.lavora.map(x=>"→ "+ppEsc(x)).join("<br>")}</p>
+  <p class="ppBene">${r.bene.map(x=>"✔ "+ppEsc(x)).join("<br>")}</p><p class="ppLav">${r.lavora.map(x=>"→ "+ppEsc(x)).join("<br>")}</p>${r.prossima&&r.prossima.setup?`<p class="ppLav">🔧 ${ppEsc(r.prossima.setup)}</p>`:""}
   <div class="row">${voce?`<button class="pri" data-pp="voce-ri">▶ Riassunto a voce</button>`:""}${sono}<button data-pp="apri">Tutto</button><button data-pp="chiudi-ri">Chiudi</button></div>`}
  else{const g=P.giro;h=`<b>Pista nuova: ${ppEsc(g.nome_pista)}</b><p class="mu">Vuoi il giro guidato? Circa 3 minuti, curva per curva: dove frenare, che marcia, punti di riferimento.</p>
   <div class="row">${voce?`<button class="pri" data-pp="voce-gi">▶ Giro guidato a voce</button>`:""}${sono}<button data-pp="leggi-gi">Leggi</button><button data-pp="chiudi-gi">No grazie</button></div>`}
@@ -84,7 +84,7 @@ function ppObiettiviHtml(l){if(!l||!l.length)return'<p class="mu">Servono almeno
   <p>${ppEsc(o.testo)}</p><p class="mu">Il tuo migliore: ${ppT(o.best_ms)}${o.manca_ms>0?" · ti mancano "+ppSec(o.manca_ms)+" s":" · raggiunto!"}${o.raggiunti?" · obiettivi già presi: "+o.raggiunti:""}</p>${ppGrafico(o)}</div>`).join("")}
 /* ---------- pagina ---------- */
 function ppRiassuntoHtml(r){if(!r)return'<p class="mu">Dopo la prossima sessione (almeno 2 giri validi) qui trovi cosa è andato bene e su cosa lavorare.</p>';
- return`<p class="ppBene">${r.bene.map(x=>"✔ "+ppEsc(x)).join("<br>")}</p><p class="ppLav">${r.lavora.map(x=>"→ "+ppEsc(x)).join("<br>")}</p>
+ return`<p class="ppBene">${r.bene.map(x=>"✔ "+ppEsc(x)).join("<br>")}</p><p class="ppLav">${r.lavora.map(x=>"→ "+ppEsc(x)).join("<br>")}</p>${r.prossima&&r.prossima.setup?`<p class="ppLav">🔧 ${ppEsc(r.prossima.setup)}</p>`:""}
   ${ppVoceSpenta()?"":`<div class="row"><button class="pri" data-ppp="voce-ri">▶ Riassunto a voce (${r.secondi} s)</button><button data-ppp="stop">■ Stop</button></div>`}`}
 function ppChecklistHtml(c){if(!c)return'<p class="mu">Compare da sola 5 minuti prima di una gara del Calendario, o quando Le Mans Ultimate è al via di una gara. Puoi chiederla a voce: «checklist».</p>';
  return`<p><b>${ppEsc(c.titolo)}</b></p><ul>${c.righe.map(r=>"<li>"+ppEsc(r.t)+"</li>").join("")}</ul>

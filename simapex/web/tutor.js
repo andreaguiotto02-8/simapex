@@ -110,9 +110,22 @@ function tickSessione(S,u,livello,ora){const out=[];
    out.push({chiave:"ses_t"+m,testo:"Mancano "+minuti(m)+" alla fine "+nomeFine(u)+(m===120&&u.sessione===0?", rientra ai box.":"."),grave:false})}
  if(rim>0)S.rim=rim;
  return out}
+/* q30 «Nel server»: a richiesta dice in che sessione e' e quanto manca, e cosa c'e' dopo se l'ha gia' visto nello stesso fine settimana */
+function sessioneAdesso(S,u){
+ if(!u||!u.collegato)return"Non sono collegato al gioco.";
+ if(u.gioco!=="Le Mans Ultimate")return"Il tempo della sessione lo leggo solo in Le Mans Ultimate.";
+ if(u.stato_codice!==2)return"Non sei ancora in una sessione: sei nei menu o ai box del gioco.";
+ const rim=u.tempo_rimasto_s,pre=u.sessione===2&&u.tempo_alla_partenza_s>0?u.tempo_alla_partenza_s:null;
+ if(pre!=null)return"Sei in gara, parte tra "+minuti(pre)+".";
+ if(!(rim>0))return"Non leggo il tempo di questa sessione.";
+ const n=nomeSess(u),dove=n==="prove libere"?"nelle prove libere":n==="warm-up"?"nel warm-up":n==="gara"?"in gara":n==="qualifica"?"in qualifica":"in "+n;
+ let t="Sei "+dove+", mancano "+minuti(rim)+".";
+ const k=S&&S.corrente&&(S.prog[u.pista]||{})[S.corrente.tipo+":"+S.corrente.min];
+ if(k)t+=" Poi "+k.nome+", "+minuti(k.min*60)+".";
+ return t}
 function nuovoStatoSessione(prog){return{ch:null,fatte:{},rim:null,corrente:null,prog:prog||{},cambiato:false}}
 
-const PURO={modoDa,zittaPerSempre,pausaFrase,LIV,minimo,ammesso,CRITICHE,SPIEGA,normFrase,accorcia,giudizioDa,livelloDa,regolazioneDa,faseDa,tickSessione,nuovoStatoSessione,soglie,minuti,
+const PURO={modoDa,zittaPerSempre,pausaFrase,LIV,minimo,ammesso,CRITICHE,SPIEGA,normFrase,accorcia,giudizioDa,livelloDa,regolazioneDa,faseDa,tickSessione,nuovoStatoSessione,soglie,minuti,sessioneAdesso,
  CONFERMA_LIVELLO,CONFERMA_GIUDIZIO,NON_CAPITO};
 if(typeof module!=="undefined"&&module.exports){module.exports=PURO}
 g.TUTP=PURO;

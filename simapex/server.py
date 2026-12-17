@@ -18,7 +18,7 @@ from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, 
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google
-from . import tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo
+from . import tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -1238,7 +1238,13 @@ def _riassunto_sessione(sess, giri):
                     comm = {"meglio": True, "testo": "Sei salito di fascia nella community: da %s a %s." % (prima_["sigla"], ora_["sigla"])}
         except Exception:
             comm = None
-    return prepost.riassunto(sess, giri, _curve_di(pista), fr, comm)
+    r = prepost.riassunto(sess, giri, _curve_di(pista), fr, comm)
+    if r:
+        try:
+            r["prossima"] = prossima_volta_dati(u, r.get("lavora"))      # q30: cosa cambiare la prossima volta (setup e guida)
+        except Exception:
+            pass
+    return r
 
 
 def giro_guidato_dati(pista, auto=None, nome_pista="", gioco=""):
@@ -1401,6 +1407,84 @@ def prepost_telefono():
     return {"aggiornato": int(time.time()), "obiettivi": [{k: o[k] for k in ("nome_auto", "nome_pista", "gioco", "testo", "target_ms", "best_ms", "manca_ms", "progressi", "raggiunti")}
                                                           for o in obiettivi_tempo_dati()],
             "riassunto": prepost.riassunto_pronto(r, liv) if r else None, "giri_guidati": giri_g}
+
+
+# ---------------------------------------------------------------- q30: guida nei menu e nelle gare online
+_lettore_schermo = guida_menu.LettoreSchermo()
+
+
+def _setup_per_gara(v):
+    """Il setup da caricare per una gara di LMU (file veri in sola lettura, come q26): (nome o None, spiegazione)."""
+    from . import setup_prima_box
+    camp, pista = guida_menu.campionato_e_pista(v)
+    autos = guida_menu._nomi_auto(v)
+    try:
+        trovati = setup_prima_box.elenco(box_squadra().d.get("cartella_lmu"), "", "", autos[0] if autos else "", pista)
+    except Exception:
+        trovati = []
+    return setup_prima_box.da_caricare(trovati)
+
+
+def guida_gioco(gioco=""):
+    st = _lettore.stato()
+    return gioco or (st.get("gioco") if st.get("collegato") else "") or gioco_aperto() or guida_menu.LMU
+
+
+def guida_prima_dati(gioco=""):
+    """«Prima di collegarti»: dove cliccare per entrare nella gara online, dal Calendario e da q26. Nessuna rete, nessuna IA."""
+    g = guida_gioco(gioco)
+    if g not in (guida_menu.LMU, "ACC"):
+        t = "Per questo gioco non conosco i menu delle gare online. Se ti perdi tocca «Cosa devo fare?» e guardo lo schermo."
+        return {"ok": True, "testo": t, "righe": [t], "gara": False, "gioco": g}
+    v = guida_menu.prossima_gara(voci_calendario(g), None, g)
+    nome, spiega = (None, "")
+    if v and g == guida_menu.LMU:
+        try:
+            nome, spiega = _setup_per_gara(v)
+        except Exception:
+            scrivi_log("guida prima: %s" % traceback.format_exc().splitlines()[-1])
+    r = guida_menu.prima_di_collegarti(v, nome, spiega, g)
+    r["gioco"] = g
+    return r
+
+
+def guida_faq_dati(domanda, telefono=False):
+    t = guida_menu.risposta_simapex(domanda, telefono)
+    return {"ok": bool(t), "testo": t or ""}
+
+
+def guida_schermo_dati(gioco=""):
+    """«Cosa devo fare?»: UNA fotografia dello schermo, solo a richiesta e mai in guida; Gemini dice dove cliccare. Non clicca niente."""
+    b = stato_breve()
+    g = guida_gioco(gioco)
+    v = None
+    try:
+        v = guida_menu.prossima_gara(voci_calendario(g), None, g) if g in (guida_menu.LMU, "ACC") else None
+        if v and (guida_menu._minuti_da(v.get("quando"), time.time()) or 1e9) > 180:
+            v = None
+    except Exception:
+        v = None
+    r = _lettore_schermo.leggi(chiave_radio(), guida_menu.contesto_schermo(g, v), bool(b.get("in_pista")))
+    m = r.get("misura") or {}
+    scrivi_log("guida schermo: ok=%s motivo=%s ms=%s cpu=%s kb=%s gemini_ms=%s" % (r.get("ok"), r.get("motivo", "-"), m.get("ms"), m.get("cpu_ms"), m.get("kb"), m.get("gemini_ms")))
+    return r
+
+
+def prossima_volta_dati(u, lavora):
+    """Dopo la gara: cosa cambiare la prossima volta. Guida = la prima cosa da lavorare; setup = SOLO se Otto ha detto un problema dell'auto
+    in questa uscita (ultime 3 ore) e solo per Le Mans Ultimate (la voce vera del setup di Simapex)."""
+    setup = ""
+    try:
+        info = {"gioco": u.get("gioco") or "", "auto": u.get("auto"), "pista": u.get("pista")}
+        if (u.get("gioco") or guida_menu.LMU) == guida_menu.LMU:
+            for k in memoria_dati().recenti(info, 3 * 3600):
+                b = regolazioni_lmu.box_per_sintomo(k)
+                if b:
+                    setup = "Setup: per %s, ai box prova «%s»." % (memoria_ing.SINTOMI[k], b.replace(",", " ›", 1))
+                    break
+    except Exception:
+        setup = ""
+    return guida_menu.prossima_volta((lavora or [""])[0], setup)
 
 
 def tutor_momento(m=None):
@@ -2032,6 +2116,10 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"online": False, "eventi": []}), "application/json")
+        elif p == "/api/m/guida_prima":       # q30: «prima di collegarti» sul telefono (a casa)
+            self._invia(200, json.dumps(guida_prima_dati((q.get("gioco") or [""])[0]), ensure_ascii=False), "application/json")
+        elif p == "/api/m/guida_faq":       # q30: come si usa Simapex (risposte fisse, versione telefono)
+            self._invia(200, json.dumps(guida_faq_dati((q.get("q") or [""])[0][:300], True), ensure_ascii=False), "application/json")
         elif p == "/api/m/prepost":       # q29b: giro guidato, obiettivi di tempo e riassunto per il telefono (a casa)
             self._invia(200, json.dumps(prepost_telefono(), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/livelli":       # q17: tempi della community (copia locale; senza rete va bene l'ultima)
@@ -2083,6 +2171,13 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": registra_uso(c)}), "application/json")
             except Exception:
                 self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path in ("/api/m/guida_schermo", "/api/guida/schermo"):      # q30: una lettura dello schermo, solo se richiesta
+            try:
+                c = self._corpo_json() if int(self.headers.get("Content-Length") or 0) <= 2000 else {}
+                self._invia(200, json.dumps(guida_schermo_dati(str((c or {}).get("gioco") or "")), ensure_ascii=False), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False, "motivo": "errore", "testo": "Non riesco a guardare lo schermo adesso."}), "application/json")
         elif self.path == "/api/m/rete" and self.locale:
             try:
                 c = self._corpo_json()
@@ -2221,7 +2316,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js", "/guida.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -2345,6 +2440,14 @@ class Gestore(BaseHTTPRequestHandler):
                 r = giro_guidato_dati(pista, auto, st.get("nome_pista") if st.get("pista") == pista else "", st.get("gioco") or "") if pista else {"ok": False, "motivo": "Apri il gioco su una pista, oppure scegli una pista tra quelle già guidate."}
                 r["piste"] = sorted({(g.get("pista"), g.get("nome_pista") or g.get("pista")) for g in misure().giri if g.get("pista")}, key=lambda x: str(x[1]))[:60]
                 self._invia(200, json.dumps(r, ensure_ascii=False), "application/json")
+            elif self.path.startswith("/api/guida/prima"):      # q30: dove cliccare prima di collegarti alla gara online
+                from urllib.parse import parse_qs, urlparse
+                q = parse_qs(urlparse(self.path).query)
+                self._invia(200, json.dumps(guida_prima_dati((q.get("gioco") or [""])[0]), ensure_ascii=False), "application/json")
+            elif self.path.startswith("/api/guida/faq"):      # q30: tutor di Simapex (risposte fisse)
+                from urllib.parse import parse_qs, urlparse
+                q = parse_qs(urlparse(self.path).query)
+                self._invia(200, json.dumps(guida_faq_dati((q.get("q") or [""])[0][:300], (q.get("tel") or ["0"])[0] == "1"), ensure_ascii=False), "application/json")
             elif self.path == "/api/obiettivi_tempo":      # q29b
                 self._invia(200, json.dumps({"ok": True, "obiettivi": obiettivi_tempo_dati()}, ensure_ascii=False), "application/json")
             elif self.path.startswith("/api/prepost"):      # q29b: tutto in una volta, per la pagina «Prima e dopo» (?forza=1: la checklist anche se la gara e' lontana)

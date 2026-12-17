@@ -138,6 +138,17 @@ class MemoriaIng:
         k = _chiave(info)
         return [v for v in self._leggi().get("problemi") or [] if v.get("combo") == k and ora - v.get("ts", 0) >= prima]
 
+    def recenti(self, info, entro, ora=None):
+        """q30: i problemi (id) detti su questa auto e pista nelle ultime `entro` secondi, il piu' recente per primo."""
+        ora = int(ora or time.time())
+        vs = [v for v in self._del_combo(info or {}, ora) if ora - v.get("ts", 0) <= entro]
+        vs.sort(key=lambda v: -v.get("ts", 0))
+        out = []
+        for v in vs:
+            if v["k"] not in out:
+                out.append(v["k"])
+        return out
+
     def ricordo(self, info, passi, ora=None):
         """La frase da dire ai box: cosa aveva detto Otto l'altra volta su questa pista e, se c'e', cosa si e' gia' fatto. Oppure None."""
         ora = int(ora or time.time())
