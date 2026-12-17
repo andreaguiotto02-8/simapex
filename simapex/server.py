@@ -18,7 +18,7 @@ from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, 
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google
-from . import tutor, regolazioni_lmu, impara, memoria_ing
+from . import tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -663,6 +663,7 @@ def misure():
         _analisi[0] = analisi.Analisi(cartella_dati())
         _analisi[0].dopo_giro = lambda sess: carriera.radio(cartella_dati(), sess)
         _analisi[0].esercizio = lambda gioco: allenamento.scelta_attuale(cartella_dati(), gioco)      # consigli in tempo reale (0.83.0)
+        _analisi[0].riassunto_fn = _riassunto_sessione      # q29b: riassunto a voce di fine sessione + obiettivo di tempo
     return _analisi[0]
 
 
@@ -1195,6 +1196,211 @@ def tutor_dati():
 def memoria_dati():
     """q29: cosa Otto ha detto nelle sessioni passate (problemi dell'auto, preferenze). Solo sul PC."""
     return memoria_ing.MemoriaIng(_file_radio("memoria_ing.json"))
+
+
+# ---------------------------------------------------------------- q29b: giro guidato, checklist, riassunto, obiettivo di tempo
+_curve_cache = {}
+
+
+def _curve_di(pista):
+    if pista not in _curve_cache:
+        t = circuito.carica_tracciato(pista, os.path.join(cartella_dati(), "piste")) if pista else None
+        _curve_cache[pista] = (t or {}).get("curve") or []
+        if len(_curve_cache) > 80:
+            _curve_cache.pop(next(iter(_curve_cache)))
+    return _curve_cache[pista]
+
+
+def _community():
+    try:
+        return livelli.carica(cartella_dati())
+    except Exception:
+        return None
+
+
+def _riassunto_sessione(sess, giri):
+    """Fine sessione: bene / da lavorare + obiettivo di tempo (aggiornato qui, una volta) + fascia della community."""
+    u = sess[-1]
+    auto, pista = u.get("auto"), u.get("pista")
+    com = _community() if str(pista).startswith("lmu_") else None
+    ob = obiettivo_tempo.stato(cartella_dati(), giri, auto, pista, com, u.get("classe") or "", u.get("nome_pista") or "", scrivi=True)
+    fr = obiettivo_tempo.frase_sessione(ob)
+    comm = None
+    if com:
+        try:
+            validi = [g for g in sess if g.get("tempo_ms") and g.get("valido", True)]
+            vecchi = [g["tempo_ms"] for g in giri if g.get("auto") == auto and g.get("pista") == pista and g.get("valido", True) and g.get("tempo_ms")
+                      and g not in sess and (g.get("ts") or 0) < (sess[0].get("ts") or 0)]
+            if validi and vecchi:
+                ora_, prima_ = (livelli.calcola(com, pista, u.get("classe"), auto, min(g["tempo_ms"] for g in validi)),
+                                livelli.calcola(com, pista, u.get("classe"), auto, min(vecchi)))
+                if ora_ and prima_ and ora_["sigla"] != prima_["sigla"] and ora_["pct"] < prima_["pct"]:
+                    comm = {"meglio": True, "testo": "Sei salito di fascia nella community: da %s a %s." % (prima_["sigla"], ora_["sigla"])}
+        except Exception:
+            comm = None
+    return prepost.riassunto(sess, giri, _curve_di(pista), fr, comm)
+
+
+def giro_guidato_dati(pista, auto=None, nome_pista="", gioco=""):
+    """Il giro guidato di una pista: dal disegno della pista, dai giri di Otto e (se ci sono) dai riferimenti pubblici salvati.
+    Una volta per pista, ai box e con la rete, chiede i riferimenti in disparte (mai in pista)."""
+    cart = cartella_dati()
+    t = circuito.carica_tracciato(pista, os.path.join(cart, "piste"))
+    giri = [g for g in misure().giri if g.get("pista") == pista and (not auto or g.get("auto") == auto)]
+    if not giri and auto:
+        giri = [g for g in misure().giri if g.get("pista") == pista]
+    migliore = None
+    try:
+        a = auto or (giri[-1].get("auto") if giri else None)
+        migliore = tracce_giri().carica(a, pista).get("migliore") if a else None
+    except Exception:
+        migliore = None
+    passi = prepost.passi_pista(t, giri, migliore)
+    if not passi:
+        return {"ok": False, "motivo": "Non ho ancora il disegno di questa pista: fai un giro intero e lo registro da solo."}
+    extra = prepost.riferimenti_salvati(cart, pista)
+    nome = nome_pista or next((g.get("nome_pista") for g in reversed(giri) if g.get("nome_pista")), "") or pista
+    d = prepost.costruisci_giro(passi, extra, nome)
+    d.update(ok=True, pista=pista, in_arrivo=False)
+    key = chiave_radio()
+    if key and not extra and not prepost.riferimenti_tentati(cart, pista) and not in_pista_ora() and pista not in _rif_lavoro:
+        _rif_lavoro.add(pista)
+        d["in_arrivo"] = True
+
+        def lavora():
+            try:
+                r = prepost.chiedi_riferimenti(key, nome, passi, gioco)
+            except Exception as e:
+                r = None
+                scrivi_log("giro guidato: riferimenti non arrivati (%s)" % str(e)[:80])
+            try:
+                prepost.salva_riferimenti(cart, pista, r)
+            finally:
+                _rif_lavoro.discard(pista)
+        threading.Thread(target=lavora, daemon=True).start()
+    return d
+
+
+_rif_lavoro = set()
+
+
+def _gomme_e_setup(st):
+    info = box_squadra()._info(st) if st.get("collegato") else {}
+    return prepost.gomme_testo(st), (box_squadra().setup_testo(info) if info.get("auto") else None)
+
+
+_voci_pp = {"t": 0.0, "v": []}
+
+
+def _benzina_gara_mia(v):
+    """Benzina per una gara del Calendario dai giri di Otto su quella pista (l'auto che ha usato di piu'). None senza giri veri."""
+    from . import benzina_gara
+    pista_testo = str(v.get("titolo") or "").split(" · ")[-1]
+    mie = [g for g in misure().giri if g.get("pista") and benzina_gara.stessa_pista(pista_testo, g["pista"])]
+    if not mie:
+        return None
+    per = {}
+    for g in mie:
+        per.setdefault(g.get("auto"), []).append(g)
+    auto = max(per, key=lambda a: (len(per[a]), max(x.get("ts") or 0 for x in per[a])))
+    nome = next((x.get("nome_auto") for x in reversed(per[auto]) if x.get("nome_auto")), "")
+    r = benzina_gara.per_gara_calendario(per[auto], pista_testo, [nome] if nome else None, v.get("sessioni")) if nome else None
+    return prepost.benzina_breve(nome, r) if r else None
+
+
+def checklist_ora(st, livello="normale", ora=None, forza=False):
+    """La checklist da mostrare adesso, o None: gara del Calendario tra 0 e 7 minuti, oppure Le Mans Ultimate al via di una gara."""
+    ora = ora or time.time()
+    gomme, setup = _gomme_e_setup(st)
+    if ora - _voci_pp["t"] > 30:
+        try:
+            _voci_pp.update(t=ora, v=voci_calendario(None))
+        except Exception:
+            _voci_pp.update(t=ora, v=[])
+    v = prepost.gara_vicina(_voci_pp["v"], ora, prima=7 * 24 * 60 if forza else 7)      # a richiesta: la prossima gara della settimana
+    if v:
+        s = (v.get("setup") or {})
+        c = prepost.checklist(v.get("titolo") or "gara", prepost.durata_gara_min(v), prepost.benzina_breve((v.get("benzina") or {}).get("nome_auto"), v.get("benzina")) or _benzina_gara_mia(v), gomme,
+                              setup or (("Setup consigliato: %s." % s["carica"]) if s.get("carica") else None), prepost.regole_gara(v), livello)
+        c.update(id="cal-%s-%s" % (v.get("id"), v.get("quando")), quando=v.get("quando"))
+        return c
+    if (st.get("collegato") and st.get("gioco") == "Le Mans Ultimate" and st.get("sessione") == 2 and (st.get("velocita") or 0) < 5
+            and (st.get("in_box") or not st.get("giri_completati"))):
+        b = box_squadra().benzina_msg
+        minuti = (st.get("tempo_rimasto_s") or 0) / 60.0 or None
+        c = prepost.checklist("%s, gara" % (st.get("nome_pista") or "pista"), minuti, (b or {}).get("testo"), gomme, setup, [], livello)
+        c.update(id="lmu-%s-%s-%d" % (st.get("pista"), st.get("auto"), int(ora // 7200)), quando="")
+        return c
+    return None
+
+
+def giro_offerto(st):
+    """Pista nuova per Otto, fermo ai box, con il disegno della pista pronto: si offre il giro guidato (mai da solo)."""
+    if not (st.get("collegato") and st.get("pista") and st.get("auto") and (st.get("in_box") or (st.get("velocita") or 0) < 5)):
+        return None
+    if not prepost.pista_nuova(misure().giri, st.get("auto"), st.get("pista")) or not _curve_di(st.get("pista")):
+        return None
+    return {"pista": st["pista"], "auto": st["auto"], "nome_pista": st.get("nome_pista") or st["pista"], "gioco": st.get("gioco") or ""}
+
+
+_pp_cache = {"t": 0.0, "v": None, "k": None}
+
+
+def prepost_stato(st):
+    """Per /api/stato: checklist adesso, riassunto, giro offerto, livello del parlare. Calcolato al massimo ogni 4 secondi."""
+    ora = time.time()
+    k = (st.get("collegato"), st.get("pista"), st.get("sessione"), bool(st.get("in_box")))
+    if _pp_cache["v"] is not None and _pp_cache["k"] == k and ora - _pp_cache["t"] < 4:
+        return _pp_cache["v"]
+    try:
+        liv = tutor_dati().livello()
+    except Exception:
+        liv = "normale"
+    v = {"livello": liv, "checklist": None, "riassunto": None, "giro": None}
+    for nome, f in (("checklist", lambda: checklist_ora(st, liv, ora)), ("giro", lambda: giro_offerto(st))):
+        try:
+            v[nome] = f()
+        except Exception:
+            scrivi_log("prepost %s: %s" % (nome, traceback.format_exc().splitlines()[-1]))
+    try:
+        r = misure().riass
+        if r and ora - r.get("ts", 0) < 6 * 3600:
+            v["riassunto"] = prepost.riassunto_pronto(r, liv)
+    except Exception:
+        pass
+    _pp_cache.update(t=ora, v=v, k=k)
+    return v
+
+
+def obiettivi_tempo_dati():
+    return obiettivo_tempo.lista(cartella_dati(), list(misure().giri), _community(), scrivi=False)
+
+
+def prepost_telefono():
+    """Per il telefono (pagina «Prima e dopo»): obiettivi, ultimo riassunto e il giro guidato delle ultime piste (copia nei dati privati)."""
+    piste, viste = [], set()
+    for g in reversed(misure().giri):
+        k = (g.get("pista"), g.get("auto"))
+        if g.get("pista") and k not in viste and len({x[0] for x in viste}) < 6 and g["pista"] not in {x[0] for x in viste}:
+            viste.add(k)
+            piste.append(g)
+    giri_g = []
+    for g in piste:
+        try:
+            x = giro_guidato_dati(g["pista"], g.get("auto"), g.get("nome_pista") or "", g.get("gioco") or "")
+            if x.get("ok"):
+                giri_g.append({"pista": g["pista"], "nome_pista": x["nome_pista"], "minuti": x["minuti"], "intro": x["intro"], "avviso": x["avviso"],
+                               "passi": [{"n": p["n"], "testo": p["testo"]} for p in x["passi"]]})
+        except Exception:
+            pass
+    try:
+        liv = tutor_dati().livello()
+    except Exception:
+        liv = "normale"
+    r = misure().riass
+    return {"aggiornato": int(time.time()), "obiettivi": [{k: o[k] for k in ("nome_auto", "nome_pista", "gioco", "testo", "target_ms", "best_ms", "manca_ms", "progressi", "raggiunti")}
+                                                          for o in obiettivi_tempo_dati()],
+            "riassunto": prepost.riassunto_pronto(r, liv) if r else None, "giri_guidati": giri_g}
 
 
 def tutor_momento(m=None):
@@ -1826,6 +2032,8 @@ class Gestore(BaseHTTPRequestHandler):
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"online": False, "eventi": []}), "application/json")
+        elif p == "/api/m/prepost":       # q29b: giro guidato, obiettivi di tempo e riassunto per il telefono (a casa)
+            self._invia(200, json.dumps(prepost_telefono(), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/livelli":       # q17: tempi della community (copia locale; senza rete va bene l'ultima)
             self._invia(200, json.dumps(livelli.per_schermo(cartella_dati()), separators=(",", ":")), "application/json")
         elif p in ("/api/cruscotto", "/api/m/cruscotto"):       # q21: il cruscotto scelto da Otto (una lettura di un piccolo file)
@@ -1955,6 +2163,7 @@ class Gestore(BaseHTTPRequestHandler):
                 d["radio_fine"] = misure().fine
                 d["annuncio"] = box_squadra().annuncio
                 d["benzina_sessione"] = box_squadra().benzina_msg      # q28b
+                d["prepost"] = prepost_stato(d)      # q29b: checklist, riassunto a voce, giro guidato offerto
                 d["radio_avviso"] = _avvisi.msg
                 d["silenzioso"] = silenzioso()
                 d["lezione"] = _lezione.stato()
@@ -2012,7 +2221,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -2127,6 +2336,26 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps(dict(gcal_stato(), ok=True)), "application/json")
             elif self.path == "/api/tutor":
                 self._invia(200, json.dumps(dict(tutor_dati().stato(), ok=True)), "application/json")
+            elif self.path.startswith("/api/giro_guidato"):      # q29b: giro guidato (pista=...&auto=... oppure quella del gioco acceso)
+                from urllib.parse import parse_qs, urlparse
+                q = parse_qs(urlparse(self.path).query)
+                st = _lettore.stato()
+                pista = (q.get("pista") or [""])[0] or st.get("pista") or next((g.get("pista") for g in reversed(misure().giri) if g.get("pista")), "")
+                auto = (q.get("auto") or [""])[0] or (st.get("auto") if st.get("pista") == pista else "") or None
+                r = giro_guidato_dati(pista, auto, st.get("nome_pista") if st.get("pista") == pista else "", st.get("gioco") or "") if pista else {"ok": False, "motivo": "Apri il gioco su una pista, oppure scegli una pista tra quelle già guidate."}
+                r["piste"] = sorted({(g.get("pista"), g.get("nome_pista") or g.get("pista")) for g in misure().giri if g.get("pista")}, key=lambda x: str(x[1]))[:60]
+                self._invia(200, json.dumps(r, ensure_ascii=False), "application/json")
+            elif self.path == "/api/obiettivi_tempo":      # q29b
+                self._invia(200, json.dumps({"ok": True, "obiettivi": obiettivi_tempo_dati()}, ensure_ascii=False), "application/json")
+            elif self.path.startswith("/api/prepost"):      # q29b: tutto in una volta, per la pagina «Prima e dopo» (?forza=1: la checklist anche se la gara e' lontana)
+                st = dict(_lettore.stato())
+                r = dict(prepost_stato(st), ok=True, obiettivi=obiettivi_tempo_dati())
+                if "forza=1" in self.path:
+                    try:
+                        r["checklist"] = checklist_ora(st, r.get("livello") or "normale", forza=True)
+                    except Exception:
+                        r["checklist"] = None
+                self._invia(200, json.dumps(r, ensure_ascii=False), "application/json")
             elif self.path == "/api/migliora":      # q29: «L'ingegnere migliora» (solo numeri e conteggi, nessuna frase)
                 self._invia(200, json.dumps(dict(impara.migliora(tutor_dati().imparato()), ok=True, ricordi=memoria_dati().riepilogo())), "application/json")
             elif self.path.startswith("/api/coach"):
@@ -3185,6 +3414,24 @@ def _invio_gare(imp, stato, ora=None):
         scrivi_log("gare per il telefono: invio non riuscito (%s)" % e)
 
 
+_stato_prepost = {}
+
+
+def _invio_prepost(imp, stato):
+    """q29b: giro guidato delle ultime piste, obiettivi di tempo e ultimo riassunto vanno nei dati privati (pc/prepost.json), cosi il telefono
+    li legge anche fuori casa. Solo se cambiano; mai in pista. Nessuna frase di Otto: solo i numeri e i testi dell'ingegnere."""
+    try:
+        d = prepost_telefono()
+        firma = json.dumps({k: v for k, v in d.items() if k != "aggiornato"}, sort_keys=True, ensure_ascii=False)
+        if firma == stato.get("firma"):
+            return
+        invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], "pc/prepost.json",
+                          json.dumps(d, ensure_ascii=False, separators=(",", ":")), "prima e dopo " + time.strftime("%Y-%m-%d_%H%M"))
+        stato["firma"] = firma
+    except Exception as e:
+        scrivi_log("prima e dopo per il telefono: invio non riuscito (%s)" % e)
+
+
 def _invio_livelli(imp, stato):
     """q17: la copia dei tempi della community va nei dati privati (pc/community_lmu.json), cosi il telefono la consulta anche fuori casa.
     Si scrive solo quando la copia e' nuova (al massimo una volta a settimana); mai mentre si guida."""
@@ -3276,6 +3523,8 @@ def _invio_telefono():
                 _invio_gare(imp, _stato_gare)
             if not in_pista_ora():
                 _invio_livelli(imp, liv)
+            if not in_pista_ora():
+                _invio_prepost(imp, _stato_prepost)
             d = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE)
             if not d["piste"]:
                 continue

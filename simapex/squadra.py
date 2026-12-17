@@ -705,6 +705,21 @@ class Squadra:
                 break
         self._di(righe + self._benzina(c["info"]))
 
+    def setup_testo(self, info):
+        """q29b: una riga per la checklist pre-gara: quale setup e' caricato (o da caricare). None se non si sa."""
+        with self._l:
+            c = self.d["combo"].get("%s|%s|%s" % (info.get("gioco") or ACC, info.get("auto"), info.get("pista")))
+            if not c:
+                return None
+            f = c.get("da_fare")
+            if f and not f.get("errore") and f.get("carica"):
+                if c["info"]["gioco"] == LMU and f.get("tipo") == "partenza" and not f.get("file_trovato"):
+                    return "Setup: carica quello di base del gioco per quest'auto."
+                return "Setup: carica «%s», preparato ai box." % nome_voce(f["carica"])
+            if c.get("caricato"):
+                return "Setup caricato: «%s»." % nome_voce(c["caricato"])
+            return None
+
     def passi_di(self, info):
         """q29: i setup provati su questa auto e pista (copia), per la memoria dell'ingegnere."""
         with self._l:

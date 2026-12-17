@@ -167,6 +167,13 @@ class Analisi:
                 self.fine = json.load(f)      # riepilogo di 3 punti dell'ultima sessione
         except Exception:
             self.fine = None
+        self.riassunto_fn = None  # q29b: funzione (giri della sessione, tutti i giri) -> {"bene", "lavora", ...} per il riassunto a voce
+        self.file_riass = os.path.join(cartella, "riassunto_sessione.json")
+        try:
+            with open(self.file_riass, "r", encoding="utf-8") as f:
+                self.riass = json.load(f)
+        except Exception:
+            self.riass = None
         self.sessione = []       # giri della sessione in corso
         self._detti = {}
         self._azzera({})
@@ -201,7 +208,29 @@ class Analisi:
             except OSError:
                 pass
 
+    def riassumi(self):
+        """q29b: «cosa e' andato bene e su cosa lavorare», una volta per sessione. Non deve mai disturbare il resto."""
+        if not self.riassunto_fn or not self.sessione:
+            return
+        ultimo = self.sessione[-1].get("ts")
+        if self.riass and self.riass.get("id") == ultimo:
+            return
+        try:
+            r = self.riassunto_fn(list(self.sessione), list(self.giri))
+        except Exception:
+            r = None
+        if not r:
+            return
+        r["id"] = ultimo
+        self.riass = r
+        try:
+            with open(self.file_riass, "w", encoding="utf-8") as f:
+                json.dump(r, f, ensure_ascii=False)
+        except OSError:
+            pass
+
     def chiudi_sessione(self):
+        self.riassumi()
         self.riepiloga()
         self.sessione, self._detti, self.msg, self.tips = [], {}, None, []
 
@@ -238,6 +267,7 @@ class Analisi:
             self.sporco = True
             if self.sessione and (self.fine or {}).get("id") != self.sessione[-1]["ts"]:
                 self.riepiloga()      # il riepilogo è pronto appena rientri
+                self.riassumi()
             return
         if pos is None or (d.get("stato_codice") not in (None, 2)) or len(self.camp) > 12000:
             return

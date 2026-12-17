@@ -351,3 +351,13 @@ body.cruscotto #lezCrusc{display:block}body.cruscotto #lezCrusc.rec{opacity:.85}
 .migBarra{display:inline-block;width:8rem;height:.7rem;background:#232a36;border-radius:.35rem;vertical-align:middle;overflow:hidden}
 .migBarra i{display:block;height:100%;background:#4ea1ff}
 .migImp{margin:.3rem 0 .6rem 1.1rem}
+
+/* q29b: Prima e dopo la gara */
+.ppCard{position:fixed;right:14px;bottom:14px;z-index:60;width:min(420px,calc(100vw - 28px));max-height:70vh;overflow:auto;background:#161c27;border:1px solid #3a4a66;border-radius:12px;padding:12px 14px;box-shadow:0 8px 28px rgba(0,0,0,.55)}
+.ppCard ul{margin:.4rem 0 .6rem 1.1rem;padding:0}.ppCard li{margin:.2rem 0}
+.ppCard .row,#ppCorpo .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:.5rem}
+.ppBene{color:#8fe3a1;margin:.4rem 0}.ppLav{color:#ffd27a;margin:.4rem 0}
+.ppGiro{margin:.6rem 0 .6rem 1.2rem;padding:0}.ppGiro li{margin:.55rem 0}
+.ppOb{border-top:1px solid #2a3140;padding:.6rem 0}.ppOb p{margin:.25rem 0}
+.ppGraf{width:100%;max-width:420px;height:auto;background:#10151e;border-radius:8px;margin-top:.3rem}.ppLeg{font-size:.85rem}
+body.cruscotto .ppCard{display:none}
