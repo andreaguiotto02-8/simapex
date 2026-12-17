@@ -272,6 +272,7 @@ function clicComune(e){const b=e.target.closest('button');if(!b)return;
  else if(b.dataset.az)azione(b.dataset.az)}
 function azione(a){
  if(a==='tutorial')tutorial(0);
+ else if(a==='nomepil'){const v=($('nomePil')||{}).value||'';api('/api/nome-pilota',{nome:v}).then(()=>{informa('Nome salvato');if(CONS&&CONS.profilo)CONS.profilo.nome=v.trim()||'Pilota';if(TAB==='profilo')disegnaProfilo();setTimeout(()=>caricaCose&&caricaCose(),1500)}).catch(()=>informa('Non sono riuscito a salvare il nome'))}
  else if(a==='aggiorna'){if(SUL_PC){caricaCose();informa('Aggiorno…')}else aggiornaOra()}
  else if(a==='riprova'){avviso('');if(SUL_PC){apri(TAB);if(!ES)collega()}else{carica();if(TAB==='gare')caricaGare();if(TAB==='tcomm')disegnaTcomm();if(TAB==='prepost')disegnaPrepostT();if(TAB==='lezioni')caricaLezioni()}}
  else if(a==='ricarica')location.reload();
@@ -1030,7 +1031,7 @@ const virgola=v=>String(v).replace('.',',');
 function barraP(x){return`<div class="bp">${kv(x.nome,x.parola)}<div class="tr" role="img" aria-label="${esc(x.nome)}: ${x.p} su 100"><i style="width:${x.p}%;background:${COLORE_P(x.p)}"></i></div><p>${esc(x.testo)}</p></div>`}
 function indicatoreP(x){return`<div class="bp">${kv(x.nome,x.parola)}<div class="ind" role="img" aria-label="${esc(x.nome)}: ${esc(x.parola)}"><i style="left:${x.p}%"></i></div><div class="estremi"><span>Morbida</span><span>Aggressiva</span></div><p>${esc(x.testo)}</p></div>`}
 function disegnaProfilo(){const el=$('s-profilo');if(!el)return;const p=profiloDati(),[l,m]=livelloPilota();
- let h=`<div class="card piano"><div class="nome">${esc((p&&p.nome)||'Otto')}</div><div class="mu">Livello pilota ${l} di ${m}: la somma dei livelli delle carriere LMU, ACC e F1 25.</div>`;
+ let h=`<div class="card piano"><div class="nome">${esc((p&&p.nome)||'Pilota')}</div>${SUL_PC?`<div class="mu" style="margin-top:6px"><label>Il tuo nome <input id="nomePil" maxlength="30" value="${esc((p&&p.nome&&p.nome!=='Pilota')?p.nome:'')}" placeholder="Come ti chiami?" style="min-width:0;width:11em"></label> <button data-az="nomepil">Salva</button></div>`:''}<div class="mu">Livello pilota ${l} di ${m}: la somma dei livelli delle carriere LMU, ACC e F1 25.</div>`;
  const pieno=p&&p.totali.giri;
  if(pieno)h+=`<div style="margin-top:8px">${p.tre.map(x=>kv(x.t,x.v)).join('')}</div>`;h+='</div>';
  if(!pieno){h+=!SUL_PC&&!leggo('sx_k','')?vuoto('carriera','Il tuo profilo non è ancora qui.','Incolla la chiave di Simapex: è una cosa da fare una volta sola.','Incolla la chiave','data-go="imp"')
@@ -1042,7 +1043,11 @@ function disegnaProfilo(){const el=$('s-profilo');if(!el)return;const p=profiloD
  h+=`<div class="card"><h2>Quanto guidi</h2>${kv('Ore di guida',t.ore)}${kv('Giri',t.giri)}${t.km?kv('Chilometri',t.km+' km'):''}${kv('Sessioni',t.sessioni)}
   ${kv('Giorni di fila in pista',t.di_fila+(t.record_fila>t.di_fila?' (record '+t.record_fila+')':''))}${p.ultima?kv('Ultima sessione',p.ultima.quando+' · '+p.ultima.pista+' · '+p.ultima.breve):''}
   ${p.per_gioco.length>1?'<div class="cg" style="margin-top:12px">Per gioco</div>'+p.per_gioco.map(x=>kv(x.breve,x.ore+' · '+x.giri+(x.giri===1?' giro':' giri'))).join(''):''}
-  <p class="mu" style="margin:8px 0 0">Contati dal ${esc(p.dal)}: i giri più vecchi non sono salvati sul PC.${t.km_parziali?' Chilometri solo sulle piste di cui Simapex conosce la lunghezza.':''} Le ore sono quelle dei giri completi.</p></div>`;
+  ${p.puliti?kv('Giri puliti',p.puliti.pct+'% ('+p.puliti.si+' su '+p.puliti.tot+')'):''}
+  <p class="mu" style="margin:8px 0 0">Contati dal ${esc(p.dal)}: i giri più vecchi non sono salvati sul PC.${p.puliti?' «Puliti» = nei limiti della pista e senza ruote bloccate o che pattinano, dal '+esc(p.puliti.dal)+'.':''}${t.km_parziali?' Chilometri solo sulle piste di cui Simapex conosce la lunghezza.':''} Le ore sono quelle dei giri completi.</p></div>`;
+ if((p.record||[]).length||(p.piste||[]).length||(p.auto||[]).length)h+=`<div class="card"><h2>Piste, auto e record</h2>${(p.record||[]).length?'<div class="cg">Record personali</div>'+p.record.map(x=>kv(x.pista+' · '+x.auto+' ('+x.breve+')',x.tempo+(x.data?' · '+x.data:''))).join(''):''}
+  ${(p.piste||[]).length?'<div class="cg" style="margin-top:12px">Piste più usate</div>'+p.piste.map(x=>kv(x.nome+' ('+x.breve+')',x.giri+(x.giri===1?' giro':' giri'))).join(''):''}
+  ${(p.auto||[]).length?'<div class="cg" style="margin-top:12px">Auto più usate</div>'+p.auto.map(x=>kv(x.nome+' ('+x.breve+')',x.giri+(x.giri===1?' giro':' giri'))).join(''):''}</div>`;
  const st=p.stile||[];
  h+=`<div class="card"><h2>Il tuo stile di guida</h2><p class="mu" style="margin:0 0 4px">Uguale in tutti i giochi. Barra piena = va bene.</p>${st.map(barraP).join('')}${p.aggressivita?indicatoreP(p.aggressivita):''}
   ${!st.length&&!p.aggressivita?'<p class="mu" style="margin:0">Servono ancora un paio di sessioni analizzate: guida e torna qui.</p>':''}

@@ -21,7 +21,7 @@ FASCE = (("notte", 0, 6), ("mattina", 6, 12), ("pomeriggio", 12, 18), ("sera", 1
 NOMI_FASCE = {"mattina": "la mattina", "pomeriggio": "il pomeriggio", "sera": "la sera", "notte": "di notte"}
 DISTANZE = ((3500, "come un Giro d'Italia intero"), (850, "più che da Milano a Parigi"), (575, "più che da Milano a Roma"),
             (215, "più che da Milano a Bologna"), (140, "più che da Milano a Torino"), (40, "più di una maratona"))
-NOME_PILOTA = "Otto"
+NOME_PREDEFINITO = "Pilota"      # il nome vero lo sceglie chi usa Simapex (impostazioni.json, «nome_pilota»)
 ERRORI_CURVA = {"blocco": "blocchi le ruote in frenata", "pattina": "le ruote pattinano in uscita", "presto": "freni troppo presto",
                 "tardi": "freni troppo tardi", "lento": "passi troppo piano", "gas": "apri il gas in ritardo"}
 
@@ -75,7 +75,7 @@ def _pulito(x):
 
 
 def _vuoto():
-    return {"dal": 0, "fino": 0, "giochi": {}, "giorni": {}, "piste": {}, "auto": {}, "fasce": {}, "record": {},
+    return {"dal": 0, "fino": 0, "giochi": {}, "giorni": {}, "piste": {}, "auto": {}, "fasce": {}, "record": {}, "rec_info": {}, "puliti": {"si": 0, "no": 0, "dal": 0},
             "serie": {"ora": 0, "max": 0, "quando": 0}, "ultima": None, "sess": None}
 
 
@@ -136,9 +136,13 @@ def conta(d, giri, lunghezza=None):
             f[1] += 1
         if valido and (not rec or x["tempo_ms"] < rec):
             d["record"][kr] = int(x["tempo_ms"])
+            d["rec_info"][kr] = {"ts": ts, "pista": pista, "auto": auto, "ms": int(x["tempo_ms"])}
         if valido and (not g["migliore"] or x["tempo_ms"] < g["migliore"]["ms"]):
             g["migliore"] = {"ms": int(x["tempo_ms"]), "pista": pista, "auto": auto, "ts": ts}
         p = _pulito(x)
+        if p is not None:                      # giri puliti sul totale: solo dove il giro dice se è valido
+            d["puliti"]["si" if p else "no"] += 1
+            d["puliti"]["dal"] = d["puliti"]["dal"] or ts
         if p is True:
             d["serie"]["ora"] += 1
             if d["serie"]["ora"] > d["serie"]["max"]:
@@ -297,7 +301,7 @@ def _testo_s(v):
     return ("%.1f" % abs(v)).replace(".", ",")
 
 
-def costruisci(d, s_carriera, giri, stile_medie=None, adesso=None):
+def costruisci(d, s_carriera, giri, stile_medie=None, adesso=None, nome=None):
     """Il profilo da mostrare (piccolo: va nel pacchetto per il telefono)."""
     adesso = adesso or time.time()
     G = d["giochi"]
@@ -383,7 +387,7 @@ def costruisci(d, s_carriera, giri, stile_medie=None, adesso=None):
            {"t": "Punto di forza", "v": forte["nome"] if forte else "Da scoprire: servono più sessioni"},
            {"t": "Da migliorare", "v": debole["nome"] if debole else "Niente di ripetuto, per ora"}]
     return {
-        "nome": NOME_PILOTA, "livello": liv, "livello_max": liv_max, "tre": tre,
+        "nome": (nome or "").strip()[:30] or NOME_PREDEFINITO, "livello": liv, "livello_max": liv_max, "tre": tre,
         "dal": _data(d["dal"]) if d["dal"] else "",
         "totali": {"ore": _ore(tot_ms), "ms": tot_ms, "giri": tot_giri, "km": km, "km_parziali": giri_m < tot_giri,
                    "sessioni": sum(g["sessioni"] for g in G.values()), "di_fila": di_fila, "record_fila": record_fila,
@@ -397,7 +401,40 @@ def costruisci(d, s_carriera, giri, stile_medie=None, adesso=None):
         "costanza": cost[-15:], "tempi": _andamento_tempi(giri),
         "traguardi": trag[:8], "n_traguardi": len(trag),
         "curiosi": cur[:8],
+        "puliti": _puliti(d), "piste": _classifica(d["piste"], 8), "auto": _classifica(d["auto"], 8),
+        "record": _record_per_pista(d, 10),
     }
+
+
+def _puliti(d):
+    """% di giri puliti (nei limiti e senza blocchi/pattinamenti) sui giri che dicono se sono validi."""
+    p = d.get("puliti") or {}
+    tot = p.get("si", 0) + p.get("no", 0)
+    if tot < 5:
+        return None
+    return {"pct": int(round(p["si"] * 100.0 / tot)), "si": p["si"], "tot": tot, "dal": _data(p["dal"]) if p.get("dal") else ""}
+
+
+def _classifica(conto, quante):
+    """Piste o auto usate, dalla più guidata: [{gioco, nome, giri}]."""
+    out = []
+    for k, n in sorted(conto.items(), key=lambda kv: -kv[1])[:quante]:
+        g, nome = k.split("|", 1)
+        out.append({"gioco": g, "breve": giochi.BREVI.get(g, g), "nome": nome, "giri": n})
+    return out
+
+
+def _record_per_pista(d, quante):
+    """Il miglior giro valido per pista e auto (i più recenti prima). I vecchi senza data restano senza data."""
+    out = []
+    for k, ms in d["record"].items():
+        g, auto, pista = (k.split("|", 2) + ["", ""])[:3]
+        info = d.get("rec_info", {}).get(k) or {}
+        out.append({"gioco": g, "breve": giochi.BREVI.get(g, g), "pista": info.get("pista") or bello(pista),
+                    "auto": info.get("auto") or bello(auto), "ms": int(ms), "tempo": carriera._tempo(ms),
+                    "data": _data(info["ts"]) if info.get("ts") else "", "ts": info.get("ts", 0)})
+    out.sort(key=lambda x: (-x["ts"], x["pista"]))
+    return out[:quante]
 
 
 def medie_stile(giri_stile, ultimi=60):
@@ -408,7 +445,7 @@ def medie_stile(giri_stile, ultimi=60):
     return {k: sum(x[k] for x in v) / len(v) for k in ("nervosismo_gas", "nervosismo_sterzo")}
 
 
-def aggiorna(cartella, giri_coach, giri_stile, s_carriera=None, stile_medie=None, lunghezza=None, adesso=None):
+def aggiorna(cartella, giri_coach, giri_stile, s_carriera=None, stile_medie=None, lunghezza=None, adesso=None, nome=None):
     """Somma i giri nuovi (una volta sola) e ritorna il profilo. Da chiamare solo a PC fermo."""
     giri = unisci(giri_coach, giri_stile)
     if stile_medie is None:
@@ -418,7 +455,7 @@ def aggiorna(cartella, giri_coach, giri_stile, s_carriera=None, stile_medie=None
         _scrivi(cartella, d)
     if s_carriera is None:
         s_carriera = carriera.carica(cartella)
-    return costruisci(d, s_carriera, giri, stile_medie, adesso)
+    return costruisci(d, s_carriera, giri, stile_medie, adesso, nome)
 
 
 def breve(p):

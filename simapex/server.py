@@ -1818,10 +1818,11 @@ def profilo_ora():
         mt = os.path.getmtime(os.path.join(cart, "carriera.json"))
     except OSError:
         mt = 0
-    k = (len(coach), coach[-1]["ts"] if coach else 0, len(stile_g), stile_g[-1].get("ts") if stile_g else 0, mt, time.strftime("%Y-%m-%d"))
+    nome = str(carica_impostazioni().get("nome_pilota") or "")
+    k = (len(coach), coach[-1]["ts"] if coach else 0, len(stile_g), stile_g[-1].get("ts") if stile_g else 0, mt, time.strftime("%Y-%m-%d"), nome)
     if k != _cache_profilo["k"]:
         try:
-            _cache_profilo["d"] = profilo.aggiorna(cart, coach, stile_g, lunghezza=lunghezza_pista)
+            _cache_profilo["d"] = profilo.aggiorna(cart, coach, stile_g, lunghezza=lunghezza_pista, nome=nome)
             _cache_profilo["k"] = k
         except Exception as e:
             scrivi_log("profilo pilota: %s" % e)
@@ -2645,6 +2646,16 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps(vista_lezioni()), "application/json")
             except Exception:
                 self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/nome-pilota":
+            try:
+                nome = " ".join(str(self._corpo_json().get("nome", "")).split())[:30]
+                imp = carica_impostazioni()
+                imp["nome_pilota"] = nome
+                salva_impostazioni(imp)
+                self._invia(200, json.dumps({"ok": True, "nome": nome}), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/silenzioso":
             try:
                 on = bool(self._corpo_json().get("on"))
@@ -3215,7 +3226,7 @@ class GestoreRete(Gestore):
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
               "/api/coach", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
-               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/cruscotto", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid", "/api/gara-link")
+               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/cruscotto", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid", "/api/gara-link", "/api/nome-pilota")
 
     def _controlla(self, metodo):
         from urllib.parse import parse_qs, urlparse
