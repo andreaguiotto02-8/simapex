@@ -159,3 +159,53 @@ class TestInsegnante(unittest.TestCase):
         self.assertTrue(10 <= g1 <= 15 < g5)
         self.assertLessEqual(c._durata(c.LMU, 4, 30, "Monza")["gara_min"], 20)   # sta nel tempo che hai
         self.assertEqual(c._durata(c.F1, 0, 45, "Austria")["f1_distanza"], "5 giri")
+
+
+class TestGaraVicina(unittest.TestCase):
+    """q28b: se tra poco c'e' una gara in calendario, la sessione consigliata e' sulla sua pista, con il suo formato."""
+
+    def setUp(self):
+        self.vecchio = c.GARA_VICINA[0]
+        c.GARA_VICINA[0] = lambda gioco, adesso: {
+            "corta": "Imola", "pista": "Imola (WEC)", "quando": "2027-01-05 21:15", "giorni": 20, "nome": "MBM LMGT3 Manufacturers Cup",
+            "sessioni": [{"tipo": "Prove", "durata": "10m"}, {"tipo": "Qualifica", "durata": "15m"}, {"tipo": "Gara", "durata": "60m"}]}
+
+    def tearDown(self):
+        c.GARA_VICINA[0] = self.vecchio
+
+    def test_pista_della_gara_per_prima(self):
+        with tempfile.TemporaryDirectory() as d:
+            b = c.stato(d, c.LMU, [], adesso=1000)["briefing"]
+            self.assertEqual((b["fonte"], b["pista"]), ("consiglio", "Imola"))
+            self.assertIn("5/1", b["consiglio"]["perche"][0])
+            self.assertIn("tra 20 giorni", b["consiglio"]["perche"][0])
+
+    def test_senza_gara_come_prima(self):
+        c.GARA_VICINA[0] = None
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(c.stato(d, c.LMU, [], adesso=1000)["briefing"]["pista"], "Monza")
+
+    def test_gara_di_un_altro_gioco_non_conta(self):
+        with tempfile.TemporaryDirectory() as d:
+            b = c.stato(d, c.ACC, [], adesso=1000)["briefing"]
+            self.assertNotIn("MBM", " ".join(b["consiglio"]["perche"]))
+
+    def test_formato_vero_della_gara(self):
+        self.assertEqual(c._durate_gara({"sessioni": [{"tipo": "Prove", "durata": "10m"}, {"tipo": "Qualifica", "durata": "15m"},
+                                                      {"tipo": "Gara", "durata": "1h"}]}),
+                         [["Prove libere", "10 minuti"], ["Qualifica", "15 minuti"], ["Gara", "60 minuti"]])
+        self.assertEqual(c._durate_gara({"sessioni": [{"tipo": "Gara", "durata": "60m"}]}), [])      # incompleto: si tiene il formato solito
+
+    def test_pista_dal_testo_del_calendario(self):
+        self.assertEqual(c.corta_da_testo("Imola (WEC)"), "Imola")
+        self.assertEqual(c.corta_da_testo("Spa-Francorchamps (WEC)"), "Spa")
+        self.assertIsNone(c.corta_da_testo("Pista Inventata"))
+
+    def test_litri_nel_briefing_della_gara(self):
+        with tempfile.TemporaryDirectory() as d:
+            giri = [giro(1000 + i * 114, t=113000, carburante=round(80 - 3.1 * i, 2), energia=round(92 - 3.8 * i, 1))
+                    for i in range(5)]
+            c.GARA_VICINA[0] = None
+            b = c.azione(d, c.LMU, giri, "scegli", {"pista": "Monza", "classe": "LMGT3", "tipo": "gara"}, adesso=1000 + 5 * 114 + 7 * 86400)["briefing"]
+            self.assertEqual(b["tappa"], "gara")
+            self.assertTrue(any("litri" in x and "non partire con il pieno" in x for x in b["passi"]), b["passi"])

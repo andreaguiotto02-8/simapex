@@ -337,3 +337,29 @@ def per_schermo(cartella):
         return {"vuoto": True, "link": LINK_FOGLIO, "fonte": FONTE}
     return {"foglio": d.get("foglio", ""), "scaricato": d.get("scaricato", 0), "controllo": d.get("controllo", 0), "link": LINK_FOGLIO,
             "fonte": FONTE, "fasce": d["fasce"], "pct": d["pct"], "classi": d["classi"]}
+
+
+def fascia_successiva(dati, chiave_pista, classe, chiave_auto, ms):
+    """q29b: la fascia sopra a quella del giro `ms`: {"ora": sigla, "prossima": sigla, "tempo_ms": tempo che serve}.
+    None se non c'e' corrispondenza sicura o se si e' gia' nella fascia migliore."""
+    if not ms or ms <= 0 or not dati:
+        return None
+    x = riga(dati, chiave_pista, classe, chiave_auto)
+    if not x:
+        return None
+    t = x[2]["t"]
+    nomi = []
+    for f in dati.get("fasce") or []:
+        nomi.extend([f["nome"]] * (f["a"] - f["da"] + 1))
+    if len(nomi) != len(t):
+        return None
+    ix = 0
+    for i, ti in enumerate(t):
+        if ms >= ti:
+            ix = i
+    lo = ix
+    while lo > 0 and nomi[lo - 1] == nomi[ix]:
+        lo -= 1
+    if lo == 0:
+        return None
+    return {"ora": nomi[ix], "prossima": nomi[lo - 1], "tempo_ms": int(t[lo]) - 20}

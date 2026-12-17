@@ -292,4 +292,5 @@ def come_voci(mie):
     """Le gare come voci di sola lettura del Calendario (stesso formato di calendario.json)."""
     return [{"id": e["id"], "quando": e["quando"], "titolo": e["nome"] + (" · " + e["pista"] if e.get("pista") else ""), "tipo": "simgrid", "online": True,
              "nota": "Da SimGrid", "fatto": False, "gioco": e["gioco"], "sigla": e.get("sigla", ""), "sola_lettura": True, "inizio_utc": e["inizio_utc"],
-             "durata_min": e["durata_min"], "link": e["link"]} for e in mie]
+             "durata_min": e["durata_min"], "link": e["link"],
+             "sessioni": e.get("sessioni") or [], "auto": e.get("auto") or []} for e in mie]

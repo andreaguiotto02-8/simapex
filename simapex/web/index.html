@@ -22,8 +22,12 @@
   <button data-s="pista">Ingegnere</button>
   <button data-s="volante">Volante</button>
   <span class="navsep">Dopo e altro</span>
+  <button data-s="sessgioco">Sessioni</button>
   <button data-s="sessioni">Confronto giri</button>
   <button data-s="lezioni">Lezioni col coach</button>
+  <button data-s="prepost">Prima e dopo la gara</button>
+  <button data-s="guidam">Guida nei menu</button>
+  <button data-s="migliora">L'ingegnere migliora</button>
   <button data-s="brief">Dati della sessione</button>
   <button data-s="community">Gare e calendario</button>
   <button data-s="tcomm" class="solo-lmu">Tempi community</button>
@@ -318,7 +322,7 @@
    <div class="row"><label><input type="checkbox" id="ingPot" checked> Voce potenziata (molto più forte, un po' meno naturale)</label></div>
    <div class="row"><label>Volume dell'ingegnere <input type="range" id="ingVol" min="10" max="100" step="10" value="100"> <b id="ingVolN">100%</b></label></div>
    <p class="mu">Le voci «Natural» (per esempio Elsa o Isabella) suonano molto più umane: servono la connessione a internet e il browser Edge. Se non le vedi, prova ad aggiornare Windows.</p>
-   <div class="row"><label>Frequenza radio <select id="ingFreq"><option value="minima" selected>Minima</option><option value="normale">Normale</option><option value="alta">Alta</option></select></label>
+   <div class="row"><label>Frequenza radio <select id="ingFreq"><option value="minima">Parla meno</option><option value="normale" selected>Normale</option><option value="alta">Parla di più</option></select></label>
     <label>Tasto «parla» sul volante (numero) <input id="pttN" type="number" min="0" max="32" title="Numero letto da Windows: il tasto 5 della figura (Cerchio) è il 3" style="width:5em;flex:none"></label><button id="pttSalva">Salva</button>
     <label>oppure tasto della tastiera <select id="pttTast"><option value="0">—</option><option value="1019">Pausa</option><option value="1145">Bloc Scorr</option><option value="1121">F10</option><option value="1122">F11</option><option value="1123">F12</option><option value="1163">Ctrl destro</option><option value="1096">Tastierino 0</option><option value="1107">Tastierino +</option><option value="1045">Ins</option></select></label></div>
    <p class="mu" id="pttSt"></p>
@@ -345,6 +349,18 @@
 </section>
 <section id="s-lezioni" class="schermo" hidden>
  <div id="lezCorpo">Un attimo...</div>
+</section>
+<section id="s-sessgioco" class="schermo" hidden>
+ <div id="sgCorpo">Un attimo...</div>
+</section>
+<section id="s-prepost" class="schermo" hidden>
+ <div id="ppCorpo">Un attimo...</div>
+</section>
+<section id="s-guidam" class="schermo" hidden>
+ <div id="gmCorpo">Un attimo...</div>
+</section>
+<section id="s-migliora" class="schermo" hidden>
+ <div id="migCorpo">Un attimo...</div>
 </section>
 <section id="s-richieste" class="schermo" hidden>
  <div class="card"><h2>Richieste</h2>
@@ -434,5 +450,10 @@
 <script src="/telefono-pc.js"></script>
 <script src="/cruscotto.js"></script>
 <script src="/silenzioso.js"></script>
+<script src="/tutor.js"></script>
 <script src="/lezione.js"></script>
+<script src="/migliora.js"></script>
+<script src="/prepost.js"></script>
+<script src="/sessgioco.js"></script>
+<script src="/guida.js"></script>
 </body></html>

@@ -4,12 +4,13 @@
 Solo calcoli sui giri già salvati (analisi.py): niente letture in più dal gioco.
 Scala, soglie e punti sono IPOTESI da tarare sui giri veri (vedi CARRIERA.md)."""
 import json
+import math
 import os
 import re
 import threading
 import time
 
-from . import analisi, scuola
+from . import analisi, benzina_gara, scuola
 
 LMU, ACC, F1 = "Le Mans Ultimate", "ACC", "F1 25"
 GIOCHI = (LMU, ACC, F1)
@@ -61,6 +62,33 @@ CHIAVI_PISTA = {
     "Silverstone": ["silverstone"], "Suzuka": ["suzuka"], "Nürburgring": ["nurburg", "nuerburg"],
     "Brands Hatch": ["brands"], "Austin": ["austin", "cota", "americas"],
 }
+
+# q28b: la prossima gara in calendario (la mette il programma: funzione (gioco, adesso) -> dict o None).
+# dict: {"corta": «Imola», "pista": testo del calendario, "quando": «2027-01-05 21:15», "giorni": 20, "nome": campionato,
+#        "sessioni": [{"tipo": «Gara», "durata": «60m»}]}
+GARA_VICINA = [None]
+
+
+def _gara_vicina(gioco, adesso):
+    f = GARA_VICINA[0]
+    if not f or gioco != LMU:
+        return None
+    try:
+        return f(gioco, adesso)
+    except Exception:
+        return None
+
+
+def corta_da_testo(testo):
+    """«Imola (WEC)» -> «Imola» (stesse parole di CHIAVI_PISTA); None se non si riconosce."""
+    t = re.sub(r"\(.*?\)", " ", str(testo or "").lower()).replace("_", " ")
+    for nome, chiavi in CHIAVI_PISTA.items():
+        for k in chiavi + [nome.lower()]:
+            k = k.replace("_", " ")
+            if (re.search(r"(^|\W)spa(\W|$)", t) if k == "spa" else k in t):
+                return nome
+    return None
+
 
 DOMANDE = [
     {"id": "auto", "testo": "Quali auto hai in Le Mans Ultimate?", "multi": True, "scelte": ["LMGT3", "LMP2", "Hypercar"]},
@@ -412,6 +440,28 @@ def piano(s, g, gioco, adesso):
             "pista_weekend": (ultima or {}).get("corta") if in_corso_w else (libere[-1].get("corta") if libere else None)}
 
 
+def _data_it(quando):
+    try:
+        m = re.match(r"\d{4}-(\d\d)-(\d\d)", str(quando))
+        return "%d/%d" % (int(m.group(2)), int(m.group(1)))
+    except Exception:
+        return str(quando or "")[:10]
+
+
+def _durate_gara(gara):
+    """Le sessioni vere del campionato (prove, qualifica, gara) nello stesso formato della scheda."""
+    nomi = {"prove": "Prove libere", "qualifica": "Qualifica", "gara": "Gara"}
+    out = []
+    for x in gara.get("sessioni") or []:
+        t = str(x.get("tipo") or "").lower()
+        m = re.match(r"\s*(\d+)\s*(h|m)?", str(x.get("durata") or "").lower())
+        for k, nome in nomi.items():
+            if k in t and m:
+                minuti = int(m.group(1)) * (60 if m.group(2) == "h" else 1)
+                out.append([nome, "%d minuti" % minuti])
+    return out if len(out) == 3 else []
+
+
 def consiglio(s, g, gioco, k, p, liv_n, minuti, rec_ms, pista_nuova):
     """La scheda «Oggi ti consiglio» in parole semplici."""
     pista, auto = k["pista"], k["auto"]
@@ -431,7 +481,14 @@ def consiglio(s, g, gioco, k, p, liv_n, minuti, rec_ms, pista_nuova):
         durata = [["Prova libera", "%d minuti, circa %d giri" % (d["libera_min"], d["libera_giri"])]]
         come = "Nel gioco scegli Prova libera (o Allenamento), da solo in pista. Una cosa sola in testa, a ogni giro."
     perche = list(p["perche"])
-    if pista_nuova and p["tipo"] == "libera" and g["storico"]:
+    gara = _gara_vicina(gioco, time.time())
+    if gara and gara.get("corta") == pista:
+        perche = ["Il %s hai la gara «%s» a %s (tra %d giorni): questa sessione ti prepara." % (
+            _data_it(gara.get("quando")), gara.get("nome") or "in calendario", pista, max(0, int(gara.get("giorni") or 0)))] + perche[1:]
+        vere = _durate_gara(gara)
+        if vere and p["tipo"] == "weekend":
+            durata = vere
+    elif pista_nuova and p["tipo"] == "libera" and g["storico"]:
         perche[0] = "Questa pista non l'hai ancora guidata con quest'auto: prima si impara dove frenare e dove girare."
     return {"tipo": p["tipo"], "titolo": "WEEKEND DI GARA" if p["tipo"] == "weekend" else "PROVA LIBERA",
             "pista": pista, "auto": auto, "durata": durata, "obiettivo": obiettivo + ".", "perche": perche, "come": come,
@@ -453,10 +510,14 @@ def combinazione(s, g, gioco, giri, live=None, p=None):
         # il consiglio: per un weekend la pista dove ti sei allenato; per una prova libera quella che insegna
         # ciò che ti serve (punto debole), poi la pista del livello guidata da più tempo (o mai)
         p = p or piano(s, g, gioco, time.time())
-        piste = piste_livello(s, gioco, g["livello"])
+        piste = list(piste_livello(s, gioco, g["livello"]))
+        gara = _gara_vicina(gioco, time.time())
+        if gara and gara.get("corta") and gara["corta"] not in piste:       # la gara in calendario conta piu' del livello
+            piste.insert(0, gara["corta"])
         ultima = {pp: max([v["ts"] for v in g["storico"] if v.get("corta") == pp] or [0]) for pp in piste}
         serve = TIPO_DEBOLEZZA.get(p["debole"]) if p["tipo"] == "libera" else None
-        ordine = sorted(piste, key=lambda pp: (0 if p["tipo"] == "weekend" and pp == p["pista_weekend"] else 1,
+        ordine = sorted(piste, key=lambda pp: (0 if gara and pp == gara.get("corta") else 1,
+                                               0 if p["tipo"] == "weekend" and pp == p["pista_weekend"] else 1,
                                                0 if serve and TRATTI.get(pp) == serve else 1, ultima[pp]))
         pista, classe, fonte = ordine[g["idea"] % len(ordine)], liv["classe"], "consiglio"
     usata = next((y for y in reversed(giri) if y.get("gioco") == gioco and classe_di(y) == classe and pista_e(pista, y)), None)
@@ -518,7 +579,14 @@ def briefing(s, gioco, giri, setup, adesso, live=None):
         guarda = "Il giro migliore valido e le gomme al primo giro lanciato."
     else:
         obiettivo = "%d giri di fila: tempi che cambiano al massimo del %.1f%%, %d%% nei limiti." % (n, obj["costanza"], obj["validi"])
-        passi = ["Nel gioco: Gara contro il computer, difficoltà che ti lascia lottare.", "Carburante per %d giri più 2." % n,
+        carb = "Carburante per %d giri più 2." % n
+        try:      # q28b: con il consumo misurato su quest'auto e pista si dicono anche i litri (il 16/12 si partiva con 85 litri per 8 giri)
+            st = benzina_gara.dai_giri(qui, k["auto_id"], qui[-1].get("pista")) if qui else None
+            if st and st.get("consumo"):
+                carb += " Circa %d litri (%s a giro): non partire con il pieno." % (math.ceil(st["consumo"] * (n + 2)), ("%g" % st["consumo"]).replace(".", ","))
+        except Exception:
+            pass
+        passi = ["Nel gioco: Gara contro il computer, difficoltà che ti lascia lottare.", carb,
                  "Primi 2 giri prudenti, poi il tuo ritmo.", "Meglio finire pulito che rischiare un sorpasso."]
         guarda = "Costanza, errori, consumo e usura gomme."
     coach = g["focus"] or pilota(s)["consiglio"] or {"prove": "Guarda lontano e frena sempre nello stesso punto.",

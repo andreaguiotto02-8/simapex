@@ -8,6 +8,8 @@ function normalizza(t){t=String(t||"").toLowerCase();try{t=t.normalize("NFD").re
  t=t.replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim();for(const[r,s]of CORREZIONI)t=t.replace(r,s);return t}
 const REGOLE=[
  ["ripeti",/\b(ripeti|ripetilo|ripeto|di nuovo|ancora una volta|non ho sentito|non ho capito|cosa hai detto|come hai detto|che hai detto)\b/],
+ ["carico",/\b(quanta|quanto|quanti) (benzina|carburante|litri)\b.*\b(carico|caricare|metto|mettere|serve|servono|devo|dovrei|prendo|prendere|bastano)\b|\b(carico|caricare|metto|mettere|prendo) .*\b(benzina|carburante|litri)\b/],
+ ["autonomia",/\b(riesco|ce la faccio|ce la fai|arrivo|reggo|resisto|basta|bastano|basterebbe)\b.*\b(minuti|gara|fine|traguardo|bandiera|sessione|giri)\b/],
  ["carburante",/\b(carburante|benzina|serbatoio|fuel|litri|carburo)\b/],
  ["giri",/\b(quanti giri|giri (mancano|rimasti|alla fine|che mancano)|mancano|rimasti|quanto manca|quanto (ne )?resta|alla fine)\b/],
  ["gomme",/\b(gomme|pressioni|usura|temperatura gomme|temperature)\b/],

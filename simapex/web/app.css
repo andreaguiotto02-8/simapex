@@ -342,3 +342,34 @@ body.cruscotto #lezCrusc{display:block}body.cruscotto #lezCrusc.rec{opacity:.85}
 #lezToast{position:fixed;left:50%;bottom:1.2em;transform:translateX(-50%);z-index:60;background:#000;border:1px solid var(--ac);border-radius:.6em;padding:.5em 1em;max-width:90vw;font-size:.95em}
 #lezAvv{position:fixed;left:8px;top:68px;z-index:30;background:#3a1212;border:1px solid #d33;border-radius:.4em;padding:.2em .6em;font-size:.8em;max-width:60vw}
 .lezTesto{margin-top:.6em;max-height:50vh;overflow:auto;font-size:.9em}.lezTesto .otto b{color:var(--ac)}.lezione h3{margin:.2em 0}.avv{color:#f99}
+
+/* q29 L'ingegnere migliora */
+.migBig{font-size:1.5rem;margin:.2rem 0}
+.migTab{width:100%;border-collapse:collapse;margin-top:.6rem}
+.migTab th,.migTab td{text-align:left;padding:.35rem .5rem;border-bottom:1px solid #2a3140;font-size:.95rem}
+.migTab th{color:#98a2b3;font-weight:600}
+.migBarra{display:inline-block;width:8rem;height:.7rem;background:#232a36;border-radius:.35rem;vertical-align:middle;overflow:hidden}
+.migBarra i{display:block;height:100%;background:#4ea1ff}
+.migImp{margin:.3rem 0 .6rem 1.1rem}
+
+/* q29b: Prima e dopo la gara */
+.ppCard{position:fixed;right:14px;bottom:14px;z-index:60;width:min(420px,calc(100vw - 28px));max-height:70vh;overflow:auto;background:#161c27;border:1px solid #3a4a66;border-radius:12px;padding:12px 14px;box-shadow:0 8px 28px rgba(0,0,0,.55)}
+.ppCard ul{margin:.4rem 0 .6rem 1.1rem;padding:0}.ppCard li{margin:.2rem 0}
+.ppCard .row,#ppCorpo .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:.5rem}
+.ppBene{color:#8fe3a1;margin:.4rem 0}.ppLav{color:#ffd27a;margin:.4rem 0}
+.ppGiro{margin:.6rem 0 .6rem 1.2rem;padding:0}.ppGiro li{margin:.55rem 0}
+.ppOb{border-top:1px solid #2a3140;padding:.6rem 0}.ppOb p{margin:.25rem 0}
+.ppGraf{width:100%;max-width:420px;height:auto;background:#10151e;border-radius:8px;margin-top:.3rem}.ppLeg{font-size:.85rem}
+body.cruscotto .ppCard{display:none}
+
+#gmCorpo .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:.5rem}#gmCorpo ul{margin:.4rem 0 .6rem 1.1rem;padding:0}#gmCorpo li{margin:.2rem 0}
+/* q29c: sessioni di gioco e «sporco» accanto al tempo */
+.sgsp,.sgln{display:inline-block;padding:0 .55em;border-radius:99px;font-size:.78em;font-weight:700;line-height:1.5;border:1px solid}
+.sgsp{background:var(--ko-bg);border-color:var(--ko-line);color:var(--ko-tx)}
+.sgln{background:var(--pill);border-color:var(--line);color:var(--mu)}
+.sgl{display:grid;gap:.4em;margin-top:.5em}
+.sgr{display:grid;grid-template-columns:1fr auto auto;gap:1em;align-items:center;text-align:left;padding:.6em .8em;background:var(--pan);border:1px solid var(--line);border-radius:10px;cursor:pointer;color:var(--tx)}
+.sgr:hover{background:var(--hover)}.sgr small{display:block;color:var(--mu);font-weight:400}
+.sgq{text-align:right}.sgm{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.sgind{margin-bottom:.5em}.sgst table td.num{font-variant-numeric:tabular-nums}.sgst tr.sgbest td{background:var(--sel)}
+.viola{color:#b77cff}
