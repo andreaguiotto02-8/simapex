@@ -2,9 +2,10 @@
 """Riassunto per la pagina telefono: piste, giri migliori, progressi, tempo da raggiungere, prossimo passo.
 Viene mandato al deposito dati ogni 2-3 minuti mentre Simapex è aperto (solo lettura dal telefono)."""
 import json
+import os
 import time
 
-from . import classi, coach, community, corso, giochi, livelli, obiettivi
+from . import classi, coach, community, corso, giochi, livelli, obiettivi, sessioni_gioco, tracce
 from .squadra import annota_gare
 from .telemetria import formatta_tempo
 
@@ -61,7 +62,7 @@ def punti_deboli(lst):
     return out
 
 
-def costruisci(cartella, giri, versione, adesso=None):
+def costruisci(cartella, giri, versione, adesso=None, giri_pieni=None):
     adesso = adesso or time.time()
     per = {}
     try:
@@ -119,7 +120,12 @@ def costruisci(cartella, giri, versione, adesso=None):
     per_gioco = {}
     for p in piste:      # piste è già dalla più recente: il primo di ogni gioco è l'ultimo guidato in quel gioco
         per_gioco.setdefault(p["gioco"], passo(p))
+    try:      # q29c: sessioni di gioco con gli stint (tutti i giri, anche quelli sporchi, solo da vedere)
+        sg = sessioni_gioco.sessioni_per_telefono(giri_pieni if giri_pieni is not None else giri, sessioni_gioco.settori_di_tracce(tracce.Tracce(os.path.join(cartella, "tracce"))))
+    except Exception:
+        sg = []
     return {"aggiornato": int(adesso), "versione": versione, "piste": piste, "prossimo_passo": prossimo, "prossimo_per_gioco": per_gioco,
+            "sessioni_gioco": sg,
             "calendario": annota_gare(sorted(carica_calendario(cartella) + _gare_simgrid(cartella), key=lambda x: str(x.get("quando", ""))), giri)}
 
 

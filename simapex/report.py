@@ -121,7 +121,9 @@ def crea_report(giri, gomme=None, stile=None, sessione=None):
          "giri_lenti_o_sporchi": lenti,
          "dettaglio_giri": [{"giro": x.get("giro"), "tempo": formatta_tempo(x["tempo_ms"]),
                    "blocchi": len(x.get("blocchi", [])), "carburante": x.get("carburante"),
-                   "pulito": x["tempo_ms"] <= migliore * 1.07} for x in s],
+                   "pulito": x["tempo_ms"] <= migliore * 1.07,
+                   "sporco": x.get("valido", True) is False,      # q29c: il gioco ha annullato il giro (solo da mostrare)
+                   "lento": x["tempo_ms"] > migliore * 1.07} for x in s],
          "blocchi_totali": len(blocchi), "blocchi_per_ruota": per_ruota,
          "giri_con_blocchi": sorted({g for g, _ in blocchi if g}),
          "gomme": gomme, "stile": stile}

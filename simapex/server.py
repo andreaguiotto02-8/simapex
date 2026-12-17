@@ -11,7 +11,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import squadra, aggiorna, analisi, assistente, assistente_f1, claude_api, corso, invio
-from . import benzina_gara, circuito, classi, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
+from . import sessioni_gioco, benzina_gara, circuito, classi, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
 from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
@@ -604,6 +604,12 @@ def gioco_da(path):
 def giri_di(gioco):
     """I giri di quel gioco (tutti se non è indicato): un giro ACC non conta mai per LMU."""
     return giochi.filtra(registro_stile().giri, gioco)
+
+
+def giri_completi(gioco=""):
+    """q29c: solo per VEDERE (Sessioni, «sporco»): i giri del registro dello stile con in piu' quello che sa solo il registro dell'analisi
+    (giro annullato dal gioco, nome auto, gomme). Copie: i registri non cambiano."""
+    return giochi.filtra(sessioni_gioco.arricchisci(registro_stile().giri, misure().giri, True), gioco)
 
 
 def _gioco_voce(x):
@@ -1827,7 +1833,7 @@ def telefono_ora():
     if in_pista_ora():
         return _cache_telefono["d"]
     if _cache_telefono["d"] is None or time.time() - _cache_telefono["t"] > 30:
-        _cache_telefono["d"] = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE)
+        _cache_telefono["d"] = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE, giri_pieni=giri_completi())
         _cache_telefono["t"] = time.time()
     return _cache_telefono["d"]
 
@@ -2316,7 +2322,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js", "/guida.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js", "/guida.js", "/sessgioco.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -2330,6 +2336,18 @@ class Gestore(BaseHTTPRequestHandler):
                 if t and bx and bx.get("x"):
                     t = dict(t, box={"x": bx["x"], "z": bx["z"]})
                 self._invia(200, json.dumps({"pista": t}), "application/json")
+            elif self.path.startswith("/api/sessioni-gioco"):
+                # q29c: ogni sessione di gioco e' una riga (quando, pista, auto, giri, miglior giro)
+                el = [sessioni_gioco.riga_sessione(s) for s in sessioni_gioco.divide_sessioni(giri_completi(gioco_da(self.path)))[:60]]
+                self._invia(200, json.dumps({"sessioni": el}), "application/json")
+            elif self.path.startswith("/api/sessione-gioco?"):
+                from urllib.parse import parse_qs, urlparse
+                try:
+                    sid = int(parse_qs(urlparse(self.path).query).get("id", ["-1"])[0])
+                except Exception:
+                    sid = -1
+                s = next((x for x in sessioni_gioco.divide_sessioni(giri_completi()) if x and (x[0].get("ts") or 0) == sid), None)
+                self._invia(200, json.dumps({"sessione": sessioni_gioco.dettaglio(s, sessioni_gioco.settori_di_tracce(tracce_giri())) if s else None}), "application/json")
             elif self.path.startswith("/api/sessioni"):
                 el = elenco_sessioni(giri_di(gioco_da(self.path)))[:50]
                 for x in el:      # q17: livello rispetto alla community (solo Le Mans Ultimate, solo se l'abbinamento e' sicuro)
@@ -2344,7 +2362,7 @@ class Gestore(BaseHTTPRequestHandler):
                     sid = int(q.get("id", ["-1"])[0])
                 except Exception:
                     sid = -1
-                det = dettaglio_sessione(registro_stile().giri, sid, registro_stile().profilo())
+                det = dettaglio_sessione(sessioni_gioco.arricchisci(registro_stile().giri, misure().giri), sid, registro_stile().profilo())
                 if det:
                     lv = livelli.livello(cartella_dati(), det["pista"], det.get("classe"), det["auto"], det.get("miglior_ms")) if str(det["pista"]).startswith("lmu_") else None
                     if lv:
@@ -3628,7 +3646,7 @@ def _invio_telefono():
                 _invio_livelli(imp, liv)
             if not in_pista_ora():
                 _invio_prepost(imp, _stato_prepost)
-            d = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE)
+            d = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE, giri_pieni=giri_completi())
             if not d["piste"]:
                 continue
             conf = json.dumps({k: v for k, v in d.items() if k != "aggiornato"}, sort_keys=True)

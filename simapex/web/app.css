@@ -363,3 +363,13 @@ body.cruscotto #lezCrusc{display:block}body.cruscotto #lezCrusc.rec{opacity:.85}
 body.cruscotto .ppCard{display:none}
 
 #gmCorpo .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:.5rem}#gmCorpo ul{margin:.4rem 0 .6rem 1.1rem;padding:0}#gmCorpo li{margin:.2rem 0}
+/* q29c: sessioni di gioco e «sporco» accanto al tempo */
+.sgsp,.sgln{display:inline-block;padding:0 .55em;border-radius:99px;font-size:.78em;font-weight:700;line-height:1.5;border:1px solid}
+.sgsp{background:var(--ko-bg);border-color:var(--ko-line);color:var(--ko-tx)}
+.sgln{background:var(--pill);border-color:var(--line);color:var(--mu)}
+.sgl{display:grid;gap:.4em;margin-top:.5em}
+.sgr{display:grid;grid-template-columns:1fr auto auto;gap:1em;align-items:center;text-align:left;padding:.6em .8em;background:var(--pan);border:1px solid var(--line);border-radius:10px;cursor:pointer;color:var(--tx)}
+.sgr:hover{background:var(--hover)}.sgr small{display:block;color:var(--mu);font-weight:400}
+.sgq{text-align:right}.sgm{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.sgind{margin-bottom:.5em}.sgst table td.num{font-variant-numeric:tabular-nums}.sgst tr.sgbest td{background:var(--sel)}
+.viola{color:#b77cff}
