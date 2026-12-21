@@ -78,6 +78,9 @@ def stessa(a, giro, lung):
     return min(vicine, key=lambda x: x[0])[1] if vicine else None
 
 
+MAX_METRI, MAX_PIANO, MAX_GAS = 100, 45, 150      # oltre questi scarti dal giro migliore la frase non si dice
+
+
 def _m(metri):
     return int(5 * round(metri / 5.0))
 
@@ -105,6 +108,8 @@ def problemi(giro, rif):
             continue
         prima = (r["pos"] - f["pos"]) * lung            # positivo: freni prima del riferimento
         lento = r["vmin"] - f["vmin"]                   # positivo: più piano a centro curva
+        if abs(prima) > MAX_METRI or lento > MAX_PIANO:      # 21/12: «106 all'ora più piano» o «145 metri troppo tardi» sono un giro sbagliato (uscita di pista, curva ritrovata male), non un consiglio
+            continue
         if prima >= 12:
             out.append({"k": "presto%d" % n, "n": n, "peso": 20 + prima,
                         "testo": "Frenata %d: %d metri troppo presto. Frena %d metri più tardi." % (n, _m(prima), max(5, _m(prima * 0.6)))})
@@ -116,7 +121,7 @@ def problemi(giro, rif):
                         "testo": "Curva %d: %d all'ora più piano del tuo migliore. Rilascia il freno più dolcemente." % (n, lento)})
         if f.get("gas") is not None and r.get("gas") is not None:
             dopo = (f["gas"] - r["gas"]) * lung
-            if dopo >= 20:
+            if 20 <= dopo <= MAX_GAS:
                 out.append({"k": "gas%d" % n, "n": n, "peso": 15 + dopo * 0.8,
                             "testo": "Uscita curva %d: tutto gas %d metri in ritardo. Raddrizza prima e apri." % (n, _m(dopo))})
     out.sort(key=lambda p: -p["peso"])

@@ -37,6 +37,12 @@ function giudizioDa(cm){cm=String(cm||"");const n=cm.split(" ").filter(Boolean).
  if((m=/\binutile\b|\bnon (mi )?serv(e|iva)( a niente)?\b|\bserve a niente\b|\bnon e utile\b|\bnon mi interessa\b/.exec(cm))&&soloFill(cm,m[0]))return"inutile";
  if((m=/\b(e |era )?utile\b|\bbravo\b|\bbrava\b|\bbravissimo\b|\b(questa|mi) serve\b|\bottima (frase|questa)\b/.exec(cm))&&soloFill(cm,m[0]))return"utile";
  return null}
+/* 21/12: «puoi stare zitto da questo momento», «non darmi consigli», «niente più consigli»: spegne davvero i consigli di guida e passa a «parla meno»
+   (prima rispondeva «Ok, niente consigli» ma continuava a darli). Solo frasi corte e non domande. */
+function silenzioDa(cm){cm=String(cm||"").trim();const n=cm.split(" ").filter(Boolean).length;if(!n||n>9)return false;
+ if(/\b(come|quando|perche|cosa|che)\b.*\b(consigli|zitto)\b/.test(cm)&&!/\b(stare|stai|state) zitt/.test(cm))return false;
+ return /\b(stare|stai|state|resta|restare|rimani|rimanere) (zitt[oa]|in silenzio|muto)\b/.test(cm)||/\b(non|smetti di|basta) (parlare|parlarmi|darmi consigli|dirmi (niente|nulla))\b/.test(cm)||
+  /\bniente (piu )?consigli\b|\bnon voglio (piu )?(consigli|sentirti)\b|\bnon (darmi|dirmi|dare) (piu )?consigli\b/.test(cm)}
 function livelloDa(cm){cm=String(cm||"").replace(/^(ok |allora |senti )+/,"").trim();const n=cm.split(" ").filter(Boolean).length;if(!n||n>7)return null;
  if(/\b(parla|parli)\b.*\b(meno|poco|di meno)\b/.test(cm)&&!/\bpiu\b/.test(cm))return"meno";
  if(/\b(parla|parli)\b.*\b(piu|di piu|molto|spesso)\b/.test(cm)&&!/\b(meno|poco)\b/.test(cm))return"piu";
@@ -125,7 +131,7 @@ function sessioneAdesso(S,u){
  return t}
 function nuovoStatoSessione(prog){return{ch:null,fatte:{},rim:null,corrente:null,prog:prog||{},cambiato:false}}
 
-const PURO={modoDa,zittaPerSempre,pausaFrase,LIV,minimo,ammesso,CRITICHE,SPIEGA,normFrase,accorcia,giudizioDa,livelloDa,regolazioneDa,faseDa,tickSessione,nuovoStatoSessione,soglie,minuti,sessioneAdesso,
+const PURO={modoDa,zittaPerSempre,pausaFrase,LIV,minimo,ammesso,CRITICHE,SPIEGA,normFrase,accorcia,giudizioDa,livelloDa,silenzioDa,regolazioneDa,faseDa,tickSessione,nuovoStatoSessione,soglie,minuti,sessioneAdesso,
  CONFERMA_LIVELLO,CONFERMA_GIUDIZIO,NON_CAPITO};
 if(typeof module!=="undefined"&&module.exports){module.exports=PURO}
 g.TUTP=PURO;
@@ -199,6 +205,7 @@ function regola(r){if(!(ST&&ST.collegato&&ST.gioco==="Le Mans Ultimate"))return 
 
 /* ---- punto d'ingresso per la voce: prima dei comandi del programma ---- */
 g.tutorVoce=function(cm,stretto){
+ if(silenzioDa(cm)){if(typeof consigliImposta==="function")consigliImposta(false);applicaLivello("meno",true);rispondiVoce("Ok, niente consigli. Ti dico solo le cose importanti.");return true}
  const lv=livelloDa(cm);if(lv){applicaLivello(lv,true);rispondiVoce(CONFERMA_LIVELLO[lv]);return true}
  const gd=giudizioDa(cm);if(gd)return giudica(gd);
  if(TUT.attesaFase&&Date.now()-TUT.attesaFase.t<25000){const f=faseDa(cm);if(f){const p=TUT.attesaFase.problema;TUT.attesaFase=null;return regola({problema:p,fase:f})}}
