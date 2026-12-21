@@ -20,6 +20,7 @@ button.ind{min-width:48px;min-height:48px;padding:0;margin-left:-8px;border:0;ba
 main{max-width:640px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 .sub{color:var(--mu);margin:0 0 12px}.sub:empty{display:none}
 .fasiT{display:flex;gap:6px;margin:0 0 10px}.fasiT button{flex:1;min-height:48px;font-weight:700;font-size:16px}.fasiT button.sel,.tre button.sel{background:var(--ac);border-color:var(--ac);color:#fff}.tre{display:flex;gap:6px;margin-top:8px}.tre button{flex:1;min-height:48px;font-weight:700}
+.scGradT{margin:8px 0;padding-left:1.3em}.scGradT li{margin:.3em 0;color:var(--mu)}.scGradT li.ora{color:#fff}.scGradT li.fatto{color:var(--ok)}.scPT .tr{margin:4px 0}
 .debriefT{line-height:1.45}.dbPT{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}.dbKT{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.dbPT p{margin:0;font-size:16px;font-weight:700}.dbPT.b .dbKT{color:#8fe3a1}.dbPT.e .dbKT{color:#ff8a7a}.dbPT ul{margin:0 0 0 18px;padding:0}.dbPT li{margin:3px 0}
 .foglioT{line-height:1.45}.fRigaT{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}.fKT{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.fRigaT ol{margin:0 0 0 18px;padding:0}.fGaraT{background:var(--ac-bg,#2b1a10);border:1px solid var(--ac);border-radius:10px;padding:8px 10px;margin:8px 0}.fAvvT{color:#ffc542;margin:8px 0 0}
 .cg{color:var(--mu);font-size:13px;text-transform:uppercase;letter-spacing:.06em;margin:18px 0 8px}
@@ -568,7 +569,7 @@ function clicSetupBox(e){const c=e.target.closest('input[data-sb]'),b=e.target.c
 const piega=(id,t,c)=>`<details data-apri="${id}" ${aperti.has(id)?'open':''}><summary>${t}</summary>${c}</details>`;
 function disegnaCarriera(){const el=$('s-carriera');if(!el||!SUL_PC)return;const C=AD&&AD.carriera;
  if(!C){metti(el,adKo?vuoto('carriera','Il PC non risponde.','Controlla che Simapex sia aperto sul PC.','Riprova','data-az="riprova"'):'<p class="mu">Un attimo…</p>');return}
- const b=C.briefing,d=C.debrief,q=C.domanda;let h=voceProfilo();
+ const b=C.briefing,d=C.debrief,q=C.domanda;let h='<div id="scuolaT"></div>'+voceProfilo();setTimeout(scuolaCaricaT,0);
  if(d&&!C.fatti)h+=`<div class="card"><h2>Com’è andata: ${esc(d.titolo)}</h2>${d.bene?`<b>Andato bene</b><ul>${d.bene.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul><b>Da migliorare</b><ul>${(d.migliora.length?d.migliora:['Niente di ripetuto.']).map(x=>'<li>'+esc(x)+'</li>').join('')}</ul><b>Prossimo esercizio:</b> ${esc(d.esercizio)}${d.prossimo?`<p><b>${esc(d.prossimo)}</b></p>`:''}`:`<ol>${d.punti.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol><b>${esc(d.prossimo)}</b>`}</div>`;
  if(!C.fatti&&b.consiglio&&b.fonte!=='gioco')h+=htmlConsiglio(b.consiglio);
  h+=`<div class="card piano"><div class="mu">${esc(b.gioco)} · Livello ${esc(b.livello_n)} di ${esc(b.livelli)}: ${esc(b.livello)} · ${esc(C.punti)} punti</div><div class="g">${esc(b.pista)}</div><div class="t">${esc(b.nome_tappa)} · ${esc(bello(b.auto))} · ${esc(b.giri)} giri</div><p><b>Obiettivo:</b> ${esc(C.scuola?C.scuola.ora.titolo+' ('+C.scuola.ora.fatti+' di '+C.scuola.ora.servono+')':b.obiettivo)}</p>${C.scuola?`<p class="mu">${esc(C.scuola.ora.fare)}</p>`:''}${C.fatti?`<p class="g">${esc(C.fatti)} / ${esc(b.giri)} giri</p>`:''}</div>`;
@@ -689,6 +690,26 @@ function apriPc(s){const ip=indirizzoPc(),k=leggo('sx_pc_k','');if(!ip||!k)retur
  Uso.ok('comanda-pc');let g='';try{g=gcPerPc()}catch(e){}location.href='http://'+ip+':'+PORTA+'/m#t='+encodeURIComponent(k)+(s?'&s='+s:'')+'&tv=1'+u+g;return true}
 function disegnaCollega(){$('s-collega').innerHTML=`<div class="card"><ol class="passi"><li>Sul PC apri Simapex › Impostazioni › Telefono.</li><li>Inquadra il codice con la fotocamera del telefono.</li></ol></div>
  <p class="mu">Poi il tasto «Comanda il PC» in Home ti porta dritto al PC.</p><button class="pri largo" data-pc="1">Riprova a collegarti</button>`}
+/* t01: scuola a 5 gradini + 5 punteggi + focus. A casa dal PC (/api/m/scuola), fuori casa la copia in pc/prepost.json. Si legge soltanto. */
+const SCU={d:null,t:0};
+function scuolaCardT(j){
+ if(!j||!j.ok)return '<div class="card"><b>La scuola del coach</b><p class="mu">Compare dopo le prime sessioni, quando il PC ha calcolato i punteggi dai tuoi giri.</p></div>';
+ const f=j.focus||{};
+ return `<div class="card scuolaT"><b>La scuola del coach</b> <span class="mu">${sE(j.gioco||'')} · ${j.sessioni} ${j.sessioni===1?'sessione':'sessioni'}</span>
+ <ol class="scGradT">${(j.gradini||[]).map(g=>`<li class="${g.ora?'ora':g.fatto?'fatto':''}"><b>${sE(g.nome)}</b>${g.ora?`<br><span class="mu">${sE(g.cosa)}<br>Per salire: ${sE(g.porta)}</span>`:g.fatto?' <span class="mu">✓ fatto</span>':''}</li>`).join('')}</ol>
+ <div class="fRigaT"><span class="fKT">Focus di oggi (uno solo)</span><span><b>${sE(f.testo||'')}</b></span></div></div>
+ <div class="card scuolaT"><b>I tuoi punteggi (0-100)</b>${(j.punti||[]).map(x=>`<div class="scPT"><div class="kv"><span>${sE(x.nome)}</span><b>${x.p==null?'non ancora':x.p+(x.diff?' ('+(x.diff>0?'+':'')+x.diff+')':'')}</b></div>
+ ${x.p==null?`<p class="mu">${sE(x.serve||'')}</p>`:`<div class="tr" role="img" aria-label="${sE(x.nome)}: ${x.p} su 100"><i style="width:${x.p}%;background:${COLORE_P(x.p)}"></i></div>${spark(x.andamento)}`}
+ <p class="mu" style="margin:2px 0 8px">${sE(x.come)}</p></div>`).join('')}</div>`}
+async function scuolaCaricaT(){
+ const e=$('scuolaT');if(!e)return;
+ if(SCU.d&&Date.now()-SCU.t<8000){e.innerHTML=scuolaCardT(SCU.d);return}
+ let j=null;
+ try{if(SUL_PC)j=await api('/api/m/scuola?g='+encodeURIComponent(giocoOra()));
+  else if(leggo('sx_k','')){const n=await scarica('pc/prepost.json');j=n&&n.scuola||null}
+  if(j&&j.ok)scrivo('sx_scuola',JSON.stringify(j));else j=JSON.parse(leggo('sx_scuola','null'))}
+ catch(x){try{j=JSON.parse(leggo('sx_scuola','null'))}catch(y){j=null}}
+ SCU.d=j;SCU.t=Date.now();e.innerHTML=scuolaCardT(j)}
 function spark(v){if(!v||v.length<2)return'';const a=Math.min(...v),b=Math.max(...v);const p=v.map((x,i)=>(i*300/(v.length-1)).toFixed(1)+','+(b==a?20:(4+(x-a)*32/(b-a))).toFixed(1)).join(' ');
  return'<div class="spark"><svg class="sp2" viewBox="0 0 300 40" preserveAspectRatio="none"><polyline fill="none" stroke="#ff5a1f" stroke-width="2.5" points="'+p+'"/></svg></div>'}
 /* il disegno della pista, girato come l'ha scelto Otto per quella pista (q10) */
@@ -883,6 +904,7 @@ function foglioHtmlT(f){
  ${r('Auto','<b>'+sE(f.auto)+'</b>')}${r('Pista','<b>'+sE(f.pista)+'</b>')}${r('Meteo',sE(f.meteo))}${r('Nel gioco',sE(f.imposta))}${r('Carburante','<b>'+sE(c.testo)+'</b><br><span class="mu">'+sE(c.base||'')+'</span>')}${r('Gomme','<b>'+sE(f.gomme)+'</b>')}
  <div class="fRigaT"><span class="fKT">Run plan</span><ol>${(f.run||[]).map(x=>'<li><b>'+sE(x.nome)+':</b> '+sE(x.testo)+'</li>').join('')}</ol></div>
  <div class="fRigaT"><span class="fKT">Un solo obiettivo</span><span><b>${sE(f.obiettivo)}</b></span></div>
+ ${f.focus?`<div class="fRigaT"><span class="fKT">Focus del coach · gradino ${f.focus.gradino} (${sE(f.focus.nome_gradino)})</span><span><b>${sE(f.focus.testo)}</b></span></div>`:''}
  ${(f.avvisi||[]).map(a=>'<p class="fAvvT">'+sE(a)+'</p>').join('')}</div>`}
 /* s02: TELECOMANDO. Ogni tasto manda un comando al PC (a casa): la segnalazione si salva come a voce, con giro e curva. */
 const RC_TASTI=[['sotto_ingresso','Sottosterzo ingresso','g'],['sotto_uscita','Sottosterzo uscita','g'],['sovra_ingresso','Sovrasterzo ingresso','g'],['sovra_uscita','Sovrasterzo uscita','g'],['problema_auto','Segna problema auto','g'],['rientro','Rientro ai box','g'],['muto','Muto','l'],['essenziale','Essenziale','l'],['coach','Coach','l'],['fine_run','Fine run','f']];
@@ -921,6 +943,7 @@ function debriefHtmlT(d){
  const seg=d.segnalazioni||[],p=(k,c,t)=>`<div class="dbPT ${c}"><span class="dbKT">${k}</span><p>${sE(t)}</p></div>`;
  return `<div class="card debriefT"><b>Debriefing</b> <span class="mu">${sE(d.pista||'')} · ${d.validi} giri validi su ${d.giri}</span>
  ${p('1 · Fatto bene','b',d.bene.testo)}${p('2 · Errore che costa di più','e',d.errore.testo)}${p('3 · Obiettivo per la prossima sessione','o',d.obiettivo.testo)}
+ ${d.focus&&d.focus.esito?p('Focus del coach · gradino '+d.focus.gradino,'o',d.focus.esito):''}
  <div class="dbPT"><span class="dbKT">Le tue segnalazioni</span>${seg.length?'<ul>'+seg.map(x=>'<li>'+sE(x.testo)+'</li>').join('')+'</ul>':'<p class="mu">Nessuna segnalazione in questa sessione.</p>'}</div>
  <p class="mu" style="margin:6px 0 0">Sessione segnata come fatta.</p></div>`}
 function sessioneHtmlT(){
@@ -1155,7 +1178,7 @@ function mostraConsulta(){const G=giocoOra(),cal=calDi(G);
  if(!SUL_PC&&!leggo('sx_gare','')&&leggo('sx_k','')&&!mostraConsulta.g){mostraConsulta.g=1;scarica('pc/gare.json').then(j=>{if(j){scrivo('sx_gare',JSON.stringify(j));mostraConsulta()}}).catch(()=>{})}
  disegnaGsel();disegnaHome();disegnaPiste();
  metti($('s-calendario'),conBox(cal.length?cal.map(voceCal).join(''):vuoto('calendario','Nessuna gara in programma.','Quando ti iscrivi a una gara su SimGrid, tocca Condividi › Simapex. Intanto guarda le gare online.','Vedi le gare online','data-go="gare"')));gcDisegna();
- metti($('s-storico'),htmlStorico(G));if(!SUL_PC)metti($('s-carriera'),voceProfilo()+htmlStorico(G));if(TAB==='profilo')disegnaProfilo();
+ metti($('s-storico'),htmlStorico(G));if(!SUL_PC){metti($('s-carriera'),'<div id="scuolaT"></div>'+voceProfilo()+htmlStorico(G));setTimeout(scuolaCaricaT,0)}if(TAB==='profilo')disegnaProfilo();
  const s=((CONS&&CONS.setup)||[]).filter(x=>(x.gioco||'')===G);
  metti($('s-setupv'),s.length?s.map(x=>`<div class="card"><div class="mu">${esc(x.gioco)} · ${esc(bello(x.auto))}</div><h2>${esc(bello(x.pista))}</h2><div class="cr">Caricato<span>${esc(x.caricato||'-')}</span></div>${x.storia.map(p=>`<div class="ob"><b>${esc(p.nome)}</b> <span class="mu">${esc(p.quando)} ${esc(p.esito)}</span><div class="mu">${esc(p.modifiche.join('; '))}</div></div>`).join('')}</div>`).join('')
   :vuoto('setup','Nessun setup provato di '+esc(nomeGioco(G))+'.','Compaiono qui dopo le prime «Modifiche al setup».','Apri le modifiche al setup','data-go="setup"'));

@@ -15,7 +15,7 @@ Regole fisse:
 - un avviso più vecchio di 20 secondi si butta;
 - testi al massimo 12 parole.
 Livelli: MUTO (solo priorità 1, e la 2 solo se la benzina finisce prima della fine), ESSENZIALE (predefinito: priorità 1-4, e il tempo del giro solo se è il migliore),
-COACH (tutto, consigli compresi, sempre max 1 per giro). Le risposte alle domande del pilota NON passano da qui."""
+COACH (tutto, consigli compresi ma solo quelli del focus del coach (t01), sempre max 1 per giro). Le risposte alle domande del pilota NON passano da qui."""
 import re
 import threading
 import time
@@ -73,6 +73,7 @@ class Regia:
         self.n_detti = 0
         self.n_scartati = 0
         self.motivi = {}                # perché si è scartato (per il registro)
+        self.focus_tipi = None          # t01: tipi di consiglio del focus del coach (None = nessun focus impostato)
 
     # ---- livello ----
     def imposta_livello(self, livello):
@@ -93,6 +94,10 @@ class Regia:
         """Mappa i vecchi livelli: «parla meno» e normale = essenziale, «parla di più» = coach."""
         return self.imposta_livello(DA_TUTOR.get(livello_tutor))
 
+    def imposta_focus(self, tipi):
+        """t01: i consigli di guida (priorità 6) parlano solo del focus del coach. `tipi` = lista di tipi, oppure None per toglierlo."""
+        self.focus_tipi = None if tipi is None else {str(t) for t in tipi}
+
     def _passa_livello(self, e):
         p = e["priorita"]
         if e.get("richiesto"):
@@ -101,6 +106,8 @@ class Regia:
             return p == 1 or (p == 2 and bool(e.get("ko")))
         if self.livello == "essenziale":
             return p <= 4 or (p == 5 and bool(e.get("migliore")))
+        if p == 6 and self.focus_tipi is not None:      # t01: a livello Coach i consigli di guida solo se parlano del focus
+            return e["tipo"] in self.focus_tipi
         return True
 
     def _scarta(self, motivo):

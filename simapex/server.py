@@ -18,6 +18,7 @@ from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, 
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import debriefing
+from . import punteggi, gradini
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google
 from . import inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win
 from .versione import VERSIONE
@@ -791,6 +792,36 @@ def _gara_a_breve(gioco, giri):
     return None
 
 
+def scuola_dati(gq=""):
+    """t01: scuola a 5 gradini + 5 punteggi + focus del coach. Conti sui giri gia' salvati (registro dello stile, al massimo 400 giri):
+    niente letture dal gioco. Il gradino non scende mai da solo."""
+    try:
+        gq = giochi.normalizza(gq)
+        if not gq:
+            tutti = registro_stile().giri
+            gq = (tutti[-1].get("gioco") if tutti else "") or giochi.LMU
+        cart = cartella_dati()
+        storico = punteggi.aggiorna(cart, gq, giri_di(gq))
+        r = gradini.costruisci(storico, punteggi.gradino_salvato(cart, gq))
+        punteggi.salva_gradino(cart, gq, r["gradino"])
+        r["gioco"] = gq
+        return r
+    except Exception:
+        scrivi_log("scuola: " + traceback.format_exc().splitlines()[-1])
+        return {"ok": False}
+
+
+_focus_cache = {"t": 0.0, "g": None, "f": None}
+
+
+def focus_coach(gq=""):
+    """Il focus di oggi (uno solo). Dalla copia in memoria, ricalcolata al massimo ogni 5 minuti: mai pesante in pista."""
+    if _focus_cache["f"] is None or time.time() - _focus_cache["t"] > 300 or _focus_cache["g"] != gq:
+        r = scuola_dati(gq)
+        _focus_cache.update({"t": time.time(), "g": gq, "f": r.get("focus") if r.get("ok") else {}})
+    return _focus_cache["f"] or None
+
+
 def foglio_dati(minuti=60, gq=""):
     """s01: foglio di lavoro della fase PRIMA. Solo giri salvati + stato gia' letto + calendario salvato (niente rete, niente IA)."""
     try:
@@ -814,7 +845,7 @@ def foglio_dati(minuti=60, gq=""):
                      or (gara or {}).get("nome_auto") or (st.get("nome_auto") if live else "") or "")
         meteo = foglio.meteo_di(st if live else None)
         r = foglio.costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, mie, meteo, _punto_debole(), gara,
-                             obiettivo_debrief=debriefing.obiettivo_salvato(cartella_dati(), gioco))
+                             obiettivo_debrief=debriefing.obiettivo_salvato(cartella_dati(), gioco), focus_coach=(scuola_dati(gioco) or {}).get("focus"))
         r["live"] = live
         r["briefing"] = foglio.briefing(r)
         return r
@@ -1348,11 +1379,36 @@ def _debriefing_sessione(sess, giri, pista, u):
         seg = memoria_dati().della_sessione(u, inizio, fine + 600)
     except Exception:
         seg = []
-    d = debriefing.costruisci(sess, giri, _curve_di(pista), buoni, seg)
+    try:
+        foc = _focus_della_sessione(sess, u.get("gioco"))
+    except Exception:
+        foc = None
+    d = debriefing.costruisci(sess, giri, _curve_di(pista), buoni, seg, focus=foc)
     if d:
         debriefing.segna_fatta(cartella_dati(), d, fine)
         debriefing.salva_obiettivo(cartella_dati(), d)
     return d
+
+
+def _focus_della_sessione(sess, gioco):
+    """t01: il focus che il coach aveva dato e il punteggio preso in questa sessione (se il focus ha un punteggio). Poi si aggiorna la scuola."""
+    f = focus_coach(gioco or "")
+    r = None
+    if f and f.get("k") in punteggi.NOMI:
+        v = punteggi.punteggio_sessione(sess).get(f["k"])
+        if v is not None:
+            r = "%s %d su 100 in questa sessione." % (punteggi.NOMI[f["k"]], v)
+        else:
+            r = "%s: i giri non bastavano per misurarlo (%s)." % (punteggi.NOMI[f["k"]], punteggi.SERVE[f["k"]])
+    elif f:
+        r = "oggi era: " + f["testo"][0].lower() + f["testo"][1:]
+    _focus_cache["f"] = None          # a fine sessione i punteggi e il gradino si ricalcolano
+    out = dict(f, esito=r) if f else None
+    try:
+        scuola_dati(gioco or "")
+    except Exception:
+        pass
+    return out
 
 
 def debriefing_dati():
@@ -1525,7 +1581,8 @@ def prepost_telefono():
     return {"aggiornato": int(time.time()), "obiettivi": [{k: o[k] for k in ("nome_auto", "nome_pista", "gioco", "testo", "target_ms", "best_ms", "manca_ms", "progressi", "raggiunti")}
                                                           for o in obiettivi_tempo_dati()],
             "riassunto": prepost.riassunto_pronto(r, liv) if r else None, "giri_guidati": giri_g,
-            "foglio": {str(m): {k: v for k, v in foglio_dati(m).items() if k != "live"} for m in foglio.TEMPI_SCELTA}}      # s01: foglio di lavoro 30/60/90 min anche fuori casa
+            "foglio": {str(m): {k: v for k, v in foglio_dati(m).items() if k != "live"} for m in foglio.TEMPI_SCELTA},
+            "scuola": scuola_dati()}      # s01: foglio di lavoro 30/60/90 min anche fuori casa
 
 
 # ---------------------------------------------------------------- q30: guida nei menu e nelle gare online
@@ -2453,6 +2510,8 @@ class Gestore(BaseHTTPRequestHandler):
             self._invia(200, json.dumps(guida_faq_dati((q.get("q") or [""])[0][:300], True), ensure_ascii=False), "application/json")
         elif p == "/api/m/foglio":       # s01: foglio di lavoro sul telefono (a casa)
             self._invia(200, json.dumps(foglio_dati((q.get("minuti") or ["60"])[0], (q.get("gioco") or q.get("g") or [""])[0]), ensure_ascii=False, separators=(",", ":")), "application/json")
+        elif p == "/api/m/scuola":       # t01: scuola e punteggi per il telefono (a casa)
+            self._invia(200, json.dumps(scuola_dati((q.get("g") or [""])[0]), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/debriefing":       # s03: i 3 punti dell'ultima sessione per il telefono (a casa)
             self._invia(200, json.dumps(debriefing_dati(), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/inpista":       # s02: stato in pista per il telefono (a casa)
@@ -2608,6 +2667,11 @@ class Gestore(BaseHTTPRequestHandler):
                     if "radio_livello" not in carica_impostazioni() and not _regia_iniz[0]:
                         _regia_iniz[0] = True            # prima volta: parte dal livello che Otto aveva già scelto («parla meno/di più»)
                         _regia.imposta_da_tutor(tutor_dati().livello())
+                    try:
+                        f = focus_coach(d.get("gioco") or "")      # t01: in pista il coach parla solo del focus (copia in memoria, ricalcolata ogni 5 minuti)
+                        _regia.imposta_focus(f.get("tipi") if f else None)
+                    except Exception:
+                        pass
                     _regia.tick(d)                      # r01: al massimo un avviso, nel momento giusto
                     _avanza_percorso(d)      # s02: run plan; al box l'ingegnere dice cosa fa il prossimo run
                 except Exception:
@@ -2670,7 +2734,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js", "/guida.js", "/sessgioco.js", "/sessione.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js", "/guida.js", "/sessgioco.js", "/sessione.js", "/scuola.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -2845,6 +2909,8 @@ class Gestore(BaseHTTPRequestHandler):
                     self._invia(200, json.dumps({"ok": False, "coach": None}), "application/json")
             elif self.path.startswith("/api/programma"):
                 self._invia(200, json.dumps(programma_sessione(self.path)), "application/json")
+            elif self.path.startswith("/api/scuola"):      # t01: scuola a 5 gradini, punteggi e focus (?g=gioco)
+                self._invia(200, json.dumps(scuola_dati(gioco_da(self.path)), ensure_ascii=False), "application/json")
             elif self.path.startswith("/api/debriefing"):      # s03: i 3 punti dell'ultima sessione
                 self._invia(200, json.dumps(debriefing_dati(), ensure_ascii=False), "application/json")
             elif self.path.startswith("/api/foglio"):      # s01: foglio di lavoro (?minuti=30|60|90&g=gioco)

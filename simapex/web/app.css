@@ -405,3 +405,6 @@ nav#nav .arch{opacity:.9}nav#nav button.arch{font-size:.95em}
 .debrief .dbP{padding:.55em 0;border-top:1px solid var(--line)}.debrief .dbK{display:block;color:var(--mu);font-size:.85em;text-transform:uppercase;letter-spacing:.05em}
 .debrief .dbP p{margin:.2em 0 0;font-size:1.1em;font-weight:700;color:#fff}.debrief .dbBene .dbK{color:#8fe3a1}.debrief .dbErr .dbK{color:#ff8a7a}.debrief .dbOb .dbK{color:var(--ac,#4da3ff)}
 .debrief .dbSeg{padding:.55em 0;border-top:1px solid var(--line)}.debrief .dbSeg ul{margin:.3em 0 0 1.2em;padding:0}.debrief .dbSeg li{margin:.2em 0;color:#fff}.debrief .row{display:flex;flex-wrap:wrap;gap:.8em;align-items:center;margin-top:.6em}
+
+/* t01: scuola e punteggi */
+.scGrad{margin:.4em 0;padding-left:1.4em}.scGrad li{margin:.35em 0;color:var(--mu)}.scGrad li.ora{color:#fff}.scGrad li.fatto{color:var(--ok)}.scP{padding:.5em 0;border-top:1px solid var(--line)}.scP .prog{margin:.3em 0}.scP .scSp{display:block;color:var(--ac)}.scC{margin:.2em 0 0;font-size:.9em}

@@ -16,6 +16,7 @@ function sfFoglioHtml(f){
    riga("Carburante",'<b>'+sfE(c.testo)+'</b><br><span class="mu">'+sfE(c.base||"")+'</span>')+riga("Gomme",'<b>'+sfE(f.gomme)+'</b>');
  h+='<div class="fRun"><span class="fK">Run plan</span><ol>'+(f.run||[]).map(r=>'<li><b>'+sfE(r.nome)+':</b> '+sfE(r.testo)+'</li>').join("")+'</ol></div>';
  h+='<div class="fOb"><span class="fK">Un solo obiettivo</span><p>'+sfE(f.obiettivo)+'</p></div>';
+ if(f.focus)h+='<div class="fOb"><span class="fK">Focus del coach · gradino '+f.focus.gradino+' ('+sfE(f.focus.nome_gradino)+')</span><p>'+sfE(f.focus.testo)+'</p></div>';
  (f.avvisi||[]).forEach(a=>{h+='<p class="fAvv">'+sfE(a)+'</p>'});
  return h+'</div>'}
 function sfDisegna(){

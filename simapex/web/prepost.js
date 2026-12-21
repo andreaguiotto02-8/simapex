@@ -87,6 +87,7 @@ function dbPunti(d){const e=ppEsc,seg=(d.segnalazioni||[]);
  return`<div class="dbP dbBene"><span class="dbK">1 · Fatto bene</span><p>${e(d.bene.testo)}</p></div>
   <div class="dbP dbErr"><span class="dbK">2 · Errore che costa di più</span><p>${e(d.errore.testo)}</p></div>
   <div class="dbP dbOb"><span class="dbK">3 · Obiettivo per la prossima sessione</span><p>${e(d.obiettivo.testo)}</p></div>
+  ${d.focus&&d.focus.esito?`<div class="dbP dbOb"><span class="dbK">Focus del coach · gradino ${d.focus.gradino}</span><p>${e(d.focus.esito)}</p></div>`:""}
   <div class="dbSeg"><span class="dbK">Le tue segnalazioni</span>${seg.length?`<ul>${seg.map(x=>"<li>"+e(x.testo)+"</li>").join("")}</ul>`:'<p class="mu">Nessuna segnalazione in questa sessione.</p>'}</div>`}
 /* ---------- pagina ---------- */
 function ppRiassuntoHtml(r){if(!r)return'<p class="mu">Dopo la prossima sessione (almeno 2 giri validi) qui trovi cosa è andato bene e su cosa lavorare.</p>';

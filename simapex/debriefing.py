@@ -188,7 +188,7 @@ def segnalazioni_testo(lista):
 
 
 # ---------------------------------------------------------------- tutto insieme
-def costruisci(sess, storico, curve=None, buoni=None, segnalazioni=None, ora=None):
+def costruisci(sess, storico, curve=None, buoni=None, segnalazioni=None, ora=None, focus=None):
     """Il debriefing della sessione `sess` (giri in ordine di tempo) o None se i giri validi sono meno di due."""
     ok = _validi(sess)
     if len(ok) < MIN_VALIDI:
@@ -203,6 +203,7 @@ def costruisci(sess, storico, curve=None, buoni=None, segnalazioni=None, ora=Non
     d = {"ok": True, "pista": u.get("nome_pista") or u.get("pista"), "auto": u.get("nome_auto") or u.get("auto"), "gioco": u.get("gioco"),
          "giri": len(sess), "validi": len(ok), "migliore_ms": min(g["tempo_ms"] for g in ok),
          "bene": bene, "errore": err, "obiettivo": ob, "segnalazioni": seg, "ts": int(ora or time.time())}
+    d["focus"] = focus      # t01: il focus del coach di questa sessione e come e' andato (o None)
     d["voce"] = voce(d)
     return d
 
@@ -211,6 +212,8 @@ def voce(d):
     """Il riassunto a voce: questi 3 punti, una frase ciascuno (circa 20 secondi), poi una riga sulle segnalazioni."""
     t = "Sessione finita. Bene: %s Errore che costa di più: %s Obiettivo per la prossima volta: %s" % (
         d["bene"]["testo"], d["errore"]["testo"], d["obiettivo"]["testo"])
+    if d.get("focus") and d["focus"].get("esito"):
+        t += " Focus del coach: " + d["focus"]["esito"]
     seg = d.get("segnalazioni") or []
     if seg:
         t += " Mi hai segnalato: " + "; ".join(s["testo"] for s in seg[:3]) + "."

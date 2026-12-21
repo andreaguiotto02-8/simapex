@@ -95,7 +95,7 @@ def _blocchi(minuti, giro_s):
 
 
 def costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, giri_salvati, meteo=None, punto_debole=None, gara=None,
-               serbatoio=None, obiettivo_debrief=None):
+               serbatoio=None, obiettivo_debrief=None, focus_coach=None):
     """Il foglio. `giri_salvati` = giri di QUELL'auto su QUELLA pista (registro dello stile). `gara` = {nome, quando, giorni, durata_min,
     litri(opz), giri(opz), auto(opz)} se c'e' una gara a breve. Ritorna sempre un dizionario completo, mai un errore."""
     minuti = minuti_validi(minuti)
@@ -117,6 +117,10 @@ def costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, giri_salvati, 
     ob, focus = FOCUS.get(punto_debole) or FOCUS_COSTANZA
     if obiettivo_debrief:      # s03: l'obiettivo lasciato dal debriefing dell'ultima sessione
         ob = "Dall'ultimo debriefing: " + obiettivo_debrief[0].lower() + obiettivo_debrief[1:]
+    if focus_coach and focus_coach.get("testo"):      # t01: il focus del coach e' l'obiettivo (UNO solo) e il tema dei run
+        if not obiettivo_debrief:      # l'obiettivo del debriefing (s03) resta quello; il focus si vede comunque nel campo «focus»
+            ob = "Focus del coach (gradino %d, %s): %s" % (focus_coach["gradino"], focus_coach["nome_gradino"], focus_coach["testo"])
+        focus = [focus_coach["testo"][0].lower() + focus_coach["testo"][1:].rstrip(".")] * 2
     if gara:
         ob = "Prepara la gara: " + ob[0].lower() + ob[1:]
 
@@ -162,7 +166,8 @@ def costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, giri_salvati, 
             "meteo": meteo.get("testo"), "meteo_letto": meteo.get("letto"), "tipo_sessione": tipo, "imposta": sess,
             "carburante": carb, "gomme": gomme_per(gioco, meteo), "run": run, "obiettivo": ob,
             "gara": {"nome": gara.get("nome"), "quando": gara.get("quando"), "giorni": gara.get("giorni")} if gara else None,
-            "avvisi": avvisi, "giro_s": round(giro_s, 1)}
+            "avvisi": avvisi, "giro_s": round(giro_s, 1),
+            "focus": {k: focus_coach[k] for k in ("k", "gradino", "nome_gradino", "testo")} if focus_coach and focus_coach.get("testo") else None}
 
 
 def briefing(f):
