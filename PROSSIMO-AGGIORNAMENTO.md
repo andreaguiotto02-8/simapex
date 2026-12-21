@@ -53,4 +53,14 @@ Si pubblica una volta sola, a fine rifacimento (w01, come 1.0.0). Creato da `mai
 ### Non provato (r03)
 - Gemini vero con le nuove istruzioni brevi (solo finto): va sentito in pista se le risposte restano giuste e se la scheda ridotta basta.
 
-## Tappa 1 - resta r04.
+### r04 - prova completa della tappa 1 (22/12, fatto; NON pubblicata)
+- Controllati r01-r03 nel ramo: niente mancava, nessun errore. Suite intera: **625 prove verdi**.
+- Regressione di tutte le prove con Chrome vero (`.lavoro/prova/reg_r04.sh`, esiti in `reg_r04/`): comandi dal telefono / «Comanda il PC», cruscotto, calendario e gare condivise (q23, q25, q19), registra lezione, Box e setup (q26, q29, q29b, q30), giri e classifica (q08, q09, q13), Silenzioso/Muto, tutto uguale a prima.
+- Prova nuova a **1280 e 390 px** con gioco finto LMU (`r04_chrome.mjs` + `r02_server_prova.py`): nessuno scorrimento laterale, 9 pulsanti rapidi, risposte immediate in 3-16 ms (benzina, gomme, distacco, rientro), 3 livelli (muto/essenziale/coach) cambiano, la regia accetta l'avviso e lo mette nello stato, la domanda libera non e' una risposta fissa e va all'ingegnere (mai silenzio: provato con Gemini finto in `test_r02`).
+- Differenze rispetto alla 0.96.1, tutte attese e non errori dell'app:
+  1) `q28_pc` (vecchia prova): 23 controlli cadono perche' i vecchi livelli «parla meno/normale/piu'» ora sono Muto/Essenziale/Coach e il filtro vecchio non decide piu' (voluto, r01). La prova va riscritta per w01 (la nuova copertura e' `test_regia_radio.py`, 35 prove).
+  2) Prove con il numero di versione scritto dentro (q13, q17, q21, q26, q25 «Novita'»): cadono solo sul numero, come gia' nella 0.96.0. Si sistemano con la versione 1.0.0 in w01.
+  3) `q19` (calendario SimGrid): cadeva perche' le gare finte erano nel 18-20/12, ormai passate; con le date spostate a gennaio: 23 su 23 verdi.
+- Non provato: gioco vero (LMU/ACC), voce in cuffia, riconoscimento italiano di Windows (non c'e' sul Lenovo), Gemini vero con le istruzioni corte, soglie carcassa gomme LMU. Da sentire alla prova di Otto prima di w01.
+
+## Tappa 1 - finita (r01-r04). Prossime: s, t, u, v, poi w01.
