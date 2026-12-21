@@ -18,7 +18,7 @@ from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, 
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google
-from . import tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win
+from . import foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -758,6 +758,69 @@ def passo_storico(auto, pista):
     return round(buoni[len(buoni) // 2])
 
 
+def _gara_a_breve(gioco, giri):
+    """s01: la prima gara del calendario nei prossimi 3 giorni (non fatta) di quel gioco, con pista, durata e benzina se si sa."""
+    import datetime
+    ora = datetime.datetime.now()
+    for v in voci_calendario(gioco):
+        try:
+            if v.get("fatto") or str(v.get("tipo") or "gara").lower() in ("sessione", "prove"):
+                continue
+            quando = datetime.datetime.strptime(str(v["quando"])[:16], "%Y-%m-%d %H:%M")
+            giorni = (quando - ora).total_seconds() / 86400.0
+            if giorni < -0.05 or giorni > 3:
+                continue
+            titolo = str(v.get("titolo") or "")
+            testo_pista = titolo.split(" · ")[-1]
+            durata = None
+            for x in v.get("sessioni") or []:
+                if "gara" in str(x.get("tipo") or "").lower():
+                    durata = benzina_gara.minuti_da_testo(x.get("durata"))
+            pista_id, nome_pista = None, None
+            for g in reversed(giri):
+                if g.get("pista") and benzina_gara.stessa_pista(testo_pista, g["pista"]):
+                    pista_id, nome_pista = g["pista"], g.get("nome_pista")
+                    break
+            b = v.get("benzina") or {}
+            return {"nome": titolo.split(" · ")[0] if " · " in titolo else titolo, "quando": str(v["quando"])[:16], "giorni": round(giorni, 1),
+                    "durata_min": durata, "litri": b.get("litri"), "auto": b.get("auto"), "nome_auto": b.get("nome_auto"),
+                    "pista_testo": testo_pista, "pista": pista_id, "nome_pista": nome_pista}
+        except Exception:
+            continue
+    return None
+
+
+def foglio_dati(minuti=60, gq=""):
+    """s01: foglio di lavoro della fase PRIMA. Solo giri salvati + stato gia' letto + calendario salvato (niente rete, niente IA)."""
+    try:
+        st = _lettore.stato()
+        gq = giochi.normalizza(gq)
+        live = bool(st.get("collegato")) and (not gq or st.get("gioco") == gq)
+        tutti = giri_di(gq)
+        if live:
+            gioco, auto, pista, nome_pista = st.get("gioco"), st.get("auto"), st.get("pista"), st.get("nome_pista")
+        else:
+            u = tutti[-1] if tutti else {}
+            auto, pista, nome_pista = u.get("auto"), u.get("pista"), u.get("nome_pista")
+            gioco = gq or giochi.da_chiavi(auto, pista) or giochi.LMU
+        gara = _gara_a_breve(gioco, tutti)
+        if gara:
+            pista = gara["pista"]
+            nome_pista = gara["nome_pista"] or gara["pista_testo"]
+            auto = gara["auto"] or auto
+        mie = [g for g in tutti if g.get("auto") == auto and g.get("pista") == pista] if auto and pista else []
+        nome_auto = (next((g.get("nome_auto") for g in reversed(mie) if g.get("nome_auto")), "")
+                     or (gara or {}).get("nome_auto") or (st.get("nome_auto") if live else "") or "")
+        meteo = foglio.meteo_di(st if live else None)
+        r = foglio.costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, mie, meteo, _punto_debole(), gara)
+        r["live"] = live
+        r["briefing"] = foglio.briefing(r)
+        return r
+    except Exception:
+        scrivi_log(traceback.format_exc())
+        return {"ok": False, "briefing": foglio.briefing(None)}
+
+
 def programma_sessione(path):
     """Programma prima della sessione + riepilogo dell'ultima + rivalutazione. Solo calcoli sui giri salvati."""
     from urllib.parse import parse_qs, urlparse
@@ -1425,7 +1488,8 @@ def prepost_telefono():
     r = misure().riass
     return {"aggiornato": int(time.time()), "obiettivi": [{k: o[k] for k in ("nome_auto", "nome_pista", "gioco", "testo", "target_ms", "best_ms", "manca_ms", "progressi", "raggiunti")}
                                                           for o in obiettivi_tempo_dati()],
-            "riassunto": prepost.riassunto_pronto(r, liv) if r else None, "giri_guidati": giri_g}
+            "riassunto": prepost.riassunto_pronto(r, liv) if r else None, "giri_guidati": giri_g,
+            "foglio": {str(m): {k: v for k, v in foglio_dati(m).items() if k != "live"} for m in foglio.TEMPI_SCELTA}}      # s01: foglio di lavoro 30/60/90 min anche fuori casa
 
 
 # ---------------------------------------------------------------- q30: guida nei menu e nelle gare online
@@ -1713,6 +1777,8 @@ def radio_risposta(codice=None, testo=None, da="tasto", ident=None, extra=None, 
         tipo = "livello"
         _regia.imposta_livello(codice)
         t = risposte_radio.rispondi(codice, None)
+    elif codice == "briefing":      # s01: il foglio di lavoro in 3 frasi (anche a gioco spento: e' la fase PRIMA)
+        t = foglio.briefing_testo(foglio_dati(60))
     else:
         t = risposte_radio.rispondi(codice, _dati_radio(), _ultima_detta[0])
     if codice != "ripeti" and t:
@@ -2301,6 +2367,8 @@ class Gestore(BaseHTTPRequestHandler):
             self._invia(200, json.dumps(guida_prima_dati((q.get("gioco") or [""])[0]), ensure_ascii=False), "application/json")
         elif p == "/api/m/guida_faq":       # q30: come si usa Simapex (risposte fisse, versione telefono)
             self._invia(200, json.dumps(guida_faq_dati((q.get("q") or [""])[0][:300], True), ensure_ascii=False), "application/json")
+        elif p == "/api/m/foglio":       # s01: foglio di lavoro sul telefono (a casa)
+            self._invia(200, json.dumps(foglio_dati((q.get("minuti") or ["60"])[0], (q.get("gioco") or q.get("g") or [""])[0]), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/prepost":       # q29b: giro guidato, obiettivi di tempo e riassunto per il telefono (a casa)
             self._invia(200, json.dumps(prepost_telefono(), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/livelli":       # q17: tempi della community (copia locale; senza rete va bene l'ultima)
@@ -2506,7 +2574,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js", "/guida.js", "/sessgioco.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js", "/guida.js", "/sessgioco.js", "/sessione.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -2681,6 +2749,10 @@ class Gestore(BaseHTTPRequestHandler):
                     self._invia(200, json.dumps({"ok": False, "coach": None}), "application/json")
             elif self.path.startswith("/api/programma"):
                 self._invia(200, json.dumps(programma_sessione(self.path)), "application/json")
+            elif self.path.startswith("/api/foglio"):      # s01: foglio di lavoro (?minuti=30|60|90&g=gioco)
+                from urllib.parse import parse_qs, urlparse
+                q = parse_qs(urlparse(self.path).query)
+                self._invia(200, json.dumps(foglio_dati((q.get("minuti") or ["60"])[0], (q.get("g") or [""])[0]), ensure_ascii=False), "application/json")
             elif self.path.startswith("/api/assegnati"):
                 self._invia(200, json.dumps({"ok": True, "assegnati": carica_impostazioni().get("assegnati", {})}), "application/json")
             elif self.path.startswith("/api/richieste"):

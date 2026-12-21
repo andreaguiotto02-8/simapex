@@ -373,3 +373,15 @@ body.cruscotto .ppCard{display:none}
 .sgq{text-align:right}.sgm{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
 .sgind{margin-bottom:.5em}.sgst table td.num{font-variant-numeric:tabular-nums}.sgst tr.sgbest td{background:var(--sel)}
 .viola{color:#b77cff}
+/* s01: Sessione (Prima / In pista / Dopo) e Foglio di lavoro: scuro, alto contrasto, testo grande */
+.fasi{display:flex;gap:.4em;margin:0 0 .8em}.fasi .fase{flex:1;min-height:var(--tap,44px);font-size:1.1em;font-weight:700;border:1px solid var(--line);background:var(--pan);color:var(--tx);border-radius:12px}
+.fasi .fase.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.fTempo{display:flex;gap:.4em;margin-top:.5em}.fTempo button{flex:1;min-height:var(--tap,44px);font-weight:700}.fTempo button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.foglio{font-size:1.08em;line-height:1.45}.fTesta{display:flex;justify-content:space-between;align-items:baseline;gap:.6em}.fTesta h2{margin:.1em 0 .4em}
+.fRiga{display:flex;gap:.8em;padding:.45em 0;border-top:1px solid var(--line)}.fK{flex:0 0 9em;color:var(--mu);font-size:.85em;text-transform:uppercase;letter-spacing:.05em;padding-top:.15em}.fV{flex:1;color:#fff}
+.fRun,.fOb{padding:.5em 0;border-top:1px solid var(--line)}.fRun ol{margin:.3em 0 0 1.2em;padding:0}.fRun li{margin:.25em 0;color:#fff}
+.fOb p{margin:.2em 0 0;font-size:1.15em;font-weight:700;color:#fff}.fGara{background:var(--ac-bg);border:1px solid var(--ac);border-radius:10px;padding:.5em .8em;margin:.3em 0 .5em}
+.fAvv{color:var(--ye,#ffc542);margin:.4em 0 0}.fBrief{display:flex;flex-wrap:wrap;gap:.8em;align-items:center}
+.sessVai{display:flex;flex-wrap:wrap;gap:.5em}.sessVai button{flex:1 1 14em;min-height:var(--tap,44px)}
+nav#nav .arch{opacity:.9}nav#nav button.arch{font-size:.95em}
+@media (max-width:600px){.fRiga{flex-direction:column;gap:.1em}.fK{flex:0 0 auto}}

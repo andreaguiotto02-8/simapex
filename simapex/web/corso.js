@@ -49,4 +49,4 @@ $("guidato").onclick=e=>{const b=e.target.closest("button[data-k]");if(!b)return
  disegnaGuidato()};
 disegnaGuidato();
 if(!GSEL){GSEL="Le Mans Ultimate";applicaGioco()}
-vai("adesso");
+vai("sessione");

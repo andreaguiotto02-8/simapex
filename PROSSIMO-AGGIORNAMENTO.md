@@ -64,3 +64,27 @@ Si pubblica una volta sola, a fine rifacimento (w01, come 1.0.0). Creato da `mai
 - Non provato: gioco vero (LMU/ACC), voce in cuffia, riconoscimento italiano di Windows (non c'e' sul Lenovo), Gemini vero con le istruzioni corte, soglie carcassa gomme LMU. Da sentire alla prova di Otto prima di w01.
 
 ## Tappa 1 - finita (r01-r04). Prossime: s, t, u, v, poi w01.
+
+## Tappa 2 «Sessione in 3 fasi» - parte 1 (s01, 22/12, fatto; NON pubblicata)
+
+### Menu nuovo (PC e telefono)
+- **PC**: il menu a tre lineette ha 5 voci grandi: **Sessione, Calendario** (= «Gare e calendario»), **Progressi** (= Livelli), **Garage** (= Box), **Impostazioni**. Sotto, «Archivio»: tutte le 24 schermate di prima (con le stesse sezioni «Mentre guidi», «Dopo e altro», «Impostare»), che funzionano come prima. Barra in basso (telefono/tablet): Sessione, Calendario, Progressi, Garage, Altro (= menu). Si apre su **Sessione > Prima**.
+- **Telefono**: barra in basso Sessione, Calendario, Progressi, Garage (= Setup ai box), Impostazioni. «Archivio» = riga in cima a Impostazioni (la vecchia schermata «Altro»: Oggi, Tempi, Progressi, Come funziona, Novità, Richieste, Allenamento, Sessioni, Gare online, ecc.). Nessuna schermata persa.
+- Schermate riusate, non copiate: In pista e Dopo sono solo bottoni che aprono Guida/Cruscotto/Ingegnere/Volante e Riassunto/Sessioni/Confronto giri/Dati sessione/Lezioni/Setup da fare (PC), Comanda il PC/Cruscotto e Com'è andata/Prima e dopo/Sessioni/Setup ai box/Confronta i giri (telefono).
+- La fase (Prima / In pista / Dopo) NON si ricorda: aprendo Simapex si parte sempre da Prima.
+
+### Foglio di lavoro (Prima) - `simapex/foglio.py`, `web/sessione.js`
+- Scegli 30, 60 o 90 minuti (ricordato). Il foglio mostra: gioco, auto, pista, meteo (tempo, temperatura pista e aria, solo se il gioco e' acceso), cosa impostare nel gioco, **carburante esatto** (consumo medio dei giri salvati di quell'auto su quella pista x giri della sessione + 1 giro di margine; se serve piu' del serbatoio dice «pieno + rabbocco ai box»), **gomme** (per gioco e temperatura pista; bagnato = pioggia), **run plan** (2 run a 30 min, 3 a 60, 4 a 90, con 5 min ai box tra uno e l'altro, e giri per run dal passo salvato) e **UN solo obiettivo**.
+- Obiettivo: dal punto debole gia' calcolato (frenata, uscita, ecc.), altrimenti «costanza». Il coach a gradini arrivera' in t01.
+- Senza giri salvati per quell'auto/pista: stima prudente (2:00 al giro, 3,5 L a giro) **e il foglio lo dice** («stima prudente», con avviso).
+- **Gara a breve**: se nel calendario di quel gioco c'e' una gara non fatta entro 3 giorni, il foglio prepara quella (pista, auto del piano gara, durata e litri del piano gara se ci sono, altrimenti dai giri salvati).
+- Dati: `GET /api/foglio?minuti=60&g=...` (PC), `GET /api/m/foglio` (telefono a casa) e copia 30/60/90 dentro `pc/prepost.json` (il PC la manda da solo quando cambia, mai in pista) per il telefono fuori casa. Solo calcoli sui giri gia' salvati: niente rete, niente IA, niente letture in piu' dal gioco; si calcola solo quando apri la schermata (e ogni 15 s se resta aperta).
+- **Briefing a voce**: pulsante «Briefing a voce (3 frasi)» e domanda alla radio «briefing», «fammi il briefing», «leggimi il foglio», «cosa facciamo oggi»: risposta fissa in 3 frasi (auto, pista, meteo, minuti / litri, gomme, numero di run / obiettivo), anche a gioco spento (e' la fase Prima). Registrata nel registro radio come le altre risposte locali.
+
+### Prove
+- `tests/test_s01_foglio.py` (14): campi, carburante con 1 giro di margine, stima prudente, run per 30/60/90, un solo obiettivo, gomme/meteo, serbatoio piccolo, gara a breve, F1 in chili, briefing a 3 frasi e frasi della radio, giro del server. `test_hub` e `test_q30` adattati al menu nuovo. Suite intera: **639 verdi** (625 + 14).
+- Chrome vero (`.lavoro/prova/s01_srv.py` + `s01_chrome.mjs`, server vero con giri finti di Monza e gioco finto LMU): a **1280 e 390 px** si apre su Sessione, foglio con auto/pista/carburante/gomme/run/obiettivo, 30 min = 2 run e 90 min = 4 run, briefing in 3 frasi, In pista e Dopo, menu con le 5 voci, **tutte le 24 schermate dell'Archivio si aprono**, nessuno scorrimento laterale. Telefono (`/m`, 390 px): 5 voci in basso, foglio, 30 min = 2 run, fasi, Archivio da Impostazioni, 20 schermate di prima si aprono. Con una gara finta tra 2 giorni il foglio la prepara (103 L per 60 min).
+
+### Non provato (s01)
+- Gioco vero (meteo/temperatura pista letti da LMU/ACC/F1 con l'auto e la pista vere), voce in cuffia del briefing, telefono vero (la prova usa Chrome a 390 px, non il telefono), copia fuori casa via `pc/prepost.json` (solo il codice, non c'e' un GitHub finto in questa prova), scelta gomme da confermare con Otto (regole semplici per temperatura: <20 morbide, >38 dure, in mezzo medie).
+- Le prove vecchie con scritte del vecchio menu (q-xx in `.lavoro/prova`) non sono state rifatte tutte: la regressione completa e' in w01.

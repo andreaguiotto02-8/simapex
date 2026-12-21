@@ -49,6 +49,8 @@ DOMANDE = {
     "muto": ["muto", "livello muto", "passa a muto", "metti muto", "stai zitto", "zitto"],
     "essenziale": ["essenziale", "livello essenziale", "passa a essenziale", "metti essenziale", "solo l essenziale"],
     "coach": ["coach", "livello coach", "passa a coach", "metti coach", "modalita coach"],
+    "briefing": ["briefing", "fammi il briefing", "dammi il briefing", "il briefing", "foglio di lavoro", "leggimi il foglio", "cosa facciamo oggi",
+                 "programma della sessione", "che programma abbiamo", "cosa devo fare oggi"],
     "mi_senti": ["mi senti", "mi ricevi", "mi senti bene", "mi ricevi bene", "radio check", "prova radio", "mi senti ingegnere"],
 }
 # segnalazioni del pilota: codice -> (frasi, id del sintomo come in memoria_ing/squadra, parole della conferma)
@@ -430,7 +432,7 @@ def r_meteo(d):
 RISPOSTE = {"benzina": r_benzina, "basta_benzina": r_basta_benzina, "benzina_sosta": r_benzina_sosta, "gomme": r_gomme, "pressioni": r_pressioni,
             "usura": r_usura, "davanti": r_davanti, "dietro": r_dietro, "posizione": r_posizione, "ultimo_giro": r_ultimo_giro,
             "giro_migliore": r_giro_migliore, "delta": r_delta, "rimasti": r_rimasti, "rientro": r_rientro, "meteo": r_meteo}
-SENZA_GIOCO = ("ripeti", "mi_senti", "muto", "essenziale", "coach")
+SENZA_GIOCO = ("ripeti", "mi_senti", "briefing", "muto", "essenziale", "coach")
 
 
 def rispondi(codice, dati, ultima=None):

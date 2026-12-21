@@ -5,39 +5,45 @@
 <link rel="stylesheet" href="/app.css">
 </head><body>
 <header id="top">
- <button id="menuBtn" class="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="nav" title="Apri il menu con tutte le sezioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span id="menuNome">Prima della pista</span></button>
+ <button id="menuBtn" class="menuBtn" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="nav" title="Apri il menu con tutte le sezioni"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span id="menuNome">Sessione</span></button>
  <b class="logo">SIMAPEX</b><span class="v" id="ver">v__VERSIONE__</span><span class="v" id="costoApi" title="Costo stimato dell'API di Claude da inizio mese">API: $0.00</span>
  <span class="pill" id="acc">Gioco non collegato</span><span class="pill on" id="teleP" hidden>Telecomando acceso</span><span class="pill" id="tastiP" title="Un tocco di Maiusc (o F9) accende e spegne i tasti di Simapex">Tasti (F9)</span>
  <button id="ingBtn" class="ingBtn" title="Tocca per zittire o riaccendere l'ingegnere">Ingegnere</button>
  <div id="giocoSel" class="giocoSel" role="group" aria-label="Gioco: tutti i dati che vedi sono di questo gioco"><button data-g="Le Mans Ultimate" title="Le Mans Ultimate">LMU</button><button data-g="ACC" title="Assetto Corsa Competizione">ACC</button><button data-g="F1 25" title="F1 25">F1 25</button></div>
  <nav id="nav">
-  <button data-s="adesso" class="act princ">Prima della pista</button>
-  <button data-s="carriera" class="princ">Livelli</button>
-  <button data-s="allena" class="princ">Allenamento</button>
-  <button data-s="setup" class="princ">Box</button>
-  <button data-s="dafare" class="princ">Setup da fare</button>
+  <button data-s="sessione" class="act princ">Sessione</button>
+  <button data-s="community" class="princ">Calendario</button>
+  <button data-s="carriera" class="princ">Progressi</button>
+  <button data-s="setup" class="princ">Garage</button>
+  <button data-s="impostazioni" class="princ">Impostazioni</button>
+  <span class="navsep">Archivio: le schermate di prima, funzionano come sempre</span>
+  <button data-s="adesso" class="arch">Prima della pista</button>
+  <button data-s="carriera" class="arch">Livelli</button>
+  <button data-s="allena" class="arch">Allenamento</button>
+  <button data-s="setup" class="arch">Box</button>
+  <button data-s="dafare" class="arch">Setup da fare</button>
   <span class="navsep">Mentre guidi</span>
-  <button data-s="guida">Guida</button>
-  <button data-s="crusc">Personalizza cruscotto</button>
-  <button data-s="pista">Ingegnere</button>
-  <button data-s="volante">Volante</button>
+  <button data-s="guida" class="arch">Guida</button>
+  <button data-s="crusc" class="arch">Personalizza cruscotto</button>
+  <button data-s="pista" class="arch">Ingegnere</button>
+  <button data-s="volante" class="arch">Volante</button>
   <span class="navsep">Dopo e altro</span>
-  <button data-s="sessgioco">Sessioni</button>
-  <button data-s="sessioni">Confronto giri</button>
-  <button data-s="lezioni">Lezioni col coach</button>
-  <button data-s="prepost">Prima e dopo la gara</button>
-  <button data-s="guidam">Guida nei menu</button>
-  <button data-s="migliora">L'ingegnere migliora</button>
-  <button data-s="brief">Dati della sessione</button>
-  <button data-s="community">Gare e calendario</button>
-  <button data-s="tcomm" class="solo-lmu">Tempi community</button>
-  <button data-s="richieste" id="navRich">Richieste<i class="badge" id="richN" hidden>0</i></button>
+  <button data-s="sessgioco" class="arch">Sessioni</button>
+  <button data-s="sessioni" class="arch">Confronto giri</button>
+  <button data-s="lezioni" class="arch">Lezioni col coach</button>
+  <button data-s="prepost" class="arch">Prima e dopo la gara</button>
+  <button data-s="guidam" class="arch">Guida nei menu</button>
+  <button data-s="migliora" class="arch">L'ingegnere migliora</button>
+  <button data-s="brief" class="arch">Dati della sessione</button>
+  <button data-s="community" class="arch">Gare e calendario</button>
+  <button data-s="tcomm" class="arch solo-lmu">Tempi community</button>
+  <button data-s="richieste" id="navRich" class="arch">Richieste<i class="badge" id="richN" hidden>0</i></button>
   <span class="navsep">Impostare</span>
-  <button data-s="giochi">Scegli il gioco</button>
-  <button data-s="pronto">Controllo</button>
-  <button data-s="comandi" class="solo-acc">Comandi</button>
-  <button data-s="aiuto">Aiuto</button>
-  <button data-s="impostazioni">Impostazioni</button>
+  <button data-s="giochi" class="arch">Scegli il gioco</button>
+  <button data-s="pronto" class="arch">Controllo</button>
+  <button data-s="comandi" class="arch solo-acc">Comandi</button>
+  <button data-s="aiuto" class="arch">Aiuto</button>
+  <button data-s="impostazioni" class="arch">Impostazioni</button>
  </nav>
  <span class="sp"></span>
  <button id="intero" title="Schermo intero">⛶</button>
@@ -46,10 +52,10 @@
 <div id="titoloSes" hidden></div>
 <div id="menuVelo" hidden></div>
 <nav class="barra" id="barra" aria-label="Sezioni principali">
- <button class="tab" data-s="adesso" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Inizia</button>
- <button class="tab" data-s="dafare"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></svg>Da fare</button>
- <button class="tab" data-s="carriera"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>Livelli</button>
- <button class="tab" data-s="setup"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Box</button>
+ <button class="tab" data-s="sessione" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Sessione</button>
+ <button class="tab" data-s="community"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario</button>
+ <button class="tab" data-s="carriera"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/></svg>Progressi</button>
+ <button class="tab" data-s="setup"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Garage</button>
  <button class="tab" id="tabAltro"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Altro</button>
 </nav>
 <button id="cruscEsci" hidden>✕ Torna a Simapex</button>
@@ -61,6 +67,25 @@
 <div id="micBadge" hidden></div>
 <div id="novita" class="velo" hidden><div class="card"><h2>Novità <span id="novV"></span></h2><ul id="novL"></ul><button class="pri grande" id="novOk">Ok, ho capito</button></div></div>
 <main>
+<!-- SESSIONE (s01): Prima / In pista / Dopo. Riusa le schermate esistenti. -->
+<section id="s-sessione" class="schermo" hidden>
+ <div class="imp">
+  <div class="fasi" role="tablist" aria-label="Fase della sessione">
+   <button class="fase on" data-fase="prima" role="tab" aria-selected="true">Prima</button>
+   <button class="fase" data-fase="pista" role="tab" aria-selected="false">In pista</button>
+   <button class="fase" data-fase="dopo" role="tab" aria-selected="false">Dopo</button>
+  </div>
+  <div id="sessPrima"><div class="card">Un attimo...</div></div>
+  <div id="sessPista" hidden>
+   <div class="card"><h2>In pista</h2><p class="mu">Il gioco e' aperto: qui sotto le schermate che servono guidando. L'ingegnere parla poco, il resto lo trovi a gioco fermo.</p>
+    <div class="sessVai"><button class="pri grande" data-vai="guida">Cruscotto di guida</button><button class="grande" data-vai="crusc">Personalizza cruscotto</button><button class="grande" data-vai="pista">Ingegnere (radio)</button><button class="grande" data-vai="volante">Volante</button></div></div>
+  </div>
+  <div id="sessDopo" hidden>
+   <div class="card"><h2>Dopo</h2><p class="mu">A sessione finita: cosa e' andato bene, cosa cambiare, i progressi.</p>
+    <div class="sessVai"><button class="pri grande" data-vai="prepost">Riassunto e giro guidato</button><button class="grande" data-vai="sessgioco">Sessioni di gioco</button><button class="grande" data-vai="sessioni">Confronto giri</button><button class="grande" data-vai="brief">Dati della sessione</button><button class="grande" data-vai="lezioni">Lezioni col coach</button><button class="grande" data-vai="dafare">Setup da fare</button></div></div>
+  </div>
+ </div>
+</section>
 <!-- ADESSO: la prima schermata, una sola cosa da fare -->
 <section id="s-adesso" class="schermo" hidden>
  <div class="imp">
@@ -455,5 +480,6 @@
 <script src="/migliora.js"></script>
 <script src="/prepost.js"></script>
 <script src="/sessgioco.js"></script>
+<script src="/sessione.js"></script>
 <script src="/guida.js"></script>
 </body></html>
