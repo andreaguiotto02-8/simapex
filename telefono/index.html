@@ -20,6 +20,7 @@ button.ind{min-width:48px;min-height:48px;padding:0;margin-left:-8px;border:0;ba
 main{max-width:640px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 .sub{color:var(--mu);margin:0 0 12px}.sub:empty{display:none}
 .fasiT{display:flex;gap:6px;margin:0 0 10px}.fasiT button{flex:1;min-height:48px;font-weight:700;font-size:16px}.fasiT button.sel,.tre button.sel{background:var(--ac);border-color:var(--ac);color:#fff}.tre{display:flex;gap:6px;margin-top:8px}.tre button{flex:1;min-height:48px;font-weight:700}
+.debriefT{line-height:1.45}.dbPT{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}.dbKT{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.dbPT p{margin:0;font-size:16px;font-weight:700}.dbPT.b .dbKT{color:#8fe3a1}.dbPT.e .dbKT{color:#ff8a7a}.dbPT ul{margin:0 0 0 18px;padding:0}.dbPT li{margin:3px 0}
 .foglioT{line-height:1.45}.fRigaT{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}.fKT{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.fRigaT ol{margin:0 0 0 18px;padding:0}.fGaraT{background:var(--ac-bg,#2b1a10);border:1px solid var(--ac);border-radius:10px;padding:8px 10px;margin:8px 0}.fAvvT{color:#ffc542;margin:8px 0 0}
 .cg{color:var(--mu);font-size:13px;text-transform:uppercase;letter-spacing:.06em;margin:18px 0 8px}
 .card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
@@ -849,7 +850,8 @@ function ppGrafT(o){const pr=o.progressi||[];if(!pr.length)return'';const W=300,
  <div class="mu" style="font-size:13px">Linea blu: il migliore di ogni sessione. Linea gialla: l’obiettivo ${esc(ppTm(o.target_ms))}.</div>`}
 function ppHtmlT(d){const gg=d.giri_guidati||[];if(!PPT.p||!gg.some(x=>x.pista===PPT.p))PPT.p=gg.length?gg[0].pista:'';const g=gg.find(x=>x.pista===PPT.p);
  let h='';const r=d.riassunto;
- h+=`<div class="card"><h2>Com’è andata (30 secondi)</h2>${r?`<p style="color:#8fe3a1;margin:6px 0">${r.bene.map(x=>'✔ '+esc(x)).join('<br>')}</p><p style="color:#ffd27a;margin:6px 0">${r.lavora.map(x=>'→ '+esc(x)).join('<br>')}</p>${r.prossima&&r.prossima.setup?`<p style="color:#ffd27a;margin:6px 0">🔧 ${esc(r.prossima.setup)}</p>`:''}`
+ h+=r&&r.debrief?debriefHtmlT(r.debrief):'';
+ if(!(r&&r.debrief))h+=`<div class="card"><h2>Com’è andata (30 secondi)</h2>${r?`<p style="color:#8fe3a1;margin:6px 0">${r.bene.map(x=>'✔ '+esc(x)).join('<br>')}</p><p style="color:#ffd27a;margin:6px 0">${r.lavora.map(x=>'→ '+esc(x)).join('<br>')}</p>${r.prossima&&r.prossima.setup?`<p style="color:#ffd27a;margin:6px 0">🔧 ${esc(r.prossima.setup)}</p>`:''}`
   :'<p class="mu" style="margin:0">Dopo la prossima sessione (almeno 2 giri validi) qui trovi cosa è andato bene e su cosa lavorare.</p>'}</div>`;
  h+=`<div class="card"><h2>Obiettivi di tempo</h2>${(d.obiettivi||[]).length?(d.obiettivi).map(o=>`<div style="border-top:1px solid #2a3140;padding:8px 0"><b>${esc(o.nome_pista)}</b> <span class="mu">${esc(o.nome_auto)}</span>
    <p style="margin:4px 0">${esc(o.testo)}</p><p class="mu" style="margin:4px 0">Il tuo migliore: ${esc(ppTm(o.best_ms))}${o.manca_ms>0?' · ti mancano '+ppSc(o.manca_ms)+' s':' · raggiunto!'}</p>${ppGrafT(o)}</div>`).join('')
@@ -871,7 +873,7 @@ function cambiaPrepostT(e){if(e.target.id==='pp-p'&&PPT.d){PPT.p=e.target.value;
 /* =================== s01: SESSIONE (Prima / In pista / Dopo) e FOGLIO DI LAVORO ===================
    Prima = il foglio calcolato dal PC sui giri salvati (a casa /api/m/foglio, fuori casa la copia in pc/prepost.json). In pista e Dopo
    riusano le schermate di prima. Il briefing a voce e' sul PC (cuffia), qui si legge soltanto. */
-const SESS={min:+leggo('sx_sess_min','60')||60,fase:'prima',d:null,n:0};
+const SESS={min:+leggo('sx_sess_min','60')||60,fase:'prima',d:null,n:0,db:null};
 if(![30,60,90].includes(SESS.min))SESS.min=60;if(!['prima','pista','dopo'].includes(SESS.fase))SESS.fase='prima';
 const sE=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function foglioHtmlT(f){
@@ -913,6 +915,14 @@ async function rcStato(){
   if(j.livello&&j.livello!==RC.livello){RC.livello=j.livello;rcMostraLivello()}}
  catch(x){e.innerHTML='Telecomando<small>Il PC non risponde: controlla che Simapex sia aperto.</small>'}}
 setInterval(rcStato,2000);
+/* s03: Debriefing in 3 punti (Dopo). A casa dal PC, fuori casa la copia dentro pc/prepost.json. Si legge soltanto. */
+function debriefHtmlT(d){
+ if(!d||!d.bene)return '<div class="card debriefT"><b>Debriefing</b><p class="mu">Compare a fine sessione, con almeno 2 giri validi: una cosa fatta bene, l’errore che costa di più, un obiettivo per la prossima volta.</p></div>';
+ const seg=d.segnalazioni||[],p=(k,c,t)=>`<div class="dbPT ${c}"><span class="dbKT">${k}</span><p>${sE(t)}</p></div>`;
+ return `<div class="card debriefT"><b>Debriefing</b> <span class="mu">${sE(d.pista||'')} · ${d.validi} giri validi su ${d.giri}</span>
+ ${p('1 · Fatto bene','b',d.bene.testo)}${p('2 · Errore che costa di più','e',d.errore.testo)}${p('3 · Obiettivo per la prossima sessione','o',d.obiettivo.testo)}
+ <div class="dbPT"><span class="dbKT">Le tue segnalazioni</span>${seg.length?'<ul>'+seg.map(x=>'<li>'+sE(x.testo)+'</li>').join('')+'</ul>':'<p class="mu">Nessuna segnalazione in questa sessione.</p>'}</div>
+ <p class="mu" style="margin:6px 0 0">Sessione segnata come fatta.</p></div>`}
 function sessioneHtmlT(){
  const fasi=['prima','pista','dopo'],nomi={prima:'Prima',pista:'In pista',dopo:'Dopo'};
  let h='<div class="fasiT" role="tablist" aria-label="Fase della sessione">'+fasi.map(k=>`<button data-sfase="${k}" role="tab" aria-selected="${SESS.fase===k}" class="${SESS.fase===k?'sel':''}">${nomi[k]}</button>`).join('')+'</div>';
@@ -921,9 +931,17 @@ function sessioneHtmlT(){
   h+=SESS.d?foglioHtmlT(SESS.d):'<p class="mu">Preparo il foglio…</p>'}
  else if(SESS.fase==='pista'){
   h+=telecomandoHtml()}
- else h+=`<div class="card"><b>Dopo</b><p class="mu">Com'è andata, cosa cambiare e i progressi.</p></div><button class="vriga" data-go="comeandata">Com'è andata<span>›</span></button><button class="vriga" data-go="prepost">Prima e dopo la gara<span>›</span></button><button class="vriga" data-go="sessg">Sessioni di gioco<span>›</span></button><button class="vriga" data-go="setupbox">Setup ai box (Garage)<span>›</span></button><button class="vriga" data-go="giri">Confronta i giri<span>›</span></button>`;
+ else h+=debriefHtmlT(SESS.db)+`<div class="card"><b>Dopo</b><p class="mu">Com'è andata, cosa cambiare e i progressi.</p></div><button class="vriga" data-go="comeandata">Com'è andata<span>›</span></button><button class="vriga" data-go="prepost">Prima e dopo la gara<span>›</span></button><button class="vriga" data-go="sessg">Sessioni di gioco<span>›</span></button><button class="vriga" data-go="setupbox">Setup ai box (Garage)<span>›</span></button><button class="vriga" data-go="giri">Confronta i giri<span>›</span></button>`;
  return h}
+async function debriefCaricaT(){
+ const el=$('s-sessione');let d=null;
+ try{if(SUL_PC){const j=await api('/api/m/debriefing');d=j&&j.ok?j.debrief:null}
+  else if(leggo('sx_k','')){const n=await scarica('pc/prepost.json');d=n&&n.riassunto&&n.riassunto.debrief||null}
+  if(d)scrivo('sx_debrief',JSON.stringify(d));else d=JSON.parse(leggo('sx_debrief','null'))}
+ catch(e){try{d=JSON.parse(leggo('sx_debrief','null'))}catch(x){d=null}}
+ if(SESS.fase!=='dopo')return;SESS.db=d;metti(el,sessioneHtmlT())}
 async function disegnaSessioneT(){const el=$('s-sessione');if(!el)return;metti(el,sessioneHtmlT());
+ if(SESS.fase==='dopo'){debriefCaricaT();return}
  if(SESS.fase!=='prima')return;const gen=++SESS.n,m=SESS.min,G=giocoOra();
  try{let f=null;
   if(SUL_PC)f=await api('/api/m/foglio?minuti='+m+'&gioco='+encodeURIComponent(G));

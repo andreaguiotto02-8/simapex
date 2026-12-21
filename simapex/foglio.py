@@ -95,7 +95,7 @@ def _blocchi(minuti, giro_s):
 
 
 def costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, giri_salvati, meteo=None, punto_debole=None, gara=None,
-               serbatoio=None):
+               serbatoio=None, obiettivo_debrief=None):
     """Il foglio. `giri_salvati` = giri di QUELL'auto su QUELLA pista (registro dello stile). `gara` = {nome, quando, giorni, durata_min,
     litri(opz), giri(opz), auto(opz)} se c'e' una gara a breve. Ritorna sempre un dizionario completo, mai un errore."""
     minuti = minuti_validi(minuti)
@@ -115,6 +115,8 @@ def costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, giri_salvati, 
 
     # ---- obiettivo (UNO solo) e focus dei run
     ob, focus = FOCUS.get(punto_debole) or FOCUS_COSTANZA
+    if obiettivo_debrief:      # s03: l'obiettivo lasciato dal debriefing dell'ultima sessione
+        ob = "Dall'ultimo debriefing: " + obiettivo_debrief[0].lower() + obiettivo_debrief[1:]
     if gara:
         ob = "Prepara la gara: " + ob[0].lower() + ob[1:]
 

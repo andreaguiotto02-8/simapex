@@ -466,6 +466,8 @@ def _quanti(livello):
 
 def riassunto_voce(r, livello="normale"):
     """Il testo a voce (circa 30 secondi): 2 punti buoni e 2 da lavorare; con «parla meno» uno e uno; con «parla di piu'» tre e tre."""
+    if r.get("debrief"):      # s03: il riassunto a voce sono i 3 punti del debriefing
+        return r["debrief"]["voce"]
     n = _quanti(livello)
     t = " ".join(["Sessione finita. Bene:"] + r["bene"][:n] + ["Da lavorare la prossima volta:"] + r["lavora"][:n])
     pr = r.get("prossima") or {}
@@ -480,4 +482,4 @@ def riassunto_pronto(r, livello="normale"):
     n = _quanti(livello)
     testo = riassunto_voce(r, livello)
     return {"id": r.get("ts"), "pista": r.get("pista"), "bene": r["bene"][:n], "lavora": r["lavora"][:n], "prossima": r.get("prossima"), "voce": testo,
-            "secondi": int(round(_parole(testo) / PAROLE_AL_SECONDO))}
+            "secondi": int(round(_parole(testo) / PAROLE_AL_SECONDO)), "debrief": r.get("debrief")}

@@ -107,6 +107,10 @@ class MemoriaIng:
             for k in ids:
                 v = next((x for x in reversed(voci) if x["k"] == k and x["combo"] == _chiave(info) and ora - x["ts"] < STESSA_SESSIONE), None)
                 if v:
+                    v["n"] = int(v.get("n") or 1) + 1      # s03: quante volte nella sessione (il debriefing le raggruppa)
+                    if curva:
+                        cl = list(v.get("curve_l") or ([v["curva"]] if v.get("curva") else []))
+                        v["curve_l"] = (cl + [curva])[-8:]
                     v["ts"] = ora
                     v["curva"] = curva or v.get("curva")
                     if giro is not None:
@@ -115,10 +119,29 @@ class MemoriaIng:
                         v["situazione"] = str(situazione)[:30]
                 else:
                     voci.append({"ts": ora, "k": k, "combo": _chiave(info), "nome_pista": str(info.get("nome_pista") or info.get("pista"))[:40],
-                                 "curva": curva, "gioco": info.get("gioco") or "", "giro": giro, "situazione": str(situazione or "")[:30] or None})
+                                 "curva": curva, "gioco": info.get("gioco") or "", "giro": giro, "situazione": str(situazione or "")[:30] or None,
+                                 "n": 1, "t0": ora, "curve_l": [curva] if curva else []})
             d["problemi"] = voci[-MAX_VOCI:]
             self._scrivi(d)
         return len(ids)
+
+    def della_sessione(self, info, da, a=None):
+        """s03: le segnalazioni del pilota fatte tra `da` e `a` (secondi) su questa auto e pista, raggruppate per tipo:
+        [{k, testo, n, curve}], le piu' ripetute prima."""
+        a = a or time.time() + 60
+        out = []
+        for v in self._del_combo(info or {}, int(time.time())):
+            t0 = v.get("t0") or v.get("ts", 0)
+            if v.get("ts", 0) < da or t0 > a or v.get("k") not in SINTOMI:
+                continue
+            cl = v.get("curve_l") or ([v["curva"]] if v.get("curva") else [])
+            curve = []
+            for c in cl:
+                if c not in curve:
+                    curve.append(c)
+            out.append({"k": v["k"], "testo": SINTOMI[v["k"]], "n": int(v.get("n") or 1), "curve": curve[:4]})
+        out.sort(key=lambda x: -x["n"])
+        return out
 
     def preferenza(self, testo, ora=None):
         """«preferisco...», «non mi piace...», «ho gia' provato...»: si ricorda il pezzo di frase che segue."""

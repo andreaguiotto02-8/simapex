@@ -17,6 +17,7 @@ from .stile import RegistroStile, ruota_bloccata
 from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
+from . import debriefing
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google
 from . import inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win
 from .versione import VERSIONE
@@ -812,7 +813,8 @@ def foglio_dati(minuti=60, gq=""):
         nome_auto = (next((g.get("nome_auto") for g in reversed(mie) if g.get("nome_auto")), "")
                      or (gara or {}).get("nome_auto") or (st.get("nome_auto") if live else "") or "")
         meteo = foglio.meteo_di(st if live else None)
-        r = foglio.costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, mie, meteo, _punto_debole(), gara)
+        r = foglio.costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, mie, meteo, _punto_debole(), gara,
+                             obiettivo_debrief=debriefing.obiettivo_salvato(cartella_dati(), gioco))
         r["live"] = live
         r["briefing"] = foglio.briefing(r)
         return r
@@ -1326,7 +1328,41 @@ def _riassunto_sessione(sess, giri):
             r["prossima"] = prossima_volta_dati(u, r.get("lavora"))      # q30: cosa cambiare la prossima volta (setup e guida)
         except Exception:
             pass
+        try:
+            r["debrief"] = _debriefing_sessione(sess, giri, pista, u)      # s03: i 3 punti, dai giri veri
+        except Exception:
+            scrivi_log("debriefing: " + traceback.format_exc().splitlines()[-1])
     return r
+
+
+def _debriefing_sessione(sess, giri, pista, u):
+    """s03: bene / errore / obiettivo + segnalazioni del pilota. La sessione si segna fatta e l'obiettivo va al prossimo foglio. Una volta, a fine sessione."""
+    inizio = (sess[0].get("ts") or 0) - int((sess[0].get("tempo_ms") or 0) / 1000.0) - 300
+    fine = sess[-1].get("ts") or time.time()
+    validi = {g["tempo_ms"] for g in sess if g.get("tempo_ms") and g.get("valido", True)}
+    try:
+        buoni = debriefing.tracce_sessione(_tracce_di(u.get("auto"), pista), validi, inizio, fine)
+    except Exception:
+        buoni = []
+    try:
+        seg = memoria_dati().della_sessione(u, inizio, fine + 600)
+    except Exception:
+        seg = []
+    d = debriefing.costruisci(sess, giri, _curve_di(pista), buoni, seg)
+    if d:
+        debriefing.segna_fatta(cartella_dati(), d, fine)
+        debriefing.salva_obiettivo(cartella_dati(), d)
+    return d
+
+
+def debriefing_dati():
+    """s03: l'ultimo debriefing (3 punti + segnalazioni), calcolato a fine sessione e gia' salvato. Qui solo si legge."""
+    try:
+        r = misure().riass or {}
+        d = r.get("debrief")
+        return {"ok": bool(d), "debrief": d, "fatte_oggi": len(debriefing.fatte_il(cartella_dati(), time.strftime("%Y-%m-%d")))}
+    except Exception:
+        return {"ok": False, "debrief": None}
 
 
 def giro_guidato_dati(pista, auto=None, nome_pista="", gioco=""):
@@ -2417,6 +2453,8 @@ class Gestore(BaseHTTPRequestHandler):
             self._invia(200, json.dumps(guida_faq_dati((q.get("q") or [""])[0][:300], True), ensure_ascii=False), "application/json")
         elif p == "/api/m/foglio":       # s01: foglio di lavoro sul telefono (a casa)
             self._invia(200, json.dumps(foglio_dati((q.get("minuti") or ["60"])[0], (q.get("gioco") or q.get("g") or [""])[0]), ensure_ascii=False, separators=(",", ":")), "application/json")
+        elif p == "/api/m/debriefing":       # s03: i 3 punti dell'ultima sessione per il telefono (a casa)
+            self._invia(200, json.dumps(debriefing_dati(), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/inpista":       # s02: stato in pista per il telefono (a casa)
             self._invia(200, json.dumps(inpista_dati((q.get("minuti") or [""])[0]), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/prepost":       # q29b: giro guidato, obiettivi di tempo e riassunto per il telefono (a casa)
@@ -2807,6 +2845,8 @@ class Gestore(BaseHTTPRequestHandler):
                     self._invia(200, json.dumps({"ok": False, "coach": None}), "application/json")
             elif self.path.startswith("/api/programma"):
                 self._invia(200, json.dumps(programma_sessione(self.path)), "application/json")
+            elif self.path.startswith("/api/debriefing"):      # s03: i 3 punti dell'ultima sessione
+                self._invia(200, json.dumps(debriefing_dati(), ensure_ascii=False), "application/json")
             elif self.path.startswith("/api/foglio"):      # s01: foglio di lavoro (?minuti=30|60|90&g=gioco)
                 from urllib.parse import parse_qs, urlparse
                 q = parse_qs(urlparse(self.path).query)

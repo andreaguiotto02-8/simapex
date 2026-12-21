@@ -51,7 +51,7 @@ function ppGira(){const el=ppCard();const k=ppSceltaCard();const P=ST.prepost||{
  if(k==="ck"){const c=P.checklist;h=`<b>Controllo prima del via</b> <span class="mu">${ppEsc(c.titolo)}</span><ul>${c.righe.map(r=>"<li>"+ppEsc(r.t)+"</li>").join("")}</ul>
   <div class="row">${voce?`<button class="pri" data-pp="voce-ck">▶ Leggi a voce</button>`:""}${sono}<button data-pp="chiudi-ck">Fatto</button></div>`}
  else if(k==="ri"){const r=P.riassunto;h=`<b>Com'è andata${r.pista?" a "+ppEsc(r.pista):""}</b> <span class="mu">30 secondi</span>
-  <p class="ppBene">${r.bene.map(x=>"✔ "+ppEsc(x)).join("<br>")}</p><p class="ppLav">${r.lavora.map(x=>"→ "+ppEsc(x)).join("<br>")}</p>${r.prossima&&r.prossima.setup?`<p class="ppLav">🔧 ${ppEsc(r.prossima.setup)}</p>`:""}
+  ${r.debrief?dbPunti(r.debrief):`<p class="ppBene">${r.bene.map(x=>"✔ "+ppEsc(x)).join("<br>")}</p><p class="ppLav">${r.lavora.map(x=>"→ "+ppEsc(x)).join("<br>")}</p>${r.prossima&&r.prossima.setup?`<p class="ppLav">🔧 ${ppEsc(r.prossima.setup)}</p>`:""}`}
   <div class="row">${voce?`<button class="pri" data-pp="voce-ri">▶ Riassunto a voce</button>`:""}${sono}<button data-pp="apri">Tutto</button><button data-pp="chiudi-ri">Chiudi</button></div>`}
  else{const g=P.giro;h=`<b>Pista nuova: ${ppEsc(g.nome_pista)}</b><p class="mu">Vuoi il giro guidato? Circa 3 minuti, curva per curva: dove frenare, che marcia, punti di riferimento.</p>
   <div class="row">${voce?`<button class="pri" data-pp="voce-gi">▶ Giro guidato a voce</button>`:""}${sono}<button data-pp="leggi-gi">Leggi</button><button data-pp="chiudi-gi">No grazie</button></div>`}
@@ -82,9 +82,15 @@ function ppGrafico(o){const pr=o.progressi||[];if(pr.length<1)return"";const W=3
 function ppObiettiviHtml(l){if(!l||!l.length)return'<p class="mu">Servono almeno 3 giri validi su una pista e un\'auto: poi qui trovi un obiettivo di tempo realistico, che sale solo dopo i successi.</p>';
  return l.map(o=>`<div class="ppOb"><b>${ppEsc(o.nome_pista)}</b> <span class="mu">${ppEsc(o.nome_auto)} · ${ppEsc(o.gioco)}</span>
   <p>${ppEsc(o.testo)}</p><p class="mu">Il tuo migliore: ${ppT(o.best_ms)}${o.manca_ms>0?" · ti mancano "+ppSec(o.manca_ms)+" s":" · raggiunto!"}${o.raggiunti?" · obiettivi già presi: "+o.raggiunti:""}</p>${ppGrafico(o)}</div>`).join("")}
+/* s03: i 3 punti del debriefing (stessa scrittura nella scheda, nella pagina e in Sessione > Dopo) */
+function dbPunti(d){const e=ppEsc,seg=(d.segnalazioni||[]);
+ return`<div class="dbP dbBene"><span class="dbK">1 · Fatto bene</span><p>${e(d.bene.testo)}</p></div>
+  <div class="dbP dbErr"><span class="dbK">2 · Errore che costa di più</span><p>${e(d.errore.testo)}</p></div>
+  <div class="dbP dbOb"><span class="dbK">3 · Obiettivo per la prossima sessione</span><p>${e(d.obiettivo.testo)}</p></div>
+  <div class="dbSeg"><span class="dbK">Le tue segnalazioni</span>${seg.length?`<ul>${seg.map(x=>"<li>"+e(x.testo)+"</li>").join("")}</ul>`:'<p class="mu">Nessuna segnalazione in questa sessione.</p>'}</div>`}
 /* ---------- pagina ---------- */
 function ppRiassuntoHtml(r){if(!r)return'<p class="mu">Dopo la prossima sessione (almeno 2 giri validi) qui trovi cosa è andato bene e su cosa lavorare.</p>';
- return`<p class="ppBene">${r.bene.map(x=>"✔ "+ppEsc(x)).join("<br>")}</p><p class="ppLav">${r.lavora.map(x=>"→ "+ppEsc(x)).join("<br>")}</p>${r.prossima&&r.prossima.setup?`<p class="ppLav">🔧 ${ppEsc(r.prossima.setup)}</p>`:""}
+ return`${r.debrief?dbPunti(r.debrief):`<p class="ppBene">${r.bene.map(x=>"✔ "+ppEsc(x)).join("<br>")}</p><p class="ppLav">${r.lavora.map(x=>"→ "+ppEsc(x)).join("<br>")}</p>${r.prossima&&r.prossima.setup?`<p class="ppLav">🔧 ${ppEsc(r.prossima.setup)}</p>`:""}`}
   ${ppVoceSpenta()?"":`<div class="row"><button class="pri" data-ppp="voce-ri">▶ Riassunto a voce (${r.secondi} s)</button><button data-ppp="stop">■ Stop</button></div>`}`}
 function ppChecklistHtml(c){if(!c)return'<p class="mu">Compare da sola 5 minuti prima di una gara del Calendario, o quando Le Mans Ultimate è al via di una gara. Puoi chiederla a voce: «checklist».</p>';
  return`<p><b>${ppEsc(c.titolo)}</b></p><ul>${c.righe.map(r=>"<li>"+ppEsc(r.t)+"</li>").join("")}</ul>
@@ -94,7 +100,7 @@ function ppScrivi(){const el=document.getElementById("ppCorpo");if(!el)return;co
  el.innerHTML=`<div class="card"><h2>Giro guidato</h2><p class="mu">Prima di una pista nuova: curva per curva, dove frenare, che marcia, punti di riferimento. Anche a voce: «giro guidato». Solo ai box, fermo o in un giro lento.</p>
   <div id="ppGiroBox">${ppGiroHtml(PP.g)}</div>${ppVoceSpenta()||!PP.g||!PP.g.ok?"":`<div class="row"><button class="pri" data-ppp="voce-gi">▶ Leggi a voce</button><button data-ppp="stop">■ Stop</button></div>`}</div>
   <div class="card"><h2>Controllo prima del via</h2>${ppChecklistHtml(d.checklist||P.checklist)}</div>
-  <div class="card"><h2>Com'è andata (30 secondi)</h2>${ppRiassuntoHtml(d.riassunto||P.riassunto)}</div>
+  <div class="card"><h2>Debriefing: com'è andata</h2>${ppRiassuntoHtml(d.riassunto||P.riassunto)}</div>
   <div class="card"><h2>Obiettivi di tempo</h2><p class="mu">Uno per pista e auto, dai tuoi giri veri. Sale solo dopo i successi, mai da solo verso il basso.</p>${ppObiettiviHtml(d.obiettivi)}</div>`}
 async function disegnaPrepost(){ppScrivi();
  try{PP.d=await(await fetch("/api/prepost?forza=1")).json()}catch(e){PP.d=null}

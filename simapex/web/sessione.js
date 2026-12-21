@@ -27,11 +27,21 @@ async function sfCarica(forza){
  if(!forza&&SF.d&&Date.now()-SF.t<8000)return;
  try{const j=await api("/api/foglio?minuti="+SF.min+(GSEL?"&g="+encodeURIComponent(GSEL):""));SF.d=j;SF.t=Date.now();
   const o=$("fOra");if(o&&SF.fase==="prima")o.innerHTML=sfFoglioHtml(j)}catch(e){const o=$("fOra");if(o)o.innerHTML=sfFoglioHtml(null)}}
+/* s03: Dopo = Debriefing in 3 punti (dai giri veri, calcolato a fine sessione: qui si legge soltanto) */
+const DB={d:null,t:0};
+function dbCard(j){
+ if(!j||!j.ok||!j.debrief)return '<div class="card debrief"><h2>Debriefing</h2><p class="mu">Compare a fine sessione, con almeno 2 giri validi: una cosa fatta bene, l&rsquo;errore che costa di più, un obiettivo per la prossima volta.</p></div>';
+ const d=j.debrief;
+ return '<div class="card debrief"><div class="fTesta"><h2>Debriefing</h2><span class="mu">'+sfE(d.pista||"")+' · '+d.validi+' giri validi su '+d.giri+'</span></div>'+dbPunti(d)+
+  '<div class="row"><button class="pri" data-dbvoce="1">&#9654; Debriefing a voce</button><span class="mu">Sessione segnata come fatta.</span></div></div>'}
+async function dbCarica(){
+ try{const j=await api("/api/debriefing");DB.d=j;DB.t=Date.now();const e=$("dbOra");if(e)e.innerHTML=dbCard(j)}
+ catch(x){const e=$("dbOra");if(e)e.innerHTML=dbCard(null)}}
 function sfFase(f,salva){
  SF.fase=f;
  document.querySelectorAll("#s-sessione .fase").forEach(b=>{const on=b.dataset.fase===f;b.classList.toggle("on",on);b.setAttribute("aria-selected",on?"true":"false")});
  $("sessPrima").hidden=f!=="prima";$("sessPista").hidden=f!=="pista";$("sessDopo").hidden=f!=="dopo";
- if(f==="prima"){sfDisegna();sfCarica(true)}else if(f==="pista")ipCarica()}
+ if(f==="prima"){sfDisegna();sfCarica(true)}else if(f==="pista")ipCarica();else if(f==="dopo")dbCarica()}
 function disegnaSessione(){sfFase(SF.fase,false)}
 async function sfBriefing(){
  const t=$("fBriefTxt");if(t)t.textContent="";
@@ -42,6 +52,7 @@ $("s-sessione").addEventListener("click",e=>{
  const f=e.target.closest(".fase");if(f){sfFase(f.dataset.fase);return}
  const m=e.target.closest("button[data-min]");if(m){SF.min=+m.dataset.min;try{localStorage.setItem("simapex_sess_min",String(SF.min))}catch(x){}SF.d=null;sfDisegna();sfCarica(true);return}
  const v=e.target.closest("button[data-vai]");if(v){vai(v.dataset.vai);return}
+ const dv=e.target.closest("button[data-dbvoce]");if(dv){if(DB.d&&DB.d.debrief){try{parla(null,DB.d.debrief.voce,0,true)}catch(x){}}return}
  if(e.target.closest("#fBrief"))sfBriefing()});
 /* s02: In pista = vista unica scura. Solo numeri gia' letti dal PC: una richiesta al secondo, e solo se la schermata e' aperta. */
 const IP={t:0,occ:false};
@@ -64,5 +75,6 @@ async function ipCarica(){
  catch(x){const e=$("ipVista");if(e)e.innerHTML=ipHtml(null)}
  IP.occ=false}
 setInterval(()=>{if(schermo==="sessione"&&SF.fase==="pista"&&!document.hidden)ipCarica()},1000);
+setInterval(()=>{if(schermo==="sessione"&&SF.fase==="dopo"&&!document.hidden)dbCarica()},10000);
 setInterval(()=>{if(schermo==="sessione"&&SF.fase==="prima"&&!document.hidden)sfCarica(false)},15000);
 if(schermo==="sessione")disegnaSessione();      /* il primo vai("sessione") parte prima che questo file sia caricato */
