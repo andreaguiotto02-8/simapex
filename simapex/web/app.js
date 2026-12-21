@@ -388,11 +388,29 @@ function parlaNormale(testo,grave){if(window.speechSynthesis){try{const u=new Sp
 /* Ingegnere: al massimo un messaggio ogni 30 secondi, mai in curva o in staccata.
    Fanno eccezione lo spotter (macchina di fianco) e le risposte a una tua domanda. */
 const PAUSA_RADIO=30000;
-const libero=()=>sicuro()&&Date.now()-(emetti.ultimo||0)>=PAUSA_RADIO;
-function parla(chiave,testo,cool,grave){const t=Date.now();if(chiave&&ING.ult[chiave]&&t-ING.ult[chiave]<(cool==null?60000:cool))return;if(chiave)ING.ult[chiave]=t;
- if((!chiave&&grave)||/^spot/.test(chiave||"")){emetti(testo,grave);return}
- const x={t,testo,grave:!!grave,chiesto:chiave==="promessa"};if(grave)ING.coda.unshift(x);else ING.coda.push(x);if(ING.coda.length>3)ING.coda.length=3}
-function svuotaCoda(){dritto();const t=Date.now();ING.coda=ING.coda.filter(x=>t-x.t<(x.grave?90000:45000));if(!ING.coda.length||!libero())return;const x=ING.coda.shift();if(x.chiesto)rispondiVoce(x.testo);else emetti(x.testo,false)}
+/* r01 (21/12): la finestra NON decide più quando parlare. parla() propone l'avviso alla regia del programma (/api/radio-evento: priorità, livello Muto/Essenziale/Coach,
+   un solo avviso per giro, mai in frenata o curva, mai ripetuto) e regiaDice() pronuncia solo quello che la regia manda (campo radio_regia di /api/stato).
+   Le risposte alle domande del pilota (nessuna chiave) non passano dalla regia e dal limite per giro. «cool» qui è solo un freno al numero di richieste. */
+function koBenzina(){try{const c=margineCarb();return c.m==null?true:c.m<0}catch(e){return true}}
+function proponiRegia(chiave,testo,grave){const c=String(chiave);let p=6,ko=false,subito=false,richiesto=false,nuovo=false;
+ if(/^spot/.test(c)){p=1;subito=true;nuovo=true}
+ else if(/^(bg|bb|sc)$/.test(c)){p=1;nuovo=true}
+ else if(c==="promessa"){p=2;richiesto=true}
+ else if(/^(carb2|carb1|save)/.test(c)){p=2;ko=koBenzina()}
+ else if(/^boxcall/.test(c)){p=2;ko=/carburante|benzina/.test(testo);nuovo=true}
+ else if(c==="us75"){p=2}
+ else if(/^(ultimo|fine|via|ses_|tr\d|scf|meteo|avs)/.test(c)){p=3}
+ else if(/^(dav1|dietro1)$/.test(c)){p=4}
+ else if(c==="giro"||c==="giro_migliore"){p=5}
+ api("/api/radio-evento",{tipo:c.replace(/\d+$/,""),priorita:p,testo,chiave:c,valore:nuovo?Date.now():(ING.sess||"")+"|"+testo,ko,subito,richiesto,migliore:c==="giro_migliore",grave:!!grave}).catch(()=>{})}
+function parla(chiave,testo,cool,grave){const t=Date.now();if(!chiave){emetti(testo,grave);return}
+ if(ING.ult[chiave]&&t-ING.ult[chiave]<(cool==null?60000:cool))return;ING.ult[chiave]=t;
+ proponiRegia(chiave,testo,grave)}
+function regiaDice(){const u=ST,r=u&&u.radio_regia;
+ if(u&&u.radio_livello&&u.radio_livello!==ING.rl){ING.rl=u.radio_livello;try{const s=document.getElementById("ingFreq");if(s){const v={muto:"muto",essenziale:"minima",coach:"alta"}[ING.rl];if(v&&s.value!==v)s.value=v}}catch(e){}}
+ if(!r||r.id===ING.regiaId)return;ING.regiaId=r.id;
+ if(Date.now()-r.id<25000)emetti(r.testo,!!r.grave)}
+function svuotaCoda(){dritto();regiaDice()}
 /* dopo la sessione: 3 punti, mai di fila. Dalla 0.79 non partono da soli: si ascoltano uno alla volta dalla schermata del setup */
 function radioFine(){const f=ST.radio_fine;if(!f||!(ST.in_box||!ST.collegato)||(ST.velocita||0)>25)return;
  try{if(localStorage.getItem("simapex_fine")===String(f.id)||Date.now()/1000-f.id>900)return}catch(e){return}
@@ -427,7 +445,7 @@ function ingegnere(){const u=ST;radioFine();if(!u.collegato||u.stato_codice!==2)
   else if(gf<=3.2&&u.sessione!==3){if(nuovoV("carb1",Math.floor(gf)))parla("carb1","Benzina per "+Math.floor(gf)+" giri: prepara la sosta.",150000)}}
  // gomme: temperature
  const tg=media((u.temp_gomme||[]).filter(x=>x>5&&x<160));
- if(tg!=null&&tg>0&&(u.velocita||0)>60){const caldo=F1G()?118:100,freddo=F1G()?70:65;
+ if(tg!=null&&tg>0&&(u.velocita||0)>60){const lmu=u.gioco==="Le Mans Ultimate",caldo=F1G()?118:lmu?105:100,freddo=F1G()?70:lmu?60:65;   /* LMU: carcassa (come nel gioco), soglie più larghe */
   if(tg>caldo)parla("g_caldo","Gomme a "+Math.round(tg)+" gradi: per un giro frena e accelera più dolce.",600000);
   else if(tg<freddo&&gc>=1&&u.sessione!==3)parla("g_freddo","Gomme a "+Math.round(tg)+" gradi: sono fredde, apri il gas con calma.",600000)}
  // gomme: pressioni a caldo (solo ACC)
@@ -463,6 +481,8 @@ function consigliGiro(u,gc){const P=ING.prev;if(P.gc==null||gc<=P.gc)return;
  const ok=u.ultimo_giro_ms>0&&u.ultimo_giro_ms<36000000;
  if(ok&&ING.giriDaBox>0)ING.tempi.push(u.ultimo_giro_ms);
  ING.giriDaBox++;
+ if(ok&&gc>=2&&!u.in_box){const mg=u.miglior_giro_ms>0&&u.ultimo_giro_ms<=u.miglior_giro_ms+1;const tp=ms=>{const m=Math.floor(ms/60000),sec=(ms%60000)/1000;return(m?m+(m===1?" minuto e ":" minuti e "):"")+sec.toFixed(1).replace(".",",")+" secondi"};
+  parla(mg?"giro_migliore":"giro",(mg?"Giro migliore: ":"Giro in ")+tp(u.ultimo_giro_ms)+".",0)}
  // chiamata ai box: carburante, gomme, pioggia, safety car (gara)
  if(u.sessione===2&&!u.in_box){const c=margineCarb();let mot=null,urg=false;
   if(c.rimasti>0&&c.m!=null&&c.m<0&&(u.giri_carburante_gioco!=null?u.giri_carburante_gioco:c.rimasti)<=1.5){mot="il carburante sta finendo";urg=true}
@@ -493,7 +513,7 @@ function strategia(){const u=ST,L=[];if(!u.collegato){return["Entra in pista: ti
   else if(rimasti==null)L.push("Gara: non so quanti giri mancano (il gioco non li dà): con il consumo qui sopra calcola tu quando rientrare.");
   if(F1G()&&u.usura_gomme){const w=media(u.usura_gomme),H=ING.usura;let r=null;if(H.length>=3){const a=H[0],b=H[H.length-1];if(b.gc>a.gc)r=(b.w-a.w)/(b.gc-a.gc)}
    L.push("Gomme"+(u.mescola?" "+u.mescola:"")+(u.eta_gomme!=null?" ("+u.eta_gomme+" giri)":"")+": usura "+Math.round(w)+"%"+(r>0?", circa "+r.toFixed(1)+"% a giro: al 70% tra "+Math.max(0,Math.floor((70-w)/r))+" giri"+(rimasti!=null&&w+r*rimasti>70?". Prevedi una sosta per le gomme.":"."):"."))}
-  else if(!F1G()&&u.temp_gomme){const t=media(u.temp_gomme);if(t>0)L.push("Gomme: temperatura media "+Math.round(t)+" °C ("+(t>100?"troppo calde: alleggerisci":t<65?"ancora fredde":"nel campo giusto")+").")}
+  else if(!F1G()&&u.temp_gomme){const t=media(u.temp_gomme);if(t>0)L.push("Gomme: temperatura media "+Math.round(t)+" °C ("+(t>(u.gioco==="Le Mans Ultimate"?105:100)?"troppo calde: alleggerisci":t<(u.gioco==="Le Mans Ultimate"?60:65)?"ancora fredde":"nel campo giusto")+").")}
   if(u.posizione>0)L.push("Posizione: "+u.posizione+"°.")}
  else if(u.sessione===1||u.sessione===3){
   L.push("Qualifica: fai un giro di lancio per scaldare gomme e freni, poi il giro buono, poi rientra a raffreddare. Meno carburante = più veloce: "+(gf!=null?"ne hai per "+gf.toFixed(1)+" giri; per il giro secco ne bastano 3.":"tieni solo quello che serve."));
@@ -796,7 +816,7 @@ function comandiProgramma(cm){
  if(/\b(volume|voce)\b.*\b(alza|su|piu forte|aumenta)\b|\b(alza|aumenta)\b.*\bvolume\b/.test(cm)){const v=Math.min(1,(+(volIng())||0.8)+0.2);try{localStorage.setItem("simapex_vol",v)}catch(e){}rispondiVoce("Volume alzato.");return true}
  {const tv=typeof AllenaTemaVoce==='function'?AllenaTemaVoce(cm):'';if(tv){scegliTemaVoce(tv);return true}}
  if(/\bconsigli\b/.test(cm)&&!/\bcoach\b/.test(cm)){const spegni=/\b(spent\w*|spegn\w*|basta|niente|no|non|off|stop|senza|zitt\w*)\b/.test(cm);consigliImposta(!spegni);rispondiVoce(spegni?"Ok, niente consigli di guida.":"Ok, consigli di guida accesi.");return true}
- if(/\bzitto\b|\bsilenzio\b/.test(cm)&&window.TUT){TUT.imposta("meno");rispondiVoce("Ok, parlo meno.");return true}
+ if(/\bzitto\b|\bsilenzio\b/.test(cm)&&window.TUT){TUT.imposta("meno");api("/api/radio-livello",{livello:"muto"}).catch(()=>{});rispondiVoce("Ok, muto. Ti dico solo le cose di sicurezza.");return true}
  return false}
 (function(){const b=$("ingMic");if(!b)return;if(!(window.SpeechRecognition||window.webkitSpeechRecognition||navigator.mediaDevices)){b.hidden=true;return}b.onclick=()=>{MIC.on?micFerma():micInizia()}})();
 $("ingDom").onkeydown=e=>{if(e.key==="Enter")chiediIng($("ingDom").value)};

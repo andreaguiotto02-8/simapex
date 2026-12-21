@@ -25,7 +25,8 @@ def memoria_finta():
     p.mRearBrakeBias = 0.46
     for w in p.mWheels:
         w.mPressure = 165.0
-        w.mTemperature[:] = [358.15, 358.15, 358.15]
+        w.mTemperature[:] = [358.15, 358.15, 358.15]      # superficie 85 C
+        w.mTireCarcassTemperature = 348.15                # carcassa 75 C (quella che si vede nel gioco)
         w.mWear = 0.95
     for i, (idd, pos) in enumerate([(3, 1), (7, 2), (9, 3)]):
         a = m.scoring.vehScoringInfo[i]
@@ -58,7 +59,8 @@ class TestLMU(unittest.TestCase):
         self.assertEqual(d["giri_fatti"], 3)
         self.assertEqual(d["ultimo_giro"], 210.5)
         self.assertAlmostEqual(d["ripartizione_freno"], 54.0)
-        self.assertAlmostEqual(d["gomme"][0]["temp"], 85.0, places=1)
+        self.assertAlmostEqual(d["gomme"][0]["temp"], 75.0, places=1)       # carcassa
+        self.assertAlmostEqual(d["gomme"][0]["temp_sup"], 85.0, places=1)   # superficie, campo a parte
         self.assertEqual(lmu.controlla(d), [])
 
     def test_fuori_macchina(self):

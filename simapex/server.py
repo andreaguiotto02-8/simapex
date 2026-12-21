@@ -18,7 +18,7 @@ from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, 
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google
-from . import tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu
+from . import tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -840,6 +840,18 @@ def silenzioso():
 
 
 _silenzio = [None]
+
+
+def _salva_livello_radio(livello):
+    imp = carica_impostazioni()
+    imp["radio_livello"] = livello
+    salva_impostazioni(imp)
+    scrivi_log("radio: livello %s" % livello)
+
+
+# r01: la regia decide se e quando dire un avviso spontaneo (la finestra propone e pronuncia soltanto)
+_regia_iniz = [False]
+_regia = regia_radio.Regia(livello=carica_impostazioni().get("radio_livello"), salva=_salva_livello_radio, silenzioso=lambda: silenzioso())
 _lezione = lezione.Registratore(lambda: cartella_dati(), gioco=lambda: _gioco_ora())     # q23: «Registra lezione» (processo a parte, priorità bassa)
 _lez_lavoro = {"nome": "", "avanza": "", "errore": "", "prossima": 0, "saltate": {}}
 _ptt.alla_pressione = lambda: None if silenzioso() else (_radio.premuto(), radio_scalda())
@@ -2266,6 +2278,15 @@ class Gestore(BaseHTTPRequestHandler):
                 d["benzina_sessione"] = box_squadra().benzina_msg      # q28b
                 d["prepost"] = prepost_stato(d)      # q29b: checklist, riassunto a voce, giro guidato offerto
                 d["radio_avviso"] = _avvisi.msg
+                try:
+                    if "radio_livello" not in carica_impostazioni() and not _regia_iniz[0]:
+                        _regia_iniz[0] = True            # prima volta: parte dal livello che Otto aveva già scelto («parla meno/di più»)
+                        _regia.imposta_da_tutor(tutor_dati().livello())
+                    _regia.tick(d)                      # r01: al massimo un avviso, nel momento giusto
+                except Exception:
+                    scrivi_log(traceback.format_exc())
+                d["radio_regia"] = _regia.msg
+                d["radio_livello"] = _regia.livello
                 d["silenzioso"] = silenzioso()
                 d["lezione"] = _lezione.stato()
                 d["funzioni"] = funzioni()
@@ -2675,6 +2696,8 @@ class Gestore(BaseHTTPRequestHandler):
                 T = tutor_dati()
                 if a == "livello":
                     ok = T.imposta_livello(c.get("livello"))
+                    if ok:
+                        _regia.imposta_da_tutor(c.get("livello"))      # r01: meno/normale = essenziale, più = coach
                     self._invia(200, json.dumps({"ok": ok, "livello": T.livello()}), "application/json")
                 elif a == "giudizio":
                     v = T.giudica(c.get("frase"), c.get("giudizio"), c.get("chiave"), tutor_momento(c.get("momento")))
@@ -2706,6 +2729,20 @@ class Gestore(BaseHTTPRequestHandler):
                     radio_sentito_niente()
                 self._invia(200, json.dumps({"ok": True}), "application/json")
             except Exception:
+                self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/radio-evento":
+            try:
+                ok = _regia.proponi(self._corpo_json())
+                self._invia(200, json.dumps({"ok": ok, "livello": _regia.livello}), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/radio-livello":
+            try:
+                ok = _regia.imposta_livello(self._corpo_json().get("livello"))
+                self._invia(200, json.dumps({"ok": ok, "livello": _regia.livello}), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/radio-detto":
             try:

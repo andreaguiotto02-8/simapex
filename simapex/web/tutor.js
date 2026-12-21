@@ -43,6 +43,10 @@ function silenzioDa(cm){cm=String(cm||"").trim();const n=cm.split(" ").filter(Bo
  if(/\b(come|quando|perche|cosa|che)\b.*\b(consigli|zitto)\b/.test(cm)&&!/\b(stare|stai|state) zitt/.test(cm))return false;
  return /\b(stare|stai|state|resta|restare|rimani|rimanere) (zitt[oa]|in silenzio|muto)\b/.test(cm)||/\b(non|smetti di|basta) (parlare|parlarmi|darmi consigli|dirmi (niente|nulla))\b/.test(cm)||
   /\bniente (piu )?consigli\b|\bnon voglio (piu )?(consigli|sentirti)\b|\bnon (darmi|dirmi|dare) (piu )?consigli\b/.test(cm)}
+/* r01: «muto», «essenziale», «coach» (anche «livello coach», «passa a muto»): i tre livelli della regia della radio */
+const CONFERMA_REGIA={muto:"Ok, muto. Ti dico solo le cose di sicurezza.",essenziale:"Ok, essenziale. Solo le cose importanti.",coach:"Ok, coach. Ti parlo di più, una frase per giro."};
+function regiaLivelloDa(cm){cm=String(cm||"").replace(/^((ok|allora|senti|passa|passare|metti|mettiti|modalita|livello|radio|in|a|su) )+/,"").replace(/ (grazie|per favore)$/,"").trim();
+ const m=/^(muto|essenziale|coach)$/.exec(cm);return m?m[1]:null}
 function livelloDa(cm){cm=String(cm||"").replace(/^(ok |allora |senti )+/,"").trim();const n=cm.split(" ").filter(Boolean).length;if(!n||n>7)return null;
  if(/\b(parla|parli)\b.*\b(meno|poco|di meno)\b/.test(cm)&&!/\bpiu\b/.test(cm))return"meno";
  if(/\b(parla|parli)\b.*\b(piu|di piu|molto|spesso)\b/.test(cm)&&!/\b(meno|poco)\b/.test(cm))return"piu";
@@ -131,8 +135,8 @@ function sessioneAdesso(S,u){
  return t}
 function nuovoStatoSessione(prog){return{ch:null,fatte:{},rim:null,corrente:null,prog:prog||{},cambiato:false}}
 
-const PURO={modoDa,zittaPerSempre,pausaFrase,LIV,minimo,ammesso,CRITICHE,SPIEGA,normFrase,accorcia,giudizioDa,livelloDa,silenzioDa,regolazioneDa,faseDa,tickSessione,nuovoStatoSessione,soglie,minuti,sessioneAdesso,
- CONFERMA_LIVELLO,CONFERMA_GIUDIZIO,NON_CAPITO};
+const PURO={regiaLivelloDa,modoDa,zittaPerSempre,pausaFrase,LIV,minimo,ammesso,CRITICHE,SPIEGA,normFrase,accorcia,giudizioDa,livelloDa,silenzioDa,regolazioneDa,faseDa,tickSessione,nuovoStatoSessione,soglie,minuti,sessioneAdesso,
+ CONFERMA_LIVELLO,CONFERMA_GIUDIZIO,NON_CAPITO,CONFERMA_REGIA};
 if(typeof module!=="undefined"&&module.exports){module.exports=PURO}
 g.TUTP=PURO;
 if(typeof document==="undefined"||typeof ING==="undefined"||typeof parla!=="function")return;
@@ -144,12 +148,12 @@ const $$=id=>document.getElementById(id);
 function postJ(u,c){try{return api(u,c||{}).catch(()=>null)}catch(e){return Promise.resolve(null)}}
 function applicaLivello(l,salva){if(!LIV.includes(l))return;TUT.livello=l;ING.freq=FREQ[l];
  try{localStorage.setItem("simapex_freq2",FREQ[l]);localStorage.setItem("simapex_tut_liv","1")}catch(e){}
- const s=$$("ingFreq");if(s&&s.value!==FREQ[l])s.value=FREQ[l];
+ const s=$$("ingFreq"),sv=l==="normale"?"minima":FREQ[l];if(s&&s.value!==sv&&s.value!=="muto")s.value=sv;
  if(salva)postJ("/api/tutor/livello",{livello:l})}
 try{const f=localStorage.getItem("simapex_freq2");if(localStorage.getItem("simapex_tut_liv")==="1"&&DAFREQ[f])applicaLivello(DAFREQ[f],false);else applicaLivello("normale",false)}catch(e){applicaLivello("normale",false)}
 /* il PC ricorda anche se la finestra viene azzerata */
 fetch("/api/tutor").then(r=>r.json()).then(j=>{if(!j||!j.ok)return;if(LIV.includes(j.livello))applicaLivello(j.livello,false);(j.corte||[]).forEach(k=>TUT.corte.add(k));(j.silenziate||[]).forEach(k=>TUT.silenziate.add(k));(j.preferite||[]).forEach(k=>TUT.preferite.add(k));TUT.modi=j.modi||[]}).catch(()=>{});
-{const s=$$("ingFreq");if(s)s.addEventListener("change",e=>{const l=DAFREQ[e.target.value];if(l){TUT.livello=l;postJ("/api/tutor/livello",{livello:l})}})}
+{const s=$$("ingFreq");if(s)s.addEventListener("change",e=>{if(e.target.value==="muto"){postJ("/api/radio-livello",{livello:"muto"});return}const l=DAFREQ[e.target.value];if(l){TUT.livello=l;postJ("/api/tutor/livello",{livello:l})}})}
 
 /* ---- filtro: ogni frase automatica passa da qui ---- */
 const parlaO=g.parla;
@@ -158,7 +162,7 @@ g.parla=function(chiave,testo,cool,grave){
  cool=pausaFrase(chiave,cool,TUT.preferite);
  const gioco=ST&&ST.gioco;
  if(chiave&&/^tr(600|300|60)$/.test(chiave)&&gioco==="Le Mans Ultimate")return;      /* i tempi della sessione in LMU li dice tickSessione */
- if(chiave&&!ammesso(chiave,TUT.livello))return;
+ /* r01: il livello (muto/essenziale/coach) lo decide la regia nel programma, non più la finestra */
  const nf=normFrase(testo);
  if(TUT.vietate.has(nf)||(chiave&&!CRITICHE.test(chiave)&&TUT.vietate.has(chiave)))return;       /* segnata «inutile» in questa sessione */
  if(chiave&&TUT.livello==="piu"&&SPIEGA[chiave])testo=testo+SPIEGA[chiave];
@@ -205,8 +209,9 @@ function regola(r){if(!(ST&&ST.collegato&&ST.gioco==="Le Mans Ultimate"))return 
 
 /* ---- punto d'ingresso per la voce: prima dei comandi del programma ---- */
 g.tutorVoce=function(cm,stretto){
- if(silenzioDa(cm)){if(typeof consigliImposta==="function")consigliImposta(false);applicaLivello("meno",true);rispondiVoce("Ok, niente consigli. Ti dico solo le cose importanti.");return true}
- const lv=livelloDa(cm);if(lv){applicaLivello(lv,true);rispondiVoce(CONFERMA_LIVELLO[lv]);return true}
+ const rl=regiaLivelloDa(cm);if(rl){if(rl==="muto"&&typeof consigliImposta==="function")consigliImposta(false);const tl=rl==="coach"?"piu":"meno";applicaLivello(tl,false);postJ("/api/tutor/livello",{livello:tl}).then(()=>postJ("/api/radio-livello",{livello:rl}));rispondiVoce(CONFERMA_REGIA[rl]);return true}
+ if(silenzioDa(cm)){if(typeof consigliImposta==="function")consigliImposta(false);applicaLivello("meno",false);postJ("/api/tutor/livello",{livello:"meno"}).then(()=>postJ("/api/radio-livello",{livello:"muto"}));rispondiVoce("Ok, muto. Niente consigli, ti dico solo le cose di sicurezza.");return true}
+ const lv=livelloDa(cm);if(lv){applicaLivello(lv,true);rispondiVoce(lv==="piu"?CONFERMA_REGIA.coach:CONFERMA_REGIA.essenziale);return true}
  const gd=giudizioDa(cm);if(gd)return giudica(gd);
  if(TUT.attesaFase&&Date.now()-TUT.attesaFase.t<25000){const f=faseDa(cm);if(f){const p=TUT.attesaFase.problema;TUT.attesaFase=null;return regola({problema:p,fase:f})}}
  const r=regolazioneDa(cm);if(r&&(!stretto||cm.split(" ").length<=18))return regola(r);

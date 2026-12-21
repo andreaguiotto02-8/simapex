@@ -1,0 +1,204 @@
+# -*- coding: utf-8 -*-
+"""Regia della radio (r01, 21/12/2026): UNICO posto che decide se e quando dire un avviso spontaneo.
+
+Prima ogni avviso lo decideva la finestra (web/app.js, ~37 punti), che dietro al gioco può rallentare: in una sessione fino a 84 avvisi.
+Ora la finestra PROPONE (POST /api/radio-evento) e dice solo quello che il programma le rimanda (campo «radio_regia» di /api/stato).
+La regia gira leggera: usa solo lo stato che il programma legge già (freno, sterzo, velocità, giri), niente letture in più dal gioco, niente IA.
+
+Evento = {tipo, priorita, testo (max 12 parole), chiave, valore}.
+Priorità: 1 bandiere/danni/penalità · 2 benzina critica e «box adesso» · 3 tempi sessione · 4 distacchi in gara · 5 tempo del giro · 6 consigli di guida.
+
+Regole fisse:
+- al massimo UN avviso per giro (eccezione: priorità 1);
+- mai mentre frena (freno > 5%), sterza forte o è in curva: l'avviso aspetta il prossimo rettilineo o scade (priorità 1 «subito», es. spotter, passa);
+- la stessa chiave non si ripete finché il dato (valore) non cambia;
+- un avviso più vecchio di 20 secondi si butta;
+- testi al massimo 12 parole.
+Livelli: MUTO (solo priorità 1, e la 2 solo se la benzina finisce prima della fine), ESSENZIALE (predefinito: priorità 1-4, e il tempo del giro solo se è il migliore),
+COACH (tutto, consigli compresi, sempre max 1 per giro). Le risposte alle domande del pilota NON passano da qui."""
+import re
+import threading
+import time
+
+LIVELLI = ("muto", "essenziale", "coach")
+PREDEFINITO = "essenziale"
+MAX_PAROLE = 12
+SCADE_S = 20.0            # un avviso più vecchio si butta
+FRENO_MAX = 0.05          # sopra questo freno non si parla
+STERZO_MAX = 0.12         # sopra questo sterzo (valore assoluto) è curva
+DRITTO_S = 1.0            # rettilineo da almeno un secondo
+STACCATA_S = 3.0          # una staccata tra meno di 3 secondi: aspetta
+PAUSA_S = 6.0             # tra due avvisi (salvo priorità 1)
+OBLIO_S = 600.0           # dopo tanto tempo lo stesso dato può essere detto di nuovo
+MAX_CODA = 8
+
+# da vecchio livello del tutor a livello della regia
+DA_TUTOR = {"meno": "essenziale", "minima": "essenziale", "normale": "essenziale", "piu": "coach", "più": "coach", "alta": "coach"}
+# parole a voce
+PAROLE_LIVELLO = {"muto": "Ok, muto. Ti dico solo le cose di sicurezza.", "essenziale": "Ok, essenziale. Solo le cose importanti.",
+                  "coach": "Ok, coach. Ti parlo di più, al massimo una frase per giro."}
+
+
+def livello_valido(x):
+    x = str(x or "").strip().lower()
+    return x if x in LIVELLI else None
+
+
+def accorcia(testo, massimo=MAX_PAROLE):
+    """Al massimo `massimo` parole: taglia alla prima pausa utile (virgola, due punti, punto) se c'è, altrimenti secco."""
+    t = re.sub(r"\s+", " ", str(testo or "")).strip()
+    parole = t.split(" ")
+    if len(parole) <= massimo:
+        return t
+    for m in range(massimo, 3, -1):
+        if re.search(r"[.!?;:,]$", parole[m - 1]):
+            return re.sub(r"[;:,]$", ".", " ".join(parole[:m]))
+    r = " ".join(parole[:massimo]).rstrip(",;:")
+    return r if re.search(r"[.!?]$", r) else r + "."
+
+
+class Regia:
+    def __init__(self, livello=PREDEFINITO, ora=time.time, salva=None, silenzioso=None):
+        self.livello = livello_valido(livello) or PREDEFINITO
+        self.ora = ora
+        self._salva = salva or (lambda l: None)          # ricorda il livello nelle impostazioni
+        self._silenzioso = silenzioso or (lambda: False)  # tasto «Silenzioso»: niente di niente
+        self._lock = threading.Lock()
+        self.coda = []
+        self.msg = None                 # ultimo avviso da dire: {"id", "testo", "grave", "chiave", "priorita"}
+        self.ultimi = {}                # chiave -> (valore, ora)
+        self.per_giro = {}              # (sessione, giro) -> avvisi già detti
+        self.ultimo_t = 0.0
+        self.dritto_da = None
+        self.n_detti = 0
+        self.n_scartati = 0
+        self.motivi = {}                # perché si è scartato (per il registro)
+
+    # ---- livello ----
+    def imposta_livello(self, livello):
+        liv = livello_valido(livello)
+        if not liv:
+            return False
+        with self._lock:
+            self.livello = liv
+            if liv == "muto":
+                self.coda = [e for e in self.coda if self._passa_livello(e)]
+        try:
+            self._salva(liv)
+        except Exception:
+            pass
+        return True
+
+    def imposta_da_tutor(self, livello_tutor):
+        """Mappa i vecchi livelli: «parla meno» e normale = essenziale, «parla di più» = coach."""
+        return self.imposta_livello(DA_TUTOR.get(livello_tutor))
+
+    def _passa_livello(self, e):
+        p = e["priorita"]
+        if e.get("richiesto"):
+            return True
+        if self.livello == "muto":
+            return p == 1 or (p == 2 and bool(e.get("ko")))
+        if self.livello == "essenziale":
+            return p <= 4 or (p == 5 and bool(e.get("migliore")))
+        return True
+
+    def _scarta(self, motivo):
+        self.n_scartati += 1
+        self.motivi[motivo] = self.motivi.get(motivo, 0) + 1
+        return False
+
+    # ---- proposte ----
+    def proponi(self, ev, ora=None):
+        """Mette un avviso in coda se il livello lo permette. True se è in coda. Non parla: parla tick() al momento giusto."""
+        t = self.ora() if ora is None else ora
+        try:
+            p = int(ev.get("priorita", 6))
+        except (TypeError, ValueError):
+            p = 6
+        testo = re.sub(r"\s+", " ", str(ev.get("testo") or "")).strip()
+        if not testo:
+            return False
+        e = {"tipo": str(ev.get("tipo") or "avviso")[:30], "priorita": min(6, max(1, p)), "testo": accorcia(testo),
+             "chiave": str(ev.get("chiave") or ev.get("tipo") or testo)[:40], "valore": ev.get("valore", None),
+             "subito": bool(ev.get("subito")), "richiesto": bool(ev.get("richiesto")), "ko": bool(ev.get("ko")),
+             "migliore": bool(ev.get("migliore")), "t": t}
+        if e["valore"] is None:
+            e["valore"] = e["testo"]
+        with self._lock:
+            if self._silenzioso():
+                return self._scarta("silenzioso")
+            if not self._passa_livello(e):
+                return self._scarta("livello")
+            u = self.ultimi.get(e["chiave"])
+            if u and u[0] == e["valore"] and t - u[1] < OBLIO_S:
+                return self._scarta("ripetuto")
+            for x in self.coda:                      # stessa chiave già in attesa: resta l'ultima
+                if x["chiave"] == e["chiave"]:
+                    self.coda.remove(x)
+                    break
+            if e["subito"] and e["priorita"] == 1:      # spotter e simili: niente attesa del rettilineo, parte subito
+                self._dici(e, None, t)
+                return True
+            self.coda.append(e)
+            self.coda.sort(key=lambda x: (x["priorita"], x["t"]))
+            del self.coda[MAX_CODA:]
+        return True
+
+    # ---- il momento giusto ----
+    def _libero(self, st, t):
+        """Vero se si può parlare: fermo, ai box, oppure rettilineo (niente freno, sterzo dritto, nessuna staccata tra pochissimo)."""
+        if st.get("in_box") or (st.get("velocita") or 0) < 25:
+            self.dritto_da = None
+            return True
+        if (st.get("freno") or 0) > FRENO_MAX or abs(st.get("sterzo") or 0) >= STERZO_MAX:
+            self.dritto_da = None
+            return False
+        s = st.get("staccate")
+        if s and st.get("pos_norm") is not None and s.get("pos") and s.get("lung"):
+            v = (st.get("velocita") or 0) / 3.6
+            if any(((p - st["pos_norm"]) % 1) * s["lung"] < v * STACCATA_S for p in s["pos"]):
+                self.dritto_da = None
+                return False
+        if self.dritto_da is None:
+            self.dritto_da = t
+        return t - self.dritto_da >= DRITTO_S
+
+    def _chiave_giro(self, st):
+        return (st.get("sessione"), st.get("giri_completati") or 0)
+
+    def tick(self, st, ora=None):
+        """Da chiamare a ogni /api/stato (già letto: nessun costo). Dice al massimo un avviso; ritorna l'evento detto o None."""
+        t = self.ora() if ora is None else ora
+        with self._lock:
+            for e in [x for x in self.coda if t - x["t"] > SCADE_S]:
+                self.coda.remove(e)
+                self._scarta("scaduto")
+            libero = self._libero(st, t)          # sempre, così «da quanto è dritto» è vero anche quando la coda era vuota
+            if not self.coda or self._silenzioso():
+                return None
+            gk = self._chiave_giro(st)
+            for e in list(self.coda):
+                if not e["richiesto"] and e["priorita"] > 1 and self.per_giro.get(gk, 0) >= 1:
+                    continue                                        # un solo avviso per giro
+                if e["priorita"] > 1 and not e["richiesto"] and t - self.ultimo_t < PAUSA_S:
+                    continue
+                if not (libero or (e["priorita"] == 1 and e["subito"])):
+                    continue                                        # aspetta il rettilineo (o scade)
+                self.coda.remove(e)
+                return self._dici(e, gk, t)
+        return None
+
+    def _dici(self, e, gk, t):
+        self.ultimi[e["chiave"]] = (e["valore"], t)
+        if not e["richiesto"] and gk is not None:
+            self.per_giro[gk] = self.per_giro.get(gk, 0) + 1
+            if len(self.per_giro) > 400:
+                self.per_giro = {k: v for k, v in list(self.per_giro.items())[-100:]}
+        self.ultimo_t = t
+        self.n_detti += 1
+        self.msg = {"id": int(t * 1000), "testo": e["testo"], "grave": e["priorita"] <= 2, "chiave": e["chiave"], "priorita": e["priorita"]}
+        return e
+
+    def stato(self):
+        return {"livello": self.livello, "in_coda": len(self.coda), "detti": self.n_detti, "scartati": self.n_scartati, "motivi": dict(self.motivi)}

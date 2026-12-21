@@ -11,7 +11,8 @@ from . import pressioni
 
 RUOTE = ("ant. sinistra", "ant. destra", "post. sinistra", "post. destra")
 # finestra di temperatura al cuore (gradi). ACC: quella in cui il cruscotto le mostra verdi; gli altri: indicativa
-FINESTRA = {"ACC": (70, 100), "Le Mans Ultimate": (65, 100), "F1 25": (80, 110)}
+# LMU: dal 21/12 la temperatura è quella della carcassa (come nel gioco), non la superficie: soglie un po' più larghe
+FINESTRA = {"ACC": (70, 100), "Le Mans Ultimate": (60, 105), "F1 25": (80, 110)}
 DANNI = ("davanti", "dietro", "lato sinistro", "lato destro", "centro")
 
 

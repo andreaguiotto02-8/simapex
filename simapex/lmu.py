@@ -148,6 +148,16 @@ def _temp_gomma(kelvin):
     return c if c is not None and -10 < c < 160 else None
 
 
+def _temp_carcassa(kelvin):
+    """Temperatura della carcassa (un solo valore, Kelvin) in gradi C: è quella che Otto vede nel gioco (70-75), non la superficie
+    (50-65, che sembrava «gomme fredde»). Lettura impossibile -> None."""
+    try:
+        c = _num(float(kelvin) - 273.15, 1)
+    except (TypeError, ValueError):
+        return None
+    return c if c is not None and -10 < c < 160 else None
+
+
 def _num(x, cifre=3):
     try:
         x = float(x)
@@ -198,7 +208,7 @@ def decodifica(leggi, riga_nota=None):
         "tc": t.mTC, "abs": t.mABS, "mappa": t.mMotorMap, "ripartizione_freno": _num((1 - t.mRearBrakeBias) * 100, 1),
         "gap_davanti": _num(t.mTimeGapCarAhead, 2), "gap_dietro": _num(t.mTimeGapCarBehind, 2),
         "giro_annullato": bool(t.mLapInvalidated), "delta_migliore": _num(t.mDeltaBest),
-        "gomme": [{"pressione": _num(w.mPressure, 1), "temp": _temp_gomma(w.mTemperature),
+        "gomme": [{"pressione": _num(w.mPressure, 1), "temp": _temp_carcassa(w.mTireCarcassTemperature), "temp_sup": _temp_gomma(w.mTemperature),
                    "usura": _num((1 - w.mWear) * 100 if w.mWear <= 1 else None, 1), "freno": _num(w.mBrakeTemp, 0)}
                   for w in t.mWheels],
         "mescola": _txt(t.mFrontTireCompoundName),
@@ -287,7 +297,7 @@ def comune(d):
         "carburante": d.get("benzina"), "serbatoio": d.get("serbatoio"), "energia_virtuale": d.get("energia_virtuale"),
         "pressioni": [round((x.get("pressione") or 0) * KPA_PSI, 1) for x in g],
         "pressioni_kpa": [x.get("pressione") for x in g],
-        "temp_gomme": [x.get("temp") or 0.0 for x in g], "temp_freni": [x.get("freno") or 0 for x in g],
+        "temp_gomme": [x.get("temp") or 0.0 for x in g], "temp_gomme_sup": [x.get("temp_sup") or 0.0 for x in g], "temp_freni": [x.get("freno") or 0 for x in g],
         "usura_gomme": [x.get("usura") for x in g], "mescola": d.get("mescola"),
         "vel_ruote": [abs(x) for x in d["rot_ruote"]] if d.get("rot_ruote") and None not in d["rot_ruote"] else None, "tc": d.get("tc"), "abs_livello": d.get("abs"), "mappa_motore": d.get("mappa"),
         "ripartizione_freno": d.get("ripartizione_freno"),
