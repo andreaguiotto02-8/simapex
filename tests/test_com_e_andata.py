@@ -52,7 +52,7 @@ class TestLetture(unittest.TestCase):
         testo, _ = radio_ai.contesto({"gioco": "LMU"})
         self.assertRegex(testo, r"ORA DI CASA: \d\d:\d\d")
         self.assertIn("Non lo so", radio_ai.SISTEMA)
-        self.assertIn("dal volante", radio_ai.SISTEMA)
+        self.assertIn("Dal volante", radio_ai.SISTEMA)
 
 
 if __name__ == "__main__":

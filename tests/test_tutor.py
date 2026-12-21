@@ -98,7 +98,7 @@ class TestLettoreNonCapito(unittest.TestCase):
 
     def test_il_testo_dice_come_comportarsi(self):
         self.assertIn("altre parole", radio_ai.SISTEMA)
-        self.assertIn("comando non riconosciuto", radio_ai.SISTEMA)     # solo come cosa da NON dire
+        self.assertNotIn("comando non riconosciuto", radio_ai.SISTEMA)
 
 
 class TestRegolazioni(unittest.TestCase):

@@ -232,7 +232,7 @@ class TestDialogo(Base):
         self.assertIn("IN PISTA", radio_ai.SISTEMA)
         self.assertEqual(radio_ai.Lettore(True).max_frasi, 2)
         self.assertEqual(radio_ai.Lettore(False).max_frasi, 4)
-        for tema in ("perché?", "e se invece", "COME FUNZIONA SIMAPEX", "MEMORIA SU QUESTA PISTA"):
+        for tema in ("perché?", "APPENA DETTO"):
             self.assertIn(tema, radio_ai.SISTEMA)
 
     def test_ingegnere_online_riceve_storia_momento_e_memoria(self):

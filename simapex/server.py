@@ -1578,8 +1578,7 @@ def _contesto_radio():
         scrivi_log("radio AI: contesto incompleto: " + traceback.format_exc().splitlines()[-1])
     titolo = radio_ai.titolo_memoria(nome, st.get("nome_pista") or st.get("pista"), st.get("nome_auto") or st.get("auto"))
     memoria = radio_ai.Memoria(_file_radio("radio_memoria.json"))
-    testo, in_pista = radio_ai.contesto(st if st.get("collegato") else {"gioco": gioco}, fatti, setup, memoria.turni(titolo),
-                                        conversazioni.regole(cart))
+    testo, in_pista = radio_ai.contesto(st if st.get("collegato") else {"gioco": gioco}, fatti, setup, memoria.turni(titolo))      # r03: le «regole imparate» non entrano più nelle istruzioni, restano nel registro per Claude
     return testo, in_pista, titolo, st
 
 

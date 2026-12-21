@@ -70,9 +70,9 @@ class TestRisposteLocali(unittest.TestCase):
         self.assertEqual(R.rispondi("basta_benzina", dict(LMU, consumo_giro=None)), R.NON_MISURATO)
 
     def test_benzina_alla_sosta(self):
-        self.assertEqual(R.rispondi("benzina_sosta", LMU), "Non serve benzina: ne hai abbastanza.")
-        self.assertEqual(R.rispondi("benzina_sosta", dict(LMU, carburante=20.0)), "Metti 19 litri: copre 12 giri e uno di scorta.")
-        self.assertEqual(R.rispondi("benzina_sosta", F1), "Metti 8 chili: copre 6 giri e uno di scorta.")
+        self.assertEqual(R.rispondi("benzina_sosta", LMU), "Benzina: non serve aggiungerne. Gomme no, usura 14 per cento.")
+        self.assertEqual(R.rispondi("benzina_sosta", dict(LMU, carburante=20.0)), "Metti 18 litri. Gomme no, usura 14 per cento.")
+        self.assertEqual(R.rispondi("benzina_sosta", F1), "Metti 7 chili. Gomme no, usura 25 per cento.")
 
     def test_gomme_giudizio_e_asse(self):
         self.assertEqual(R.rispondi("gomme", LMU), "Gomme in temperatura: davanti 73, dietro 70.")

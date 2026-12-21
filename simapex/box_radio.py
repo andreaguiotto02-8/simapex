@@ -114,6 +114,11 @@ def scheda(d, giri=(), consiglio=None, tratti=20):
         if d.get("energia_virtuale") is not None:
             b += "; energia virtuale %d%%" % round(d["energia_virtuale"])
         r.append("BENZINA: " + b)
+    try:      # r03: litri da aggiungere (mezzo giro di margine) e gomme sì o no dall'usura, già pronti
+        from . import risposte_radio as _rr
+        r.append("SOSTA (se chiede quanto mettere o se cambiare le gomme, dillo così): " + _rr.testo_sosta(d))
+    except Exception:
+        pass
     buoni = [x for x in giri if x.get("tempo_ms")]
     validi = [x["tempo_ms"] for x in buoni if x.get("valido", True)]
     if buoni:

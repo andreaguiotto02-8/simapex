@@ -259,20 +259,48 @@ def r_basta_benzina(d):
     return "No, mancano %s giri di benzina." % _num(abs(m))
 
 
-def r_benzina_sosta(d):
+def litri_sosta(d):
+    """Litri da aggiungere alla sosta: consumo medio per i giri che mancano, con mezzo giro di margine. None se non si sa."""
     if d.get("carburante") is None:
-        return NON_DATO
+        return None
     cons, r = d.get("consumo_giro"), giri_rimasti(d)
     if d.get("gioco") == "F1 25" and not cons and d.get("giri_carburante_gioco"):
         cons = d["carburante"] / d["giri_carburante_gioco"] if d["giri_carburante_gioco"] > 0 else None
-    if not cons:
-        return NON_MISURATO
-    if r is None:
-        return "Non so quanti giri mancano alla fine."
-    serve = int(math.ceil(cons * (r + 1))) - d["carburante"]      # un giro di scorta, come nel piano benzina
-    if serve <= 0.5:
-        return "Non serve benzina: ne hai abbastanza."
-    return "Metti %d %s: copre %d giri e uno di scorta." % (int(math.ceil(serve)), unita(d), r)
+    if not cons or r is None:
+        return None
+    return max(0, int(math.ceil(cons * (r + 0.5) - d["carburante"])))
+
+
+USURA_CAMBIO = 50      # per cento: dall'usura massima in su le gomme si cambiano
+
+
+def gomme_alla_sosta(d):
+    """(True/False/None, usura massima): None se l'usura non c'è."""
+    u = _quattro(d.get("usura_gomme"))
+    if not u:
+        return None, None
+    return max(u) >= USURA_CAMBIO, round(max(u))
+
+
+def testo_sosta(d):
+    """Cosa dice l'ingegnere alla sosta: litri da aggiungere e gomme sì o no. Mai «non posso»."""
+    if d.get("carburante") is None and not _quattro(d.get("usura_gomme")):
+        return NON_DATO
+    cons, r = d.get("consumo_giro"), giri_rimasti(d)
+    litri = litri_sosta(d)
+    if litri is None:
+        b = "Benzina: prima servono due giri puliti." if d.get("carburante") is not None and not cons else             "Benzina: non so quanti giri mancano." if d.get("carburante") is not None else "Benzina: dato non letto."
+    elif litri == 0:
+        b = "Benzina: non serve aggiungerne."
+    else:
+        b = "Metti %d %s." % (litri, unita(d))
+    cambia, u = gomme_alla_sosta(d)
+    g = "Gomme: non leggo l'usura." if cambia is None else "Gomme sì, usura %d per cento." % u if cambia else "Gomme no, usura %d per cento." % u
+    return b + " " + g
+
+
+def r_benzina_sosta(d):
+    return testo_sosta(d)
 
 
 def r_gomme(d):

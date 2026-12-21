@@ -42,4 +42,15 @@ Si pubblica una volta sola, a fine rifacimento (w01, come 1.0.0). Creato da `mai
 - **Riconoscimento italiano di Windows vero**: sul Lenovo di prova non c'è (il programma resta su Gemini, come previsto). Il protocollo è provato con un programma finto; la grammatica e la sicurezza 0,70 vanno viste con il microfono vero (Impostazioni di Windows > Ora e lingua > Voce > aggiungere l'italiano, poi riavviare Simapex). Nel registro dell'app compare «riconoscimento di Windows: italiano pronto» oppure il motivo.
 - Gemini vero per il codice (solo finto), il bip e le frasi con la cuffia, le segnalazioni con il gioco vero (curva dalla mappa).
 
-## Tappa 1 - restano r03, r04.
+### r03 - domande libere con IA corta (fatto)
+- Istruzioni di Gemini (`radio_ai.SISTEMA`) da circa 12.500 a circa 1.700 caratteri: chi è (ingegnere GT3/WEC), come parla (in pista 1-2 frasi, max 15 parole; fermo max 4 frasi), usa solo la scheda, «Non lo so.» se non sa. Tolte le frasi fisse («Annotato per il programma.», «Forte e chiaro.» ecc.); il lettore delle risposte scarta comunque «Annotato per il programma», «Come va?», «Certo», e in pista taglia a 15 parole.
+- Scheda: in pista solo le righe essenziali (gomme, benzina, tempi, avversari, danni, sosta, setup in uso); da fermo anche esercizio, memoria, modifiche, curve (`radio_ai.righe_utili`). Memoria dei turni: ultime 3 frasi (erano 8).
+- Le «regole imparate» NON entrano più nelle istruzioni: restano solo in `pc/radio/lezioni.json` e `radio_regole.json`, come registro per Claude. RICORRENTE-DIALOGHI aggiornato (stesso scopo).
+- Nome del setup: riga `SETUP IN USO` solo se letto dai dati (`caricato`), altrimenti «Non so quale setup hai caricato.» (prima la scheda diceva «il suo»).
+- Sosta: riga `SOSTA` nella scheda e risposta fissa `benzina_sosta`: litri da aggiungere = consumo medio x giri rimasti con **mezzo giro** di margine (prima 1 giro), e gomme sì/no dall'usura massima (sì da 50%). Mai «non posso». Questo sostituisce il «+1 giro di scorta» di r02.
+- Prove: `tests/test_r03_radio_corta.py` (13, frasi inventate) + test vecchi aggiornati; suite intera 625 verdi.
+
+### Non provato (r03)
+- Gemini vero con le nuove istruzioni brevi (solo finto): va sentito in pista se le risposte restano giuste e se la scheda ridotta basta.
+
+## Tappa 1 - resta r04.

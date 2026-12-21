@@ -803,8 +803,10 @@ class Squadra:
         with self._l:
             c = self.d["combo"].get("%s|%s|%s" % (info["gioco"], info.get("auto"), info.get("pista")))
             if not c:
-                return ["SETUP NUOVO: nessuno ancora. Lo prepari tu in automatico quando rientra ai box."]
-            r = []
+                return ["SETUP IN USO: non letto. Se lo chiede dì: «Non so quale setup hai caricato.»",
+                        "SETUP NUOVO: nessuno ancora. Lo prepari tu in automatico quando rientra ai box."]
+            r = ["SETUP IN USO: %s" % ("«%s» (letto dai dati)." % nome_voce(c["caricato"]) if c.get("caricato") else
+                                       "non letto. Se lo chiede dì: «Non so quale setup hai caricato.»")]
             if c.get("sensazioni"):
                 r.append("GIÀ ANNOTATO DA OTTO per il prossimo setup: " + " ".join(TESTI.get(x, x) for x in c["sensazioni"]))
             if c.get("diagnosi") and c["diagnosi"]["problemi"]:
@@ -819,7 +821,7 @@ class Squadra:
             elif f:
                 r.append("SETUP NUOVO: non riuscito. " + f["errore"])
             else:
-                r.append("SETUP NUOVO: nessuno in attesa. Quello in uso è %s." % (c.get("caricato") or "il suo"))
+                r.append("SETUP NUOVO: nessuno in attesa.")
                 if passo and passo["modifiche"]:
                     r.append("ULTIME MODIFICHE FATTE (%s): %s" % (passo["nome"], " | ".join(
                         "%s %s (%s)" % (m["voce"].split("> ")[-1], m["nuovo"], senti(info["gioco"], m["id"], m["passi"])) for m in passo["modifiche"])))
