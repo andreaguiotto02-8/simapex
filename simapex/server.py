@@ -18,7 +18,7 @@ from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, 
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google
-from . import foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win
+from . import inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -1696,6 +1696,7 @@ def radio_detto(testo):
 
 _ultima_detta = [""]       # r02: l'ultima frase detta dalla radio (per «ripeti»)
 _ultima_segnalazione = {"k": None, "t": 0.0}
+_percorso = inpista.Percorso()      # s02: il run plan che avanza da solo (uscita/ingresso box letti dal gioco)
 
 
 def _dati_radio():
@@ -1771,7 +1772,8 @@ def radio_risposta(codice=None, testo=None, da="tasto", ident=None, extra=None, 
     tipo = "domanda"
     if risposte_radio.e_segnalazione(codice):
         tipo = "segnalazione"
-        radio_segnala(codice, testo or "")
+        doppia = _ultima_segnalazione["k"] == codice and time.time() - _ultima_segnalazione["t"] < 3
+        salvata = radio_segnala(codice, testo or "") or doppia
         t = risposte_radio.conferma(codice)
     elif codice in risposte_radio.CODICI_LIVELLO:
         tipo = "livello"
@@ -1788,7 +1790,53 @@ def radio_risposta(codice=None, testo=None, da="tasto", ident=None, extra=None, 
             "radio": t, "capito": (testo or "")[:300], "ms_totale": ms, "ms_frase": ms, "contesto": _foto(_lettore.stato())}
     riga.update(extra or {})
     _registra_radio(riga)
-    return {"ok": True, "codice": codice, "testo": t, "tipo": tipo, "ms": ms}
+    r = {"ok": True, "codice": codice, "testo": t, "tipo": tipo, "ms": ms}
+    if tipo == "segnalazione":
+        r["salvata"] = bool(salvata)      # False = il gioco non e' collegato: la nota non c'e'
+    return r
+
+
+def _avanza_percorso(st):
+    """s02: il run plan avanza da solo (uscita/ingresso box dal gioco); al box la radio dice in una frase cosa fa il prossimo run."""
+    for ev in _percorso.aggiorna(st, foglio_dati):
+        _regia.proponi({"tipo": "run", "priorita": 3, "chiave": "run", "testo": ev["testo"], "valore": ev["testo"]})
+
+
+def inpista_dati(minuti=None):
+    """s02: i numeri della vista «In pista» (PC e telefono). Solo lo stato gia' letto: nessuna lettura in piu' dal gioco."""
+    try:
+        if minuti:
+            _percorso.imposta_minuti(minuti, foglio_dati)
+        st = _dati_radio()
+        _avanza_percorso(st)
+        st["radio_livello"] = _regia.livello
+        return inpista.vista(st, _percorso)
+    except Exception:
+        scrivi_log(traceback.format_exc())
+        return {"ok": False}
+
+
+def telecomando_tasto(codice):
+    """s02: un tasto del telefono. Le segnalazioni si salvano come a voce (giro, curva, situazione); Fine run chiude il run."""
+    if codice not in inpista.CODICI_TASTI:
+        return {"ok": False, "testo": "Tasto sconosciuto."}
+    if codice == "fine_run":
+        ev = _percorso.fine_run()
+        if not ev:
+            r = {"ok": True, "codice": codice, "tipo": "run", "testo": "Il piano e' gia' finito.", "salvata": True}
+        else:
+            _regia.proponi({"tipo": "run", "priorita": 3, "chiave": "run", "testo": ev["testo"], "valore": ev["testo"]})
+            r = {"ok": True, "codice": codice, "tipo": "run", "testo": "Run %d finito. %s" % (ev["run"], ev["testo"]), "salvata": True}
+        _percorso.ultima = {"codice": codice, "ora": time.strftime("%H:%M:%S"), "salvata": True}
+        return r
+    r = radio_risposta(codice, None, da="tel")
+    if codice == "rientro":
+        _percorso.rientro_chiesto = True
+        if r.get("testo"):
+            _regia.proponi({"tipo": "rientro", "priorita": 2, "chiave": "rientro", "testo": r["testo"], "richiesto": True})
+    r["salvata"] = r.get("salvata", True)
+    _percorso.ultima = {"codice": codice, "ora": time.strftime("%H:%M:%S"), "salvata": bool(r["salvata"])}
+    return r
 
 
 def radio_sentito_niente():
@@ -2369,6 +2417,8 @@ class Gestore(BaseHTTPRequestHandler):
             self._invia(200, json.dumps(guida_faq_dati((q.get("q") or [""])[0][:300], True), ensure_ascii=False), "application/json")
         elif p == "/api/m/foglio":       # s01: foglio di lavoro sul telefono (a casa)
             self._invia(200, json.dumps(foglio_dati((q.get("minuti") or ["60"])[0], (q.get("gioco") or q.get("g") or [""])[0]), ensure_ascii=False, separators=(",", ":")), "application/json")
+        elif p == "/api/m/inpista":       # s02: stato in pista per il telefono (a casa)
+            self._invia(200, json.dumps(inpista_dati((q.get("minuti") or [""])[0]), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/prepost":       # q29b: giro guidato, obiettivi di tempo e riassunto per il telefono (a casa)
             self._invia(200, json.dumps(prepost_telefono(), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/livelli":       # q17: tempi della community (copia locale; senza rete va bene l'ultima)
@@ -2413,6 +2463,13 @@ class Gestore(BaseHTTPRequestHandler):
                 v = _vista.cambia(c if isinstance(c, dict) else {}, da="pc" if self.locale else "tel")
                 self._invia(200, json.dumps(v), "application/json")
             except Exception:
+                self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/m/tasto":       # s02: telecomando
+            try:
+                c = self._corpo_json()
+                self._invia(200, json.dumps(telecomando_tasto(str((c or {}).get("codice") or "")), ensure_ascii=False), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/m/uso":
             try:
@@ -2514,6 +2571,7 @@ class Gestore(BaseHTTPRequestHandler):
                         _regia_iniz[0] = True            # prima volta: parte dal livello che Otto aveva già scelto («parla meno/di più»)
                         _regia.imposta_da_tutor(tutor_dati().livello())
                     _regia.tick(d)                      # r01: al massimo un avviso, nel momento giusto
+                    _avanza_percorso(d)      # s02: run plan; al box l'ingegnere dice cosa fa il prossimo run
                 except Exception:
                     scrivi_log(traceback.format_exc())
                 d["radio_regia"] = _regia.msg
@@ -3496,7 +3554,7 @@ class GestoreRete(Gestore):
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
               "/api/coach", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
-               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/cruscotto", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid", "/api/gara-link")
+               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/tasto", "/api/m/cruscotto", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid", "/api/gara-link")
 
     def _controlla(self, metodo):
         from urllib.parse import parse_qs, urlparse
@@ -3529,7 +3587,7 @@ class GestoreRete(Gestore):
         if not (u.path in ok if metodo == "POST" else any(u.path == x or u.path.startswith(x) for x in ok)):
             self._invia(403, "non permesso", "text/plain")
             return False
-        if metodo == "POST" and u.path.startswith("/api/m/") and u.path not in ("/api/m/vista", "/api/m/uso", "/api/m/cruscotto"):
+        if metodo == "POST" and u.path.startswith("/api/m/") and u.path not in ("/api/m/vista", "/api/m/uso", "/api/m/tasto", "/api/m/cruscotto"):
             self._invia(403, "non permesso", "text/plain")
             return False
         if ip not in _rete["visti"]:

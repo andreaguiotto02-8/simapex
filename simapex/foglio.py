@@ -126,10 +126,10 @@ def costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, giri_salvati, 
         tipo = "Prove libere (prova generale della gara)"
         sess = "Nel gioco: Prova libera o Allenamento, %d minuti, stesse condizioni della gara. La gara vera: %s." % (minuti, gara.get("nome") or "in calendario")
         n, giri_run = _blocchi(minuti, giro_s)
-        run = [{"nome": "Run 1", "testo": "uscita + %d giri, %s. Box." % (giri_run, focus[0])},
-               {"nome": "Run 2", "testo": "%d giri a passo gara (%s al giro), gomme e benzina come in gara." % (giri_run, tempo(giro_s * 1.01))}]
+        run = [{"nome": "Run 1", "testo": "uscita + %d giri, %s. Box." % (giri_run, focus[0]), "giri": giri_run + 1},
+               {"nome": "Run 2", "testo": "%d giri a passo gara (%s al giro), gomme e benzina come in gara." % (giri_run, tempo(giro_s * 1.01)), "giri": giri_run + 1}]
         if n >= 3:
-            run.append({"nome": "Run 3", "testo": "partenza da fermo e primi 2 giri nel traffico finto: niente rischi, %s." % focus[-1]})
+            run.append({"nome": "Run 3", "testo": "partenza da fermo e primi 2 giri nel traffico finto: niente rischi, %s." % focus[-1], "giri": 3})
         litri_gara = gara.get("litri") or int(math.ceil(consumo * (n_gara + 1)))
         litri_tot = litri_gara
         giri_tot = n_gara
@@ -143,10 +143,10 @@ def costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, giri_salvati, 
         sess = "Nel gioco: Prova libera (Practice) o Allenamento, %d minuti, asciutto%s." % (minuti, "" if not meteo.get("bagnato") else " (oggi bagnato: scegli pista bagnata)")
         n, giri_run = _blocchi(minuti, giro_s)
         base = "uscita + %d giri, %s." % (giri_run, focus[0])
-        run = [{"nome": "Run 1", "testo": base + " Box."}]
+        run = [{"nome": "Run 1", "testo": base + " Box.", "giri": giri_run + 1}]
         for i in range(2, n + 1):
             f = focus[(i - 1) % len(focus)] if i < n else "ritmo costante, " + focus[-1]
-            run.append({"nome": "Run %d" % i, "testo": "%d giri, %s." % (giri_run, f) + (" Box." if i < n else "")})
+            run.append({"nome": "Run %d" % i, "testo": "%d giri, %s." % (giri_run, f) + (" Box." if i < n else ""), "giri": giri_run + 1})
         giri_tot = giri_run * n + n          # + il giro di uscita di ogni run
         litri_tot = int(math.ceil(consumo * (giri_tot + 1)))
         carb = {"litri": litri_tot, "giri": giri_tot, "unita": unita, "base": giri_base,

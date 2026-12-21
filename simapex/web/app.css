@@ -385,3 +385,18 @@ body.cruscotto .ppCard{display:none}
 .sessVai{display:flex;flex-wrap:wrap;gap:.5em}.sessVai button{flex:1 1 14em;min-height:var(--tap,44px)}
 nav#nav .arch{opacity:.9}nav#nav button.arch{font-size:.95em}
 @media (max-width:600px){.fRiga{flex-direction:column;gap:.1em}.fK{flex:0 0 auto}}
+
+/* s02: In pista = secondo schermo, scuro e grande, da leggere con la coda dell'occhio */
+.ip{background:#05070a;border:1px solid #1b2230;border-radius:16px;padding:.8em;display:grid;gap:.7em;color:#f2f5f8}
+.ip .ipRun{font-size:clamp(2em,6.5vw,4.6em);font-weight:800;line-height:1.05;letter-spacing:.01em}
+.ip .ipRun small{display:block;font-size:.34em;font-weight:600;color:#9aa6b6;margin-top:.3em;letter-spacing:0}
+.ip .ipRiga{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16em),1fr));gap:.7em}
+.ip .ipBox{background:#0d121a;border:1px solid #1b2230;border-radius:12px;padding:.6em .8em}
+.ip .ipK{display:block;font-size:.95em;color:#9aa6b6;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.ip .ipV{display:block;font-size:clamp(1.7em,4.6vw,3em);font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.ip .ipV small{font-size:.5em;font-weight:600;color:#9aa6b6}
+.ip .ipDelta{font-size:clamp(2.6em,9vw,6em)}
+.ip .meglio{color:#3ddc84}.ip .peggio{color:#ff5a5a}.ip .pari{color:#f2f5f8}
+.ip .ipOb{font-size:clamp(1.2em,3vw,1.9em);font-weight:700;line-height:1.3}
+.ip .ipGom{color:#ffd24a}.ip .ipVuoto{color:#9aa6b6;font-size:1.3em;margin:.4em}
+.ip .ipAvv{color:#ffd24a;font-size:1.1em;font-weight:700}

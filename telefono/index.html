@@ -39,6 +39,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 input,select{font:inherit;color:var(--tx);background:var(--pan2);border:1px solid var(--line);border-radius:10px;padding:.6em .7em;min-height:var(--tap);width:100%}
 .due{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}.tre{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}
 .tre button{min-height:64px;font-weight:700;padding:.3em}
+/* s02: telecomando in pista - tasti grandi (almeno il 25% della larghezza), usabili al buio e coi guanti */
+.rcSt{background:#05070a;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;font-size:22px;font-weight:800;line-height:1.2}.rcSt small{display:block;font-size:14px;font-weight:600;color:#9aa6b6;margin-top:4px}
+.rcAvv{background:#2a1d05;border:1px solid #ffd24a;color:#ffd24a;border-radius:14px;padding:12px;margin-bottom:10px;font-weight:700;font-size:17px}
+.rcG{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.rcL{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px}
+.rcG button,.rcL button,.rcF{min-height:104px;font-size:21px;font-weight:800;line-height:1.15;padding:.3em;border-radius:16px;background:#1b2330;border:2px solid #34405a;color:#f2f5f8;touch-action:manipulation}
+.rcL button{min-height:88px;font-size:18px}.rcF{width:100%;background:var(--ac);border-color:var(--ac);color:#fff;margin-bottom:10px}
+.rcG button:active,.rcL button:active,.rcF:active{filter:brightness(1.5)}.rcL button.sel{background:var(--ac);border-color:var(--ac);color:#fff}
+.rcConf{min-height:56px;border-radius:14px;padding:12px;font-size:19px;font-weight:800;background:#0d121a;border:1px solid var(--line)}.rcConf.ok{border-color:#3ddc84;color:#3ddc84}.rcConf.no{border-color:#ff5a5a;color:#ff5a5a}
 .riga2{display:flex;gap:8px;margin-bottom:10px}.riga2>*{flex:1}.riga2>input{flex:3}
 .passo{font-size:20px;font-weight:600}.passo b{display:block;font-size:32px;font-weight:800;margin:.2em 0;overflow-wrap:anywhere}.passo small{display:block;color:var(--mu);font-size:14px;font-weight:400}
 .lp{display:flex;gap:10px;padding:.55em .2em;border-bottom:1px solid var(--line)}.lp:last-child{border:0}.lp.fatta{color:var(--mu);text-decoration:line-through}.lp.ora{color:var(--ac);font-weight:700}
@@ -874,6 +882,37 @@ function foglioHtmlT(f){
  <div class="fRigaT"><span class="fKT">Run plan</span><ol>${(f.run||[]).map(x=>'<li><b>'+sE(x.nome)+':</b> '+sE(x.testo)+'</li>').join('')}</ol></div>
  <div class="fRigaT"><span class="fKT">Un solo obiettivo</span><span><b>${sE(f.obiettivo)}</b></span></div>
  ${(f.avvisi||[]).map(a=>'<p class="fAvvT">'+sE(a)+'</p>').join('')}</div>`}
+/* s02: TELECOMANDO. Ogni tasto manda un comando al PC (a casa): la segnalazione si salva come a voce, con giro e curva. */
+const RC_TASTI=[['sotto_ingresso','Sottosterzo ingresso','g'],['sotto_uscita','Sottosterzo uscita','g'],['sovra_ingresso','Sovrasterzo ingresso','g'],['sovra_uscita','Sovrasterzo uscita','g'],['problema_auto','Segna problema auto','g'],['rientro','Rientro ai box','g'],['muto','Muto','l'],['essenziale','Essenziale','l'],['coach','Coach','l'],['fine_run','Fine run','f']];
+const RC={livello:null,tipo:null};
+function telecomandoHtml(){
+ const ok=SUL_PC,b=([c,t])=>`<button data-rc="${c}" ${ok?'':'disabled'}>${t}</button>`;
+ return (ok?'':'<div class="rcAvv" id="rcAvv">Il telecomando funziona solo a casa, con il Wi-Fi di casa e Simapex aperto sul PC. Qui fuori non posso mandare i comandi.</div>')+
+  '<div class="rcSt" id="rcSt" aria-live="polite">Telecomando<small>Aspetto il PC...</small></div>'+
+  '<div class="rcG">'+RC_TASTI.filter(x=>x[2]==='g').map(b).join('')+'</div>'+
+  '<div class="rcL" role="group" aria-label="Radio">'+RC_TASTI.filter(x=>x[2]==='l').map(b).join('')+'</div>'+
+  RC_TASTI.filter(x=>x[2]==='f').map(([c,t])=>`<button class="rcF" data-rc="${c}" ${ok?'':'disabled'}>${t}</button>`).join('')+
+  '<div class="rcConf" id="rcConf" aria-live="polite">Tocca un tasto: lo segno sul PC con giro e curva.</div>'}
+function rcConferma(t,ok){const e=$("rcConf");if(!e)return;e.textContent=t;e.className='rcConf '+(ok?'ok':'no')}
+function rcVibra(m){try{if(navigator.vibrate)navigator.vibrate(m)}catch(e){}}
+async function rcTasto(c){
+ rcVibra(45);
+ if(!SUL_PC){rcConferma('Non mandato: serve essere a casa, con il Wi-Fi e Simapex aperto sul PC.',false);rcVibra([80,60,80]);return}
+ rcConferma('Mando...',true);
+ try{const j=await api('/api/m/tasto',{codice:c});
+  if(j&&j.ok){const salv=j.salvata!==false;rcConferma(j.tipo==='segnalazione'&&!salv?'Non salvato: il gioco non è collegato al PC.':'✓ '+(j.testo||'Fatto.'),salv);if(!salv)rcVibra([80,60,80]);else rcVibra(25);
+   if(['muto','essenziale','coach'].includes(c)){RC.livello=c;rcMostraLivello()}}
+  else{rcConferma('Il PC non ha capito il tasto. Riprova.',false);rcVibra([80,60,80])}}
+ catch(e){rcConferma('Il PC non risponde: serve essere a casa, con Simapex aperto.',false);rcVibra([80,60,80])}}
+function rcMostraLivello(){document.querySelectorAll('#s-sessione .rcL button').forEach(b=>b.classList.toggle('sel',b.dataset.rc===RC.livello))}
+async function rcStato(){
+ if(!SUL_PC||TAB!=='sessione'||SESS.fase!=='pista'||document.hidden)return;
+ const e=$('rcSt');if(!e)return;
+ try{const j=await api('/api/m/inpista?minuti='+SESS.min);if(!j||!j.ok)throw 0;
+  e.innerHTML=esc(j.etichetta)+'<small>'+(j.delta!=null?'Delta '+esc(j.delta)+' · ':'')+(j.benzina&&j.benzina.litri!=null?esc(j.benzina.litri)+' '+esc(j.benzina.unita)+(j.benzina.giri!=null?' ('+esc(String(j.benzina.giri).replace('.',','))+' giri)':''):'')+'</small>';
+  if(j.livello&&j.livello!==RC.livello){RC.livello=j.livello;rcMostraLivello()}}
+ catch(x){e.innerHTML='Telecomando<small>Il PC non risponde: controlla che Simapex sia aperto.</small>'}}
+setInterval(rcStato,2000);
 function sessioneHtmlT(){
  const fasi=['prima','pista','dopo'],nomi={prima:'Prima',pista:'In pista',dopo:'Dopo'};
  let h='<div class="fasiT" role="tablist" aria-label="Fase della sessione">'+fasi.map(k=>`<button data-sfase="${k}" role="tab" aria-selected="${SESS.fase===k}" class="${SESS.fase===k?'sel':''}">${nomi[k]}</button>`).join('')+'</div>';
@@ -881,7 +920,7 @@ function sessioneHtmlT(){
   h+='<div class="card"><b>Quanto tempo hai?</b><div class="tre">'+[30,60,90].map(m=>`<button data-smin="${m}" aria-pressed="${SESS.min===m}" class="${SESS.min===m?'sel':''}">${m} minuti</button>`).join('')+'</div></div>';
   h+=SESS.d?foglioHtmlT(SESS.d):'<p class="mu">Preparo il foglio…</p>'}
  else if(SESS.fase==='pista'){
-  h+=`<div class="card"><b>In pista</b><p class="mu">Il telefono è il telecomando: l'ingegnere parla poco e il cruscotto è essenziale.</p></div><button class="vriga" data-go="comanda">Comanda il PC<span>›</span></button><button class="vriga" data-go="cruscotto">Cruscotto di guida<span>›</span></button>`}
+  h+=telecomandoHtml()}
  else h+=`<div class="card"><b>Dopo</b><p class="mu">Com'è andata, cosa cambiare e i progressi.</p></div><button class="vriga" data-go="comeandata">Com'è andata<span>›</span></button><button class="vriga" data-go="prepost">Prima e dopo la gara<span>›</span></button><button class="vriga" data-go="sessg">Sessioni di gioco<span>›</span></button><button class="vriga" data-go="setupbox">Setup ai box (Garage)<span>›</span></button><button class="vriga" data-go="giri">Confronta i giri<span>›</span></button>`;
  return h}
 async function disegnaSessioneT(){const el=$('s-sessione');if(!el)return;metti(el,sessioneHtmlT());
@@ -893,7 +932,8 @@ async function disegnaSessioneT(){const el=$('s-sessione');if(!el)return;metti(e
   SESS.d=f;metti(el,sessioneHtmlT())}
  catch(e){if(gen!==SESS.n)return;try{SESS.d=JSON.parse(leggo('sx_foglio_'+m,'null'))}catch(x){SESS.d=null}metti(el,sessioneHtmlT())}}
 document.addEventListener('click',e=>{const el=$('s-sessione');if(!el||!el.contains(e.target))return;const b=e.target.closest('button');if(!b)return;
- if(b.dataset.sfase){SESS.fase=b.dataset.sfase;SESS.d=null;disegnaSessioneT()}
+ if(b.dataset.rc){rcTasto(b.dataset.rc);return}
+ if(b.dataset.sfase){SESS.fase=b.dataset.sfase;SESS.d=null;disegnaSessioneT();if(SESS.fase==='pista')setTimeout(rcStato,50)}
  else if(b.dataset.smin){SESS.min=+b.dataset.smin;scrivo('sx_sess_min',String(SESS.min));SESS.d=null;disegnaSessioneT()}});
 /* =================== q30: GUIDA NEI MENU (a casa, con il PC acceso) ===================
    Prima di collegarti = dove cliccare; «Cosa devo fare?» = il PC guarda lo schermo UNA volta (mai in guida) e dice dove cliccare. Non clicca niente. */

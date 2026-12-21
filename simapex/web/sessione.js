@@ -31,7 +31,7 @@ function sfFase(f,salva){
  SF.fase=f;
  document.querySelectorAll("#s-sessione .fase").forEach(b=>{const on=b.dataset.fase===f;b.classList.toggle("on",on);b.setAttribute("aria-selected",on?"true":"false")});
  $("sessPrima").hidden=f!=="prima";$("sessPista").hidden=f!=="pista";$("sessDopo").hidden=f!=="dopo";
- if(f==="prima"){sfDisegna();sfCarica(true)}}
+ if(f==="prima"){sfDisegna();sfCarica(true)}else if(f==="pista")ipCarica()}
 function disegnaSessione(){sfFase(SF.fase,false)}
 async function sfBriefing(){
  const t=$("fBriefTxt");if(t)t.textContent="";
@@ -43,5 +43,26 @@ $("s-sessione").addEventListener("click",e=>{
  const m=e.target.closest("button[data-min]");if(m){SF.min=+m.dataset.min;try{localStorage.setItem("simapex_sess_min",String(SF.min))}catch(x){}SF.d=null;sfDisegna();sfCarica(true);return}
  const v=e.target.closest("button[data-vai]");if(v){vai(v.dataset.vai);return}
  if(e.target.closest("#fBrief"))sfBriefing()});
+/* s02: In pista = vista unica scura. Solo numeri gia' letti dal PC: una richiesta al secondo, e solo se la schermata e' aperta. */
+const IP={t:0,occ:false};
+function ipHtml(v){
+ if(!v||!v.ok)return '<p class="ipVuoto">Non riesco a leggere la pista adesso.</p>';
+ const g=v.gomme||{},b=v.benzina||{};
+ const num=(x,u)=>x==null?'<span class="mu">non letto</span>':sfE(String(x).replace('.',','))+(u?'<small> '+u+'</small>':'');
+ let h='<div class="ipRun">'+sfE(v.etichetta)+(v.collegato?'':'<small>Il gioco non &egrave; collegato: apri il gioco su una pista.</small>')+(v.rientro_chiesto?'<small class="ipAvv">Rientro ai box segnato</small>':'')+'</div>';
+ h+='<div class="ipRiga"><div class="ipBox"><span class="ipK">Delta</span><span class="ipV ipDelta '+(v.delta_segno||'')+'">'+(v.delta==null?'--':sfE(v.delta))+'</span></div>'+
+  '<div class="ipBox"><span class="ipK">Obiettivo</span><span class="ipOb">'+sfE(v.obiettivo)+'</span></div></div>';
+ h+='<div class="ipRiga"><div class="ipBox"><span class="ipK">Gomme'+(g.giudizio?' &middot; <span class="ipGom">'+sfE(g.giudizio)+'</span>':'')+'</span>'+
+  '<span class="ipV">Davanti '+num(g.temp_ant,'&deg;')+'</span><span class="ipV">Dietro '+num(g.temp_post,'&deg;')+'</span></div>'+
+  '<div class="ipBox"><span class="ipK">Pressioni</span><span class="ipV">Davanti '+num(g.p_ant)+'</span><span class="ipV">Dietro '+num(g.p_post)+'</span></div>'+
+  '<div class="ipBox"><span class="ipK">Benzina</span><span class="ipV">'+num(b.litri,b.unita)+'</span><span class="ipV">'+num(b.giri,'giri')+'</span></div></div>';
+ if(v.prossimo&&!v.in_pista)h+='<div class="ipBox"><span class="ipK">Prossimo run</span><span class="ipOb">'+sfE(v.prossimo)+'</span></div>';
+ return h}
+async function ipCarica(){
+ if(IP.occ)return;IP.occ=true;
+ try{const j=await api("/api/m/inpista?minuti="+SF.min);IP.t=Date.now();const e=$("ipVista");if(e)e.innerHTML=ipHtml(j)}
+ catch(x){const e=$("ipVista");if(e)e.innerHTML=ipHtml(null)}
+ IP.occ=false}
+setInterval(()=>{if(schermo==="sessione"&&SF.fase==="pista"&&!document.hidden)ipCarica()},1000);
 setInterval(()=>{if(schermo==="sessione"&&SF.fase==="prima"&&!document.hidden)sfCarica(false)},15000);
 if(schermo==="sessione")disegnaSessione();      /* il primo vai("sessione") parte prima che questo file sia caricato */
