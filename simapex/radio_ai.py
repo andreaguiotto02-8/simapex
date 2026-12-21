@@ -547,3 +547,102 @@ def chiedi(chiave, wav, testo_contesto, in_pista, prima=None, tentativi=None):
                 tentativi[k][1:] = ["interrotto", ms()]
             _interrompi(aperti)
     raise ultimo
+
+
+# ---- r02: Gemini solo per trascrivere e dare il codice della domanda (la risposta la costruisce il programma) ----
+CODIFICA_SCADENZA = 2.4      # secondi al massimo (poi il programma dice «Ripeti, non ti ho sentito.»)
+CODIFICA_RISERVA = 1.0       # niente risposta dopo tanto: parte anche il secondo modello
+CODICI_SPECIALI = ("libera", "niente")
+
+
+def istruzioni_codifica():
+    """Istruzioni cortissime (meno di 600 caratteri): l'attesa di Gemini cresce con il testo che deve leggere."""
+    from . import risposte_radio
+    return ("Radio di un pilota italiano di simulatori. Trascrivi l'audio e scegli il codice. Rispondi SOLO: CODICE|trascrizione. Codici: "
+            + " ".join(risposte_radio.CODICI) + ". libera = ogni altra frase o domanda; niente = silenzio o solo rumore. "
+            "trazione = pattina in uscita.")
+
+
+def corpo_codifica(wav):
+    parti = [{"inlineData": {"mimeType": "audio/wav", "data": base64.b64encode(wav).decode("ascii")}}]
+    return {"systemInstruction": {"parts": [{"text": istruzioni_codifica()}]}, "contents": [{"role": "user", "parts": parti}],
+            "generationConfig": {"maxOutputTokens": 60, "temperature": 0, "thinkingConfig": {"thinkingLevel": "minimal"}}}
+
+
+def leggi_codice(testo):
+    """('codice', 'trascrizione') dalla risposta «CODICE|frase»; un codice sconosciuto vale «libera» (la domanda va all'ingegnere)."""
+    from . import risposte_radio
+    m = re.match(r"\s*`*\s*([A-Za-z_]+)\s*\|\s*(.*)", (testo or "").strip(), re.S)
+    if not m:
+        return None
+    cod = m.group(1).lower()
+    if cod not in risposte_radio.CODICI and cod not in CODICI_SPECIALI:
+        cod = "libera"
+    return cod, " ".join(m.group(2).replace("`", "").split())[:300]
+
+
+def codifica(chiave, wav, scadenza=None, tentativi=None):
+    """(codice, trascrizione) in pochi decimi di secondo. Alza Errore («scaduto» se non risponde in tempo)."""
+    scadenza = CODIFICA_SCADENZA if scadenza is None else scadenza
+    inizio = time.time()
+    dati = json.dumps(corpo_codifica(wav)).encode("utf-8")
+    tentativi = [] if tentativi is None else tentativi
+    coda = queue.Queue()
+    prossimi = list(MODELLI[:2])
+    vivi = {}
+    ms = lambda: int((time.time() - inizio) * 1000)
+    ultimo = [Errore("scaduto")]
+    lanciato = [0.0]
+
+    def lancia():
+        n, modello, aperti = len(tentativi), prossimi.pop(0), []
+        tentativi.append([modello, "in attesa", ms()])
+        vivi[n] = aperti
+        lanciato[0] = time.time()
+
+        def lavoro():
+            try:
+                coda.put((n, "ok", "".join(_flusso(chiave, modello, dati, aperti))))
+            except Errore as e:
+                coda.put((n, "errore", e))
+            except Exception:
+                coda.put((n, "errore", Errore("rete")))
+        threading.Thread(target=lavoro, daemon=True).start()
+
+    lancia()
+    try:
+        while True:
+            resto = scadenza - (time.time() - inizio)
+            if resto <= 0:
+                break
+            attesa = min(resto, max(0.0, lanciato[0] + CODIFICA_RISERVA - time.time())) if prossimi else resto
+            try:
+                n, cosa, v = coda.get(timeout=attesa + 0.01)
+            except queue.Empty:
+                if prossimi and time.time() >= lanciato[0] + CODIFICA_RISERVA:
+                    lancia()
+                continue
+            if n not in vivi:
+                continue
+            del vivi[n]
+            if cosa == "errore":
+                tentativi[n][1:] = [v.codice, ms()]
+                ultimo[0] = v
+                if v.codice == "chiave":
+                    raise v
+            else:
+                r = leggi_codice(v)
+                tentativi[n][1:] = ["ok" if r else "vuoto", ms()]
+                if r:
+                    return r
+                ultimo[0] = Errore("occupato")
+            if prossimi:
+                lancia()
+            elif not vivi:
+                break
+    finally:
+        for k, aperti in list(vivi.items()):
+            if tentativi[k][1] == "in attesa":
+                tentativi[k][1:] = ["interrotto", ms()]
+            _interrompi(aperti)
+    raise ultimo[0]

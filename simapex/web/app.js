@@ -635,6 +635,7 @@ function rispostaLocale(q){q=q.toLowerCase();const u=ST,F=F1G();if(!u.collegato)
  return null}
 async function chiediIng(q){q=(q||"").trim();if(!q)return;if(window.tutorVoce&&window.tutorVoce(VOCE.normalizza(q),false)){$("ingDom").value="";return}
  if(window.guidaVoce&&window.guidaVoce(VOCE.normalizza(q))){$("ingDom").value="";return}
+ {const rf=await rispostaFissa(q,"pulsante");if(rf){$("ingDom").value="";DIAL.tema=temaDomanda(q);DIAL.motivo=null;DIAL.t=Date.now();ricordaDialogo(q,rf);$("ingRis").textContent="";parla(null,rf,0,true);disegnaBox();return}}
  if(window.guidaFaq&&!guidando()){const f=await window.guidaFaq(q);if(f){$("ingDom").value="";$("ingRis").textContent="";ricordaDialogo(q,f);parla(null,f,0,true);return}}$("ingDom").value=q;
  const dl=dialogoLocale(q);const l=dl||rispostaLocale(q);
  if(l){if(!dl){DIAL.tema=temaDomanda(q);DIAL.motivo=null}DIAL.t=Date.now();ricordaDialogo(q,l);$("ingRis").textContent="";parla(null,l,0,true);disegnaBox();return}
@@ -670,6 +671,8 @@ function rispostaVoce(k,q){const u=ST;if(k==="ripeti"){const m=ING.msgs[0];retur
  if(k==="meteo")return"Asfalto "+Math.round(u.temp_asfalto||0)+" gradi, aria "+Math.round(u.temp_aria||0)+".";
  if(k==="tempo"){if(!u.ultimo_giro)return"Ancora nessun giro completo.";return"Ultimo "+parlaTempo(u.ultimo_giro)+(u.miglior_giro?", migliore "+parlaTempo(u.miglior_giro):"")+"."}
  const m={distacco:/dietro|vantaggio/.test(q)?"vantaggio dietro":"distacco davanti",ritmo:"ritmo",spingere:"devo spingere",box:"quando rientro"}[k];return m?rispostaLocale(m):null}
+/* r02: domande fisse (benzina, gomme, distacchi...) = risposta del programma, senza IA: le stesse per voce, pulsanti PC e telefono */
+async function rispostaFissa(q,da){try{const j=await api("/api/radio-risposta",{testo:q,da:da||"tasto"});return j&&j.ok&&j.testo?j.testo:null}catch(e){return null}}
 function micEsito(e){api("/api/micro",{esito:e}).catch(()=>{})}   /* suono, voce, cartello e registro li fa il programma */
 /* ---------- RADIO CON L'INGEGNERE AI: l'audio va al programma, la risposta torna a frasi ---------- */
 const AIR={flusso:null,ac:null,nodo:null,src:null,pezzi:[],stop:null,gen:0,coda:Promise.resolve(),chiudi:null,ricevuto:null};
@@ -730,19 +733,26 @@ async function aiChiedi(audio,mic,t0,daTasto,gen,picco){let ctl=new AbortControl
  const filler2=setTimeout(()=>{if(!frasi.length&&!finito&&gen===AIR.gen)aiDici("Un attimo, ci sto lavorando.",gen,null,AIR.attimo||undefined)},7000);
  const ferma=()=>{clearTimeout(filler);clearTimeout(filler2)};
  /* risposta dai dati locali con il testo del riconoscimento del browser: semplice=subito senza IA, salva=quando l'IA non risponde */
- const dalLocale=salva=>{if(finito&&!salva||frasi.length||gen!==AIR.gen||!AIR.alt||!AIR.alt.length)return false;
-  const s=VOCE.scegli(AIR.alt);if(!s)return false;const n=VOCE.normalizza(s.testo);let fatto=false;
-  if(salva){if(s.conf&&s.conf<0.5)return false;if(comandiVoce(s.testo,true))fatto=true}
-  if(!fatto&&s.k&&(salva||domandaSemplice(s))&&LOCALI.includes(s.k)&&ST.collegato){const r=rispostaVoce(s.k,n);if(r){rispondiVoce(r);fatto=true}}
-  if(!fatto)return false;finito=true;capito=s.testo;ferma();misura({comando:true});try{ctl.abort()}catch(e){}return true};
+ const fissaDaBrowser=async salva=>{if(finito&&!salva||frasi.length||gen!==AIR.gen||!AIR.alt||!AIR.alt.length)return false;
+  const s=VOCE.scegli(AIR.alt);if(!s||(salva&&s.conf&&s.conf<0.5))return false;if(!salva&&!(s.k&&domandaSemplice(s)))return false;
+  if(!salva){if(AIR.fissa===s.testo)return false;AIR.fissa=s.testo}
+  const rf=await rispostaFissa(s.testo,"browser");if(!rf||finito&&!salva||frasi.length||gen!==AIR.gen)return false;
+  finito=true;capito=s.testo;ferma();rispondiVoce(rf);misura({comando:true});try{ctl.abort()}catch(e){}return true};
+ const dalLocale=salva=>{if(!salva){fissaDaBrowser(false);return false}
+  if(finito&&!salva||frasi.length||gen!==AIR.gen||!AIR.alt||!AIR.alt.length)return false;
+  const s=VOCE.scegli(AIR.alt);if(!s||(s.conf&&s.conf<0.5))return false;
+  if(!comandiVoce(s.testo,true))return false;
+  finito=true;capito=s.testo;ferma();misura({comando:true});try{ctl.abort()}catch(e){}return true};
  AIR.altCb=()=>dalLocale(false);
- const guasto=c=>{ferma();if(gen!==AIR.gen)return;if(dalLocale(true))return;aiDici(c==="chiave"?"La chiave Gemini non va, controllala nelle impostazioni.":c==="niente"?"Non ho sentito niente.":"Non sono riuscito a risponderti. Riprova tra poco.",gen)};
+ const guasto=c=>{ferma();if(gen!==AIR.gen)return;if(c==="niente"){bip(740,70);return}if(dalLocale(true))return;
+  fissaDaBrowser(true).then(ok=>{if(!ok&&gen===AIR.gen)aiDici(c==="chiave"?"La chiave Gemini non va, controllala nelle impostazioni.":"Non sono riuscito a risponderti. Riprova tra poco.",gen)})};
  const evento=ev=>{if(gen!==AIR.gen)return;
   if(ev.id)id=ev.id;
+  else if(ev.bip){ferma();finito=true;bip(740,70)}
   else if(ev.capito!=null){capito=ev.capito;if(capito&&comandiVoce(capito,true)){ferma();finito=true;misura({comando:true});ctl.abort()}}
   else if(ev.frase){ferma();frasi.push(ev.frase);emetti.ultimo=Date.now();
    aiDici(ev.frase,gen,()=>{if(!detto){detto=true;misura({ms:Date.now()-t0,tasto:daTasto,ricevuto})}})}
-  else if(ev.fine){finito=true;ferma();const t=frasi.join(" ");ING.msgs.unshift({t:new Date(),testo:t});if(ING.msgs.length>30)ING.msgs.length=30;
+  else if(ev.fine){finito=true;ferma();const t=frasi.join(" ");if(t){ING.msgs.unshift({t:new Date(),testo:t});if(ING.msgs.length>30)ING.msgs.length=30}
    const c=$("radioBoxCard");if(c){c.hidden=!ev.fine.box;$("radioBoxTxt").textContent=ev.fine.box||""}if(schermo==="pista")disegnaBox()}
   else if(ev.errore){finito=true;guasto(ev.errore)}};
  const tm=setTimeout(()=>{try{ctl.abort()}catch(e){}},28000);

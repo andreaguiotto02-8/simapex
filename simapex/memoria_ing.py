@@ -19,6 +19,7 @@ SINTOMI = {
     "instab_frenata": "dietro instabile in frenata", "blocco_ant": "bloccaggi davanti", "blocco_post": "bloccaggi dietro",
     "trazione": "poca trazione in uscita", "nervosa_veloce": "auto nervosa nel veloce", "pressioni_basse": "pressioni basse",
     "pressioni_alte": "pressioni alte", "tocca_ant": "il muso che tocca", "tocca_post": "il dietro che tocca",
+    "problema_auto": "un problema all'auto",
 }
 NUMERI = {"uno": 1, "una": 1, "due": 2, "tre": 3, "quattro": 4, "cinque": 5, "sei": 6, "sette": 7, "otto": 8, "nove": 9, "dieci": 10,
           "undici": 11, "dodici": 12, "tredici": 13, "quattordici": 14, "quindici": 15, "sedici": 16, "diciassette": 17, "diciotto": 18}
@@ -91,14 +92,15 @@ class MemoriaIng:
             pass
 
     # ---- cosa si ricorda ----
-    def problema(self, info, sensazioni, testo="", ora=None):
-        """Otto ha detto alla radio che l'auto fa qualcosa. Piu' note nella stessa uscita contano come una."""
+    def problema(self, info, sensazioni, testo="", ora=None, giro=None, curva=None, situazione=None):
+        """Otto ha detto alla radio che l'auto fa qualcosa. Piu' note nella stessa uscita contano come una.
+        r02: giro, curva (se nota, anche dalla posizione in pista) e situazione («in frenata», «in curva», «sul dritto»)."""
         ora = int(ora or time.time())
         info = info if isinstance(info, dict) else {}
         ids = [x for x in sensazioni or [] if x in SINTOMI]
         if not ids or not info.get("auto") or not info.get("pista"):
             return 0
-        curva = curva_da(testo)
+        curva = curva_da(testo) or (curva if isinstance(curva, int) and 1 <= curva <= 40 else None)
         with _lock:
             d = self._leggi()
             voci = [v for v in d.get("problemi") or [] if ora - v.get("ts", 0) < VITA]
@@ -107,9 +109,13 @@ class MemoriaIng:
                 if v:
                     v["ts"] = ora
                     v["curva"] = curva or v.get("curva")
+                    if giro is not None:
+                        v["giro"] = giro
+                    if situazione:
+                        v["situazione"] = str(situazione)[:30]
                 else:
                     voci.append({"ts": ora, "k": k, "combo": _chiave(info), "nome_pista": str(info.get("nome_pista") or info.get("pista"))[:40],
-                                 "curva": curva, "gioco": info.get("gioco") or ""})
+                                 "curva": curva, "gioco": info.get("gioco") or "", "giro": giro, "situazione": str(situazione or "")[:30] or None})
             d["problemi"] = voci[-MAX_VOCI:]
             self._scrivi(d)
         return len(ids)

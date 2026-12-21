@@ -13,7 +13,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&inCruscotto())esciC
 {const prima=daFareLeggi;daFareLeggi=function(){const r=prima();if(!tvApplico)tvDici({df_passo:dfPasso});return r}}
 $("ingVoce").addEventListener("change",()=>tvDici({voce:$("ingVoce").checked}));
 async function tvRisposta(q,id){let t=null;
- try{t=rispostaLocale(q);if(!t){const d=Object.assign({},ST,{blocchi:ING.blocchi});delete d.funzioni;const j=await api("/api/ingegnere",{domanda:q,dati:d});t=j.ok?j.risposta:"Non riesco: "+j.errore}}catch(e){t="Non riesco a rispondere adesso."}
+ try{t=await rispostaFissa(q,"telefono")||rispostaLocale(q);if(!t){const d=Object.assign({},ST,{blocchi:ING.blocchi});delete d.funzioni;const j=await api("/api/ingegnere",{domanda:q,dati:d});t=j.ok?j.risposta:"Non riesco: "+j.errore}}catch(e){t="Non riesco a rispondere adesso."}
  if(TV&&TV.voce)rispondiVoce(t);else{ING.msgs.unshift({t:new Date(),testo:t})}
  tvDici({box:{q,id,r:t}})}
 async function tvSetup(passo,leggi){if(!DF||!passiDaFare().length)await window.disegnaDaFare();

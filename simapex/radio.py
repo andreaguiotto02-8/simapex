@@ -96,7 +96,7 @@ def _wav_bip(note, volume=0.5, hz=22050):
     return b.getvalue()
 
 
-SUONI = {"ascolto": [(880, 80), (1320, 110)], "fine": [(660, 80)], "guasto": [(330, 160), (220, 220)]}
+SUONI = {"ascolto": [(880, 80), (1320, 110)], "fine": [(660, 80)], "guasto": [(330, 160), (220, 220)], "bip": [(740, 70)]}
 
 
 def suona(wav):
@@ -205,6 +205,10 @@ class Radio:
             self.log("radio: " + ("ho capito" if codice == "capito" else "annullato"))
             self.scritta("", 0)
             self.subito(lambda: self.suono("fine"))
+            return
+        if codice == "niente":      # r02: tasto premuto senza voce = un bip breve, niente frase e niente scritta
+            self.log("radio: nessuna voce, bip")
+            self.subito(lambda: self.suono("bip"))
             return
         self.subito(lambda: self.avvisa(codice))
 

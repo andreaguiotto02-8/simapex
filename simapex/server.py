@@ -18,7 +18,7 @@ from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, 
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google
-from . import tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio
+from . import tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -852,6 +852,7 @@ def _salva_livello_radio(livello):
 # r01: la regia decide se e quando dire un avviso spontaneo (la finestra propone e pronuncia soltanto)
 _regia_iniz = [False]
 _regia = regia_radio.Regia(livello=carica_impostazioni().get("radio_livello"), salva=_salva_livello_radio, silenzioso=lambda: silenzioso())
+_riconoscitore = riconoscimento_win.Riconoscitore(os.path.join(cartella_dati(), "riconoscimento"), log=lambda m: scrivi_log(m))     # r02
 _lezione = lezione.Registratore(lambda: cartella_dati(), gioco=lambda: _gioco_ora())     # q23: «Registra lezione» (processo a parte, priorità bassa)
 _lez_lavoro = {"nome": "", "avanza": "", "errore": "", "prossima": 0, "saltate": {}}
 _ptt.alla_pressione = lambda: None if silenzioso() else (_radio.premuto(), radio_scalda())
@@ -1625,8 +1626,104 @@ def radio_detto(testo):
     """Quello che l'ingegnere dice da solo: serve a vedere se parla nel momento sbagliato o si ripete."""
     testo = str(testo or "").strip()[:400]
     if testo:
+        _ultima_detta[0] = testo
         _registra_radio({"id": int(time.time() * 1000), "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "tipo": "detto",
                          "radio": testo, "contesto": _foto(_lettore.stato())})
+
+
+_ultima_detta = [""]       # r02: l'ultima frase detta dalla radio (per «ripeti»)
+_ultima_segnalazione = {"k": None, "t": 0.0}
+
+
+def _dati_radio():
+    """Lo stato del gioco con i pochi numeri calcolati che servono alle risposte locali (niente letture in più dal gioco)."""
+    st = dict(_lettore.stato())
+    if st.get("collegato"):
+        try:
+            cons = consumo_per_giro(st.get("auto"), st.get("pista"))
+            st["consumo_giro"] = cons
+            st["delta_ms"] = tracce_giri().delta_live(st)
+        except Exception:
+            pass
+    return st
+
+
+def _curva_vicina(st):
+    """Numero della curva (come sulla mappa) dove si trova l'auto adesso, se la pista è nota e si è a meno del 3% di giro da una curva."""
+    try:
+        pos = st.get("pos_norm")
+        if pos is None or not st.get("pista"):
+            return None
+        tr = circuito.carica_tracciato(st.get("pista"), os.path.join(cartella_dati(), "piste"))
+        curve = (tr or {}).get("curve") or []
+        if not curve:
+            return None
+        j = min(range(len(curve)), key=lambda i: min(abs(curve[i] - pos), 1 - abs(curve[i] - pos)))
+        d = abs(curve[j] - pos)
+        return j + 1 if min(d, 1 - d) <= 0.03 else None
+    except Exception:
+        return None
+
+
+def _situazione(st):
+    if not st.get("collegato"):
+        return None
+    if st.get("in_box") or (st.get("velocita") or 0) <= 20:
+        return "fermo"
+    if (st.get("freno") or 0) > regia_radio.FRENO_MAX:
+        return "in frenata"
+    if abs(st.get("sterzo") or 0) >= regia_radio.STERZO_MAX:
+        return "in curva"
+    return "sul dritto"
+
+
+def radio_segnala(codice, testo=""):
+    """Il pilota segnala come va l'auto: resta in nota per il setup (stesso posto dei commenti) con giro, curva e situazione."""
+    st = dict(_lettore.stato())
+    if time.time() - _ultima_segnalazione["t"] < 3 and _ultima_segnalazione["k"] == codice:
+        return False       # lo stesso messaggio da due strade (voce del PC e Windows): una nota sola
+    _ultima_segnalazione.update(k=codice, t=time.time())
+    sint = risposte_radio.sintomo(codice)
+    if not st.get("collegato"):
+        return False
+    try:
+        if sint in squadra.SENSAZIONI:
+            box_squadra().sensazione(st, [sint])
+        memoria_dati().problema(st, [sint], testo or "", giro=(st.get("giri_completati") or 0) + 1 if st.get("giri_completati") is not None else None,
+                                curva=_curva_vicina(st), situazione=_situazione(st))
+        return True
+    except Exception:
+        scrivi_log("radio: segnalazione non salvata: " + traceback.format_exc().splitlines()[-1])
+        return False
+
+
+def radio_risposta(codice=None, testo=None, da="tasto", ident=None, extra=None, t0=None):
+    """Risposta locale (senza IA) a una domanda fissa o a una segnalazione. `codice` oppure `testo` (da capire).
+    Ritorna {ok, codice, testo, tipo} oppure {ok: False} se la frase non è una domanda fissa (va all'ingegnere)."""
+    t0 = t0 or time.time()
+    if codice is None:
+        codice = risposte_radio.capisci(testo)
+    if codice not in risposte_radio.CODICI:
+        return {"ok": False}
+    tipo = "domanda"
+    if risposte_radio.e_segnalazione(codice):
+        tipo = "segnalazione"
+        radio_segnala(codice, testo or "")
+        t = risposte_radio.conferma(codice)
+    elif codice in risposte_radio.CODICI_LIVELLO:
+        tipo = "livello"
+        _regia.imposta_livello(codice)
+        t = risposte_radio.rispondi(codice, None)
+    else:
+        t = risposte_radio.rispondi(codice, _dati_radio(), _ultima_detta[0])
+    if codice != "ripeti" and t:
+        _ultima_detta[0] = t
+    ms = int((time.time() - t0) * 1000)
+    riga = {"id": ident or int(t0 * 1000), "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "tipo": "locale", "codice": codice, "via": da,
+            "radio": t, "capito": (testo or "")[:300], "ms_totale": ms, "ms_frase": ms, "contesto": _foto(_lettore.stato())}
+    riga.update(extra or {})
+    _registra_radio(riga)
+    return {"ok": True, "codice": codice, "testo": t, "tipo": tipo, "ms": ms}
 
 
 def radio_sentito_niente():
@@ -1635,10 +1732,76 @@ def radio_sentito_niente():
                      "errore": "silenzio", "contesto": _foto(_lettore.stato())})
 
 
+def _rete_viva():
+    """Vero se Google si raggiunge (prova di collegamento breve): serve a scegliere la frase giusta quando tutto tace."""
+    import socket
+    from urllib.parse import urlsplit
+    u = urlsplit(os.environ.get("SIMAPEX_GEMINI_API", "https://generativelanguage.googleapis.com"))
+    try:
+        socket.create_connection((u.hostname, u.port or (443 if u.scheme == "https" else 80)), 0.3).close()
+        return True
+    except OSError:
+        return False
+
+
+def radio_veloce(wav, info, ident, esito):
+    """r02: domande fisse e segnalazioni con risposta locale. Prima il riconoscimento di Windows (frasi fisse), poi Gemini solo per
+    trascrivere e dare il codice. Eventi per la finestra; `esito['fatto']` = vero se la richiesta è chiusa (altrimenti: domanda libera)."""
+    t0 = time.time()
+    voce = {"id": ident, "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "tipo": "locale", "via": "", "contesto": _foto(_lettore.stato()),
+            "s_audio": round(max(0, len(wav) - 44) / 32000.0, 1), "microfono": str(info.get("mic") or "")[:60], "volume": info.get("picco")}
+    codice, testo, via = None, "", ""
+    r = _riconoscitore.riconosci(wav) if _riconoscitore.pronto else None
+    if r:
+        codice, testo, via = r[0], r[2], "windows"
+    elif chiave_radio():
+        tent = voce["tentativi"] = []
+        try:
+            cod, testo = radio_ai.codifica(chiave_radio(), wav, tentativi=tent)
+            via = "gemini"
+            if cod == "niente":
+                voce.update(via=via, radio="", ms_totale=int((time.time() - t0) * 1000))
+                voce.update(tipo="errore", errore="silenzio")
+                _registra_radio(voce)
+                esito["fatto"] = True
+                yield {"id": ident}
+                yield {"bip": True}
+                yield {"fine": {"box": None, "tipo": "niente"}}
+                return
+            codice = cod if cod in risposte_radio.CODICI else None
+        except radio_ai.Errore as e:
+            if e.codice == "chiave":
+                return                           # la strada lunga dice «la chiave non va»
+            senza_rete = e.codice == "rete" or (e.codice == "scaduto" and not _rete_viva())
+            frase = risposte_radio.SENZA_RETE if senza_rete else risposte_radio.RIPETI_NON_SENTITO
+            voce.update(via="gemini", errore=e.codice, radio=frase, ms_totale=int((time.time() - t0) * 1000))
+            _registra_radio(voce)
+            esito["fatto"] = True
+            _ultima_detta[0] = frase
+            yield {"id": ident}
+            yield {"frase": frase}
+            yield {"fine": {"box": None, "tipo": "errore"}}
+            return
+    if not codice:
+        return                                   # domanda libera: la strada lunga (r03)
+    esito["fatto"] = True
+    ris = radio_risposta(codice, testo, da=via, ident=ident, t0=t0, extra={k: voce[k] for k in ("s_audio", "microfono", "volume", "tentativi") if k in voce})
+    yield {"id": ident}
+    if testo:
+        yield {"capito": testo}
+    yield {"frase": ris["testo"]}
+    yield {"fine": {"box": None, "tipo": ris["tipo"], "ms": ris["ms"]}}
+
+
 def radio_ai_eventi(wav, info):
     """Eventi (dizionari) per la finestra; alla fine una riga nel registro."""
     t0 = time.time()
     ident = int(t0 * 1000)
+    esito = {}
+    for ev in radio_veloce(wav, info, ident, esito):
+        yield ev
+    if esito.get("fatto"):
+        return
     testo, in_pista, titolo, st = _contesto_radio()
     voce = {"id": ident, "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "gioco": st.get("gioco"), "in_pista": in_pista,
             "s_audio": round(max(0, len(wav) - 44) / 32000.0, 1), "microfono": str(info.get("mic") or "")[:60],
@@ -1671,6 +1834,7 @@ def radio_ai_eventi(wav, info):
                     pass
                 _ultima_risposta.clear()
                 _ultima_risposta.update(t=time.time(), tipo=v["tipo"], radio=v["radio"])
+                _ultima_detta[0] = v["radio"]
                 if v["tipo"] == "non_capito":
                     audio_da_riascoltare()
                     try:
@@ -2026,7 +2190,7 @@ class Gestore(BaseHTTPRequestHandler):
             wav = base64.b64decode(str(c.get("audio") or ""))
         except Exception:
             c, wav = {}, b""
-        if not chiave_radio() or len(wav) < 1000:
+        if (not chiave_radio() and not _riconoscitore.pronto) or len(wav) < 1000:
             self._invia(200, json.dumps({"errore": "chiave" if not chiave_radio() else "niente"}) + "\n", "application/x-ndjson")
             return
         self.send_response(200)
@@ -2741,6 +2905,15 @@ class Gestore(BaseHTTPRequestHandler):
             try:
                 ok = _regia.imposta_livello(self._corpo_json().get("livello"))
                 self._invia(200, json.dumps({"ok": ok, "livello": _regia.livello}), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/radio-risposta":
+            try:
+                c = self._corpo_json()
+                r = radio_risposta(c.get("codice") if c.get("codice") in risposte_radio.CODICI else None,
+                                   str(c.get("testo") or "")[:300] or None, da=str(c.get("da") or "tasto")[:12])
+                self._invia(200, json.dumps(r, ensure_ascii=False), "application/json")
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False}), "application/json")
@@ -3881,6 +4054,10 @@ def main(apri_browser=True):
         return
     carriera.GARA_VICINA[0] = gara_vicina_lmu      # q28b: solo nel programma vero (nei test la gara in calendario non c'e')
     scrivi_log("avviato versione " + VERSIONE)
+    try:
+        _riconoscitore.avvia()      # r02: riconoscimento italiano di Windows, in sottofondo; mai bloccante
+    except Exception:
+        scrivi_log(traceback.format_exc())
     try:
         r = giochi.migra(cartella_dati(), VERSIONE)
         scrivi_log("dati divisi per gioco: %s (da rivedere: %s)" % (r.get("assegnati"), r.get("da_rivedere")))
