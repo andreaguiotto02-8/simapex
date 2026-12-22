@@ -123,7 +123,7 @@ class TestRete(unittest.TestCase):
         t = os.path.join(os.path.dirname(server.__file__), "..", "telefono", "index.html")
         with open(t, encoding="utf-8") as f:
             h = f.read()
-        self.assertIn("const VER='0.96.1'", h)
+        self.assertIn("const VER='1.0.0'", h)
         self.assertIn("disegnaCruscotto", h)
         self.assertIn("cruscotto:'Cruscotto di guida'", h)
 
