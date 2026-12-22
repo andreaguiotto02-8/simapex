@@ -1385,9 +1385,25 @@ def _debriefing_sessione(sess, giri, pista, u):
         foc = None
     d = debriefing.costruisci(sess, giri, _curve_di(pista), buoni, seg, focus=foc)
     if d:
+        try:
+            d["setup"] = _setup_dopo_sessione(u, seg)      # t02: 1-2 modifiche col perché + file nuovo + storico
+            if d["setup"] and d["setup"].get("modifiche"):
+                d["voce"] = debriefing.voce(d)
+        except Exception:
+            scrivi_log("setup dopo sessione: " + traceback.format_exc().splitlines()[-1])
         debriefing.segna_fatta(cartella_dati(), d, fine)
         debriefing.salva_obiettivo(cartella_dati(), d)
     return d
+
+
+def _setup_dopo_sessione(u, seg):
+    """t02: l'ingegnere di setup dopo la sessione. `u` = ultimo giro della sessione, `seg` = segnalazioni del pilota."""
+    sq = box_squadra()
+    live = sq.live if sq.live.get("auto") == u.get("auto") else {}
+    info = {"gioco": giochi.normalizza(u.get("gioco")) or giochi.normalizza(live.get("gioco")), "auto": u.get("auto"), "pista": u.get("pista"),
+            "nome_auto": u.get("nome_auto") or live.get("nome_auto"), "nome_pista": u.get("nome_pista") or live.get("nome_pista"),
+            "classe": u.get("classe") or live.get("classe"), "sessione": live.get("sessione")}
+    return sq.dopo_sessione(info, seg)
 
 
 def _focus_della_sessione(sess, gioco):

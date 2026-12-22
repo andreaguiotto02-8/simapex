@@ -938,12 +938,18 @@ async function rcStato(){
  catch(x){e.innerHTML='Telecomando<small>Il PC non risponde: controlla che Simapex sia aperto.</small>'}}
 setInterval(rcStato,2000);
 /* s03: Debriefing in 3 punti (Dopo). A casa dal PC, fuori casa la copia dentro pc/prepost.json. Si legge soltanto. */
+function dbSetupT(u){if(!u)return'';
+ const m=u.modifiche||[],h=u.storico||[];
+ const lista=m.length?'<ul>'+m.map(x=>'<li><b>'+sE(x.voce)+': '+(x.prima?sE(x.prima)+' → ':'')+sE(x.nuovo)+'</b><br>'+sE(x.frase)+' <span class="mu">(visto da: '+sE(x.fonte)+')</span></li>').join('')+'</ul>':'';
+ const storia=h.length?'<details><summary>Cosa hai già cambiato su questa pista</summary><ul>'+h.map(x=>'<li>'+sE(x.quando)+': '+x.modifiche.map(y=>sE(y.cosa)+(y.perche?' ('+sE(y.perche)+')':'')).join('; ')+' — <b>'+sE(x.risultato)+'</b></li>').join('')+'</ul></details>':'';
+ return '<div class="dbPT"><span class="dbKT">Setup · cosa cambio e perché</span>'+lista+'<p>'+sE(u.testo||'')+'</p>'+storia+'</div>'}
 function debriefHtmlT(d){
  if(!d||!d.bene)return '<div class="card debriefT"><b>Debriefing</b><p class="mu">Compare a fine sessione, con almeno 2 giri validi: una cosa fatta bene, l’errore che costa di più, un obiettivo per la prossima volta.</p></div>';
  const seg=d.segnalazioni||[],p=(k,c,t)=>`<div class="dbPT ${c}"><span class="dbKT">${k}</span><p>${sE(t)}</p></div>`;
  return `<div class="card debriefT"><b>Debriefing</b> <span class="mu">${sE(d.pista||'')} · ${d.validi} giri validi su ${d.giri}</span>
  ${p('1 · Fatto bene','b',d.bene.testo)}${p('2 · Errore che costa di più','e',d.errore.testo)}${p('3 · Obiettivo per la prossima sessione','o',d.obiettivo.testo)}
  ${d.focus&&d.focus.esito?p('Focus del coach · gradino '+d.focus.gradino,'o',d.focus.esito):''}
+ ${dbSetupT(d.setup)}
  <div class="dbPT"><span class="dbKT">Le tue segnalazioni</span>${seg.length?'<ul>'+seg.map(x=>'<li>'+sE(x.testo)+'</li>').join('')+'</ul>':'<p class="mu">Nessuna segnalazione in questa sessione.</p>'}</div>
  <p class="mu" style="margin:6px 0 0">Sessione segnata come fatta.</p></div>`}
 function sessioneHtmlT(){

@@ -82,12 +82,19 @@ function ppGrafico(o){const pr=o.progressi||[];if(pr.length<1)return"";const W=3
 function ppObiettiviHtml(l){if(!l||!l.length)return'<p class="mu">Servono almeno 3 giri validi su una pista e un\'auto: poi qui trovi un obiettivo di tempo realistico, che sale solo dopo i successi.</p>';
  return l.map(o=>`<div class="ppOb"><b>${ppEsc(o.nome_pista)}</b> <span class="mu">${ppEsc(o.nome_auto)} · ${ppEsc(o.gioco)}</span>
   <p>${ppEsc(o.testo)}</p><p class="mu">Il tuo migliore: ${ppT(o.best_ms)}${o.manca_ms>0?" · ti mancano "+ppSec(o.manca_ms)+" s":" · raggiunto!"}${o.raggiunti?" · obiettivi già presi: "+o.raggiunti:""}</p>${ppGrafico(o)}</div>`).join("")}
+/* t02: l'ingegnere di setup dopo la sessione: 1-2 modifiche col perché, il file pronto, lo storico */
+function dbSetup(u){const e=ppEsc;if(!u)return"";
+ const m=u.modifiche||[],h=u.storico||[];
+ const lista=m.length?`<ul class="dbSu">${m.map(x=>`<li><b>${e(x.voce)}: ${x.prima?e(x.prima)+" → ":""}${e(x.nuovo)}</b>${x.volante?" <span class='mu'>(dal volante)</span>":""}<br>${e(x.frase)} <span class="mu">(visto da: ${e(x.fonte)})</span></li>`).join("")}</ul>`:"";
+ const storia=h.length?`<details class="dbSt"><summary>Cosa hai già cambiato su questa pista</summary><ul>${h.map(x=>`<li>${e(x.quando)}: ${x.modifiche.map(y=>e(y.cosa)+(y.perche?" ("+e(y.perche)+")":"")).join("; ")} — <b>${e(x.risultato)}</b></li>`).join("")}</ul></details>`:"";
+ return`<div class="dbP dbSetup"><span class="dbK">Setup · cosa cambio e perché</span>${lista}<p>${e(u.testo||"")}</p>${storia}</div>`}
 /* s03: i 3 punti del debriefing (stessa scrittura nella scheda, nella pagina e in Sessione > Dopo) */
 function dbPunti(d){const e=ppEsc,seg=(d.segnalazioni||[]);
  return`<div class="dbP dbBene"><span class="dbK">1 · Fatto bene</span><p>${e(d.bene.testo)}</p></div>
   <div class="dbP dbErr"><span class="dbK">2 · Errore che costa di più</span><p>${e(d.errore.testo)}</p></div>
   <div class="dbP dbOb"><span class="dbK">3 · Obiettivo per la prossima sessione</span><p>${e(d.obiettivo.testo)}</p></div>
   ${d.focus&&d.focus.esito?`<div class="dbP dbOb"><span class="dbK">Focus del coach · gradino ${d.focus.gradino}</span><p>${e(d.focus.esito)}</p></div>`:""}
+  ${dbSetup(d.setup)}
   <div class="dbSeg"><span class="dbK">Le tue segnalazioni</span>${seg.length?`<ul>${seg.map(x=>"<li>"+e(x.testo)+"</li>").join("")}</ul>`:'<p class="mu">Nessuna segnalazione in questa sessione.</p>'}</div>`}
 /* ---------- pagina ---------- */
 function ppRiassuntoHtml(r){if(!r)return'<p class="mu">Dopo la prossima sessione (almeno 2 giri validi) qui trovi cosa è andato bene e su cosa lavorare.</p>';

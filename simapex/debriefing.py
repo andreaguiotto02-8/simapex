@@ -214,6 +214,9 @@ def voce(d):
         d["bene"]["testo"], d["errore"]["testo"], d["obiettivo"]["testo"])
     if d.get("focus") and d["focus"].get("esito"):
         t += " Focus del coach: " + d["focus"]["esito"]
+    su = d.get("setup") or {}
+    if su.get("modifiche"):
+        t += " Setup: " + " ".join(m["frase"] for m in su["modifiche"][:2] if m.get("frase"))
     seg = d.get("segnalazioni") or []
     if seg:
         t += " Mi hai segnalato: " + "; ".join(s["testo"] for s in seg[:3]) + "."

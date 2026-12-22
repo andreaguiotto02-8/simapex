@@ -14,13 +14,14 @@ import time
 import unicodedata
 
 from . import assistente, carriera, pressioni, setup_acc, setup_prima_box
-from . import benzina_gara
+from . import benzina_gara, ing_setup
 from .stile import ruota_bloccata
 
 LMU, ACC, F1 = "Le Mans Ultimate", "ACC", "F1 25"
 GIRI_MIN = 2
 MAX_CAMPIONI = 18000          # 30 minuti a 10 letture al secondo
 MAX_MODIFICHE = 3
+MAX_CORREZIONI = ing_setup.MAX_PROPOSTE      # t02: dopo una sessione l'ingegnere propone 1-2 modifiche, non di più
 MAX_USCITE = 4
 
 # ---------------------------------------------------------------- raccolta durante la guida
@@ -356,12 +357,12 @@ def _senza_abs(classe):
     return str(classe or "").lower().startswith(("hyper", "lmp"))
 
 
-def scegli(diag, gioco, classe=None, vietate=(), sapere=None):
-    """Massimo 3 modifiche, la più importante per prima. `vietate`: già provate e andate peggio."""
+def scegli(diag, gioco, classe=None, vietate=(), sapere=None, massimo=MAX_MODIFICHE):
+    """Massimo 3 modifiche (`massimo`), la più importante per prima. `vietate`: già provate e andate peggio."""
     sapere = sapere or {}
     scelte, usati = [], set()
     for p in diag["problemi"]:
-        if len({s["gruppo"] for s in scelte}) >= MAX_MODIFICHE:
+        if len({s["gruppo"] for s in scelte}) >= massimo:
             break
         if p["id"] in ("pressioni", "pressioni_basse", "pressioni_alte"):
             misurate = (diag["extra"].get("pressioni") or {}).get("click", {})
@@ -488,7 +489,7 @@ def _num(x):
     return ("%.2f" % x).rstrip("0").rstrip(".") if isinstance(x, float) else str(x)
 
 
-def riga_modifica(gioco, m, contesto, scritte=None):
+def riga_modifica(gioco, m, contesto, scritte=None, svm=None):
     """Una modifica come la vede Otto: voce del menu, valore attuale, valore nuovo."""
     ordine, voce, chiave, passo = MENU[gioco][m["id"]]
     delta = m["passi"] * passo
@@ -500,6 +501,9 @@ def riga_modifica(gioco, m, contesto, scritte=None):
     elif gioco == F1 and isinstance((contesto.get("setup_f1") or {}).get(chiave), (int, float)):
         x = contesto["setup_f1"][chiave]
         attuale, nuovo = _num(x), _num(x + delta)
+    elif gioco == LMU and svm and m["id"] in svm:         # t02: file .svm nuovo scritto da Simapex
+        v = svm[m["id"]]
+        attuale, nuovo = v.get("da") or str(v["prima"]), v["etichetta"]
     elif gioco == LMU and m["id"] == "bil" and contesto.get("ripartizione_freno"):
         x = float(contesto["ripartizione_freno"])
         attuale, nuovo = _num(round(x, 1)), _num(round(x + delta, 1))
@@ -513,9 +517,13 @@ def riga_modifica(gioco, m, contesto, scritte=None):
         attuale, nuovo = str(x), str(max(0, x + delta))
     # in ACC elettronica e altezze si regolano nel gioco: il file non le tocca
     a_mano = gioco != ACC or chiave is None or (scritte is not None and chiave not in scritte)
+    if gioco == LMU and svm and m["id"] in svm:
+        a_mano = False
+    unita_f = "%" if m["id"] == "bil" and gioco in (LMU, F1) else ("scatti" if unita else "")
     return {"id": m["id"], "passi": m["passi"], "ordine": ordine, "voce": voce, "attuale": attuale or "quello che vedi",
             "nuovo": nuovo, "motivo": m["motivo"], "a_mano": a_mano, "delta": round(delta, 2),
-            "senti": senti(gioco, m["id"], m["passi"])}
+            "senti": senti(gioco, m["id"], m["passi"]),
+            "perche": ing_setup.frase(gioco, m["id"], m["passi"], delta, unita_f)}
 
 
 # ---------------------------------------------------------------- stato su disco e ciclo
@@ -898,13 +906,14 @@ class Squadra:
                 self.d["cartella_lmu"] = live["cartella_utente"]
         return out
 
-    def _crea(self, c, scelte, tipo, nota=""):
-        """Prepara la scheda «Setup da fare»; per ACC scrive subito il file nuovo."""
+    def _crea(self, c, scelte, tipo, nota="", scrivi_lmu=False):
+        """Prepara la scheda «Setup da fare»; per ACC scrive subito il file nuovo (t02: anche per LMU, se `scrivi_lmu`)."""
         info, gioco = c["info"], c["info"]["gioco"]
         corto = pista_corta(info["pista"], info.get("nome_pista"))
         numero = max([x["numero"] for x in self.d["combo"].values() if x.get("info", {}).get("gioco") == gioco
                       and pista_corta(x["info"]["pista"], x["info"].get("nome_pista")) == corto] + [0]) + 1
         carica, salva, sovrascrive, scritte, errore = c["caricato"], None, False, None, None
+        svm, file_svm, motivo_svm = None, None, None
         solo_volante = gioco == ACC and bool(scelte) and not any(MENU[ACC][m["id"]][2] for m in scelte)
         if solo_volante:                # niente da scrivere nel file: il setup resta quello
             carica = salva = c["caricato"] or sorgente_acc(info["auto"], info["pista"])[1]
@@ -933,13 +942,57 @@ class Squadra:
             else:
                 salva = "SMX-%s-%02d" % (corto, numero)
             carica = carica or ("quello predefinito del gioco" if gioco == LMU else "quello che hai adesso")
+            if scrivi_lmu and gioco == LMU and scelte:
+                svm, file_svm, motivo_svm, sorg = self._svm_nuovo(c, scelte, corto)
+                if svm:
+                    salva, sovrascrive, carica = file_svm["nome"], False, sorg
+                    nota = ("%s Ho preparato il file «%s»: è una copia di «%s» con le sole modifiche qui sotto; «%s» resta com'è."
+                            % (nota, salva, sorg, sorg)).strip()
         if errore:
             c["da_fare"] = {"tipo": tipo, "errore": errore, "modifiche": []}
             return
         ctx = self._contesto(c)
-        righe = sorted((riga_modifica(gioco, m, ctx, scritte) for m in scelte), key=lambda r: r["ordine"])
+        righe = sorted((riga_modifica(gioco, m, ctx, scritte, svm) for m in scelte), key=lambda r: r["ordine"])
         c["da_fare"] = {"tipo": tipo, "carica": carica, "salva": salva, "sovrascrive": sovrascrive, "numero": numero,
                         "modifiche": righe, "nota": nota, "solo_volante": solo_volante}
+        if gioco == LMU and scrivi_lmu:
+            c["da_fare"]["file_scritto"] = bool(svm)
+            if svm:
+                c["da_fare"]["file_svm"] = file_svm["percorso"]
+            else:
+                c["da_fare"]["file_motivo"] = motivo_svm or ""
+
+    def _svm_nuovo(self, c, scelte, corto):
+        """t02: scrive il file .svm NUOVO (copia del setup in uso con le sole modifiche). Ritorna (scritte, {nome, percorso}, motivo, sorgente).
+        Se qualcosa non è sicuro: (None, None, motivo, None) e non si scrive niente."""
+        info = c["info"]
+        live = self.live if self.live.get("auto") == info.get("auto") else {}
+        cart = live.get("cartella_utente") or self.d.get("cartella_lmu")
+        if not cart:
+            return None, None, "Non so dove sono i setup di Le Mans Ultimate su questo PC.", None
+        sorg = c.get("caricato")
+        if not sorg or not ing_setup.trova_svm(cart, sorg):
+            try:
+                el = setup_prima_box.elenco(cart, info.get("auto"), info.get("pista"), info.get("nome_auto"), info.get("nome_pista"))
+            except Exception:
+                el = []
+            el = [x for x in el if x["suo"]] or el
+            sorg = el[0]["nome"] if el else None
+        if not sorg:
+            return None, None, "Non trovo il setup che hai in uso per questa auto e pista.", None
+        richieste = []
+        for m in scelte:
+            chiave, passo = MENU[LMU][m["id"]][2], MENU[LMU][m["id"]][3]
+            if isinstance(chiave, tuple):
+                richieste.append({"id": m["id"], "chiave": chiave, "passi": m["passi"] * passo})
+        if not richieste:
+            return None, None, "Queste voci si cambiano solo dal garage o dal volante.", None
+        origine = ing_setup.trova_svm(cart, sorg)
+        nome = ing_setup.nome_nuovo(os.path.dirname(origine), corto)
+        scritte, dove = ing_setup.scrivi_svm(cart, sorg, nome, richieste)
+        if not scritte:
+            return None, None, dove, None
+        return scritte, {"nome": nome, "percorso": dove}, None, sorg
 
     def _proponi(self, c, diag):
         if len([p for p in c["passi"] if p.get("prima")]) >= MAX_USCITE and not any(p.get("detto") for p in diag["problemi"]):
@@ -951,7 +1004,7 @@ class Squadra:
                     provate["%s:%+d" % (m["id"], m["passi"])] = True
         sapere = self._sapere(c["info"])
         vietate = set(provate) | {k for k, (b, m) in sapere.items() if m > b + 1}
-        scelte = scegli(diag, c["info"]["gioco"], c["info"].get("classe"), vietate, sapere)
+        scelte = scegli(diag, c["info"]["gioco"], c["info"].get("classe"), vietate, sapere, MAX_CORREZIONI)
         if scelte:
             self._crea(c, scelte, "correzione")
 
@@ -1117,7 +1170,8 @@ class Squadra:
                 "da": None if f["tipo"] == "partenza" and c["info"]["gioco"] != ACC else c["caricato"],
                 "sovrascritto": f["sovrascrive"], "ritorno": f["tipo"] == "ritorno",
                 "modifiche": [{"id": m["id"], "passi": m["passi"], "voce": m["voce"], "nuovo": m["nuovo"],
-                               "attuale": m.get("attuale"), "motivo": m.get("motivo"), "a_mano": m.get("a_mano", True)}
+                               "attuale": m.get("attuale"), "motivo": m.get("motivo"), "a_mano": m.get("a_mano", True),
+                               "perche": m.get("perche")}
                               for m in f["modifiche"]],
                 "carica": f.get("carica"), "prima": prima, "esito": None}])[-30:]
             c["caricato"], c["numero"] = f["salva"], max(c["numero"], f["numero"])
@@ -1154,7 +1208,8 @@ class Squadra:
                 nuovo, prima = "%s (ora %s)" % (valore_voce(gioco, dict(m, attuale="quello che vedi")), prima), ""
             righe.append({"parametro": voce.replace(">", "›"), "prima": prima,
                           "nuovo": nuovo, "motivo": str(m.get("motivo") or "")[:120],
-                          "volante": m.get("id") in VOLANTE, "gia_nel_file": gioco == ACC and m.get("a_mano") is False})
+                          "volante": m.get("id") in VOLANTE, "gia_nel_file": gioco in (ACC, LMU) and m.get("a_mano") is False,
+                          "perche": str(m.get("perche") or "")[:240]})
         auto = info.get("nome_auto") or str(info.get("auto") or "").replace("lmu_", "").replace("f1_", "").replace("_", " ")
         firma = ",".join("%s:%+d" % (m.get("id"), m.get("passi") or 0) for m in mod)     # uguale prima e dopo l'uscita dai box
         return {"id": "%s|%s|%s|%s|%s" % (gioco, info.get("auto"), info.get("pista"), nome, firma), "stato": stato,
@@ -1166,6 +1221,116 @@ class Squadra:
         """La scheda «Setup ai box» dell'ultimo lavoro di quel gioco (per il pacchetto del telefono)."""
         with self._l:
             return self._scheda(self._ultima_di(gioco))
+
+    # ------------------------------------------------------------ t02: ingegnere di setup dopo la sessione
+
+    def storico_modifiche(self, info, massimo=6):
+        """Le modifiche fatte a quell'auto su quella pista: cosa, perché e come è andata dopo (dalla più recente)."""
+        with self._l:
+            c = self.d["combo"].get("%s|%s|%s" % (info.get("gioco") or ACC, info.get("auto"), info.get("pista")))
+            out = []
+            for p in reversed((c or {}).get("passi") or []):
+                if not p.get("modifiche"):
+                    continue
+                out.append({"quando": p.get("quando", ""), "nome": p.get("nome", ""), "tipo": p.get("tipo", ""),
+                            "modifiche": [{"cosa": "%s: %s" % (m.get("voce", ""), m.get("nuovo", "")),
+                                           "perche": m.get("perche") or m.get("motivo") or ""} for m in p["modifiche"]],
+                            "risultato": ing_setup.risultato(p.get("esito"), p.get("ritorno"))})
+                if len(out) >= massimo:
+                    break
+            return out
+
+    @staticmethod
+    def _problemi_uniti(diag, segnalazioni):
+        """Telemetria + segnalazioni del pilota in un'unica lista di problemi, con chi li ha visti: «dati», «tu», «tu e i dati»."""
+        mie = []
+        for s in segnalazioni or []:
+            k = s.get("k")
+            if k in RIMEDI and k not in mie:
+                mie.append(k)
+        via = {y for k in mie for y in OPPOSTI.get(k, ())}
+        dati = {p["id"]: p for p in (diag or {}).get("problemi") or [] if p["id"] not in via or p["id"] in mie}
+        out = []
+        for k in mie:
+            if k in dati:
+                p = dict(dati[k], intensita=min(2.0, round(dati[k]["intensita"] + 0.5, 2)), fonte="tu e i dati")
+            else:
+                p = {"id": k, "testo": TESTI[k], "intensita": 1.0, "detto": True, "fonte": "tu"}
+            out.append(p)
+        out += [dict(p, fonte="i dati") for k, p in dati.items() if k not in mie]
+        rango = {k: i for i, k in enumerate(PRIORITA)}
+        out.sort(key=lambda p: (p["fonte"] == "i dati", rango.get(p["id"], 99)))
+        return out
+
+    def dopo_sessione(self, info, segnalazioni=None):
+        """t02: a fine sessione incrocia le segnalazioni del pilota con la telemetria già calcolata (bilancio, bloccaggi,
+        temperature, pressioni) e propone 1-2 modifiche, ognuna col perché. ACC e LMU: file NUOVO se è sicuro scriverlo; F1: a mano.
+        Ritorna il blocco per il debriefing, o None se non c'è niente da dire."""
+        info = dict(info or {})
+        if info.get("gioco") not in MENU or not info.get("auto") or not info.get("pista"):
+            return None
+        with self._l:
+            c = self._combo(info)
+            if self.parco_chiuso(info):
+                return {"modifiche": [], "file": None, "file_scritto": False, "ritorno": False,
+                        "testo": "Parco chiuso: il setup non si tocca, restano solo le regolazioni dal volante.",
+                        "storico": self.storico_modifiche(info)}
+            f = c.get("da_fare")
+            lmu_senza_file = (f and not f.get("errore") and f.get("tipo") in ("correzione", "partenza") and info["gioco"] == LMU
+                              and f.get("modifiche") and "file_scritto" not in f)
+            if lmu_senza_file:                  # proposta nata ai box, senza file: la rifaccio con il file (non c'è niente da buttare)
+                scelte = [{"id": m["id"], "passi": m["passi"], "motivo": m.get("motivo") or "", "gruppo": m["id"]} for m in f["modifiche"]]
+                self._crea(c, scelte[:MAX_CORREZIONI], f["tipo"], f.get("nota") or "", scrivi_lmu=True)
+            elif not f or f.get("errore"):
+                diag = dict((c.get("diagnosi") or {}), problemi=self._problemi_uniti(c.get("diagnosi"), segnalazioni))
+                if diag["problemi"]:
+                    provate = {"%s:%+d" % (m["id"], m["passi"]) for p in c["passi"] if p.get("esito") == "peggio" for m in p["modifiche"]}
+                    sapere = self._sapere(info)
+                    vietate = provate | {k for k, (b, m) in sapere.items() if m > b + 1}
+                    diag.setdefault("extra", {})
+                    scelte = scegli(diag, info["gioco"], info.get("classe"), vietate, sapere, MAX_CORREZIONI)
+                    if scelte:
+                        fonti = {p["id"]: p["fonte"] for p in diag["problemi"]}
+                        for s in scelte:
+                            s["fonte"] = next((fonti[k] for k in fonti if TESTI.get(k) == s["motivo"]), "i dati")
+                        self._crea(c, scelte, "correzione", scrivi_lmu=True)
+                        f = c.get("da_fare")
+                        if f and not f.get("errore"):
+                            for r, m in zip(sorted(scelte, key=lambda s: MENU[info["gioco"]][s["id"]][0]), f["modifiche"]):
+                                m["fonte"] = r.get("fonte", "i dati")
+            self._salva()
+            return self._blocco_debrief(c, info)
+
+    def _blocco_debrief(self, c, info):
+        f = c.get("da_fare")
+        gioco = info["gioco"]
+        base = {"modifiche": [], "file": None, "file_scritto": False, "ritorno": False, "gioco": gioco,
+                "storico": self.storico_modifiche(info)}
+        if not f or f.get("errore"):
+            base["testo"] = (f or {}).get("errore") or "Nessuna modifica al setup: i dati e le tue segnalazioni non indicano un problema chiaro. Guida e tieni questo setup."
+            return base
+        righe = f.get("modifiche") or []
+        base["ritorno"] = f.get("tipo") == "ritorno"
+        base["modifiche"] = [{"id": r["id"], "voce": r["voce"].replace(">", "›"), "prima": r["attuale"] if r["attuale"] != "quello che vedi" else "",
+                              "nuovo": r["nuovo"], "frase": r.get("perche") or "", "fonte": r.get("fonte") or "i dati", "a_mano": bool(r.get("a_mano")),
+                              "volante": r["id"] in VOLANTE} for r in righe]
+        scritto = bool(f.get("file_scritto")) or (gioco == ACC and not f.get("solo_volante") and f.get("salva") and any(not r.get("a_mano") for r in righe))
+        base["file_scritto"] = scritto
+        base["file"] = f.get("salva") if scritto else None
+        a_mano = [m for m in base["modifiche"] if m["a_mano"]]
+        if not righe:
+            base["testo"] = f.get("nota") or "Ricarica il setup di prima."
+        elif scritto:
+            t = "File pronto: «%s». Nel garage di %s caricalo; «%s» non è stato toccato." % (f["salva"], gioco, f.get("carica") or "il tuo setup")
+            if a_mano:
+                t += " Queste voci si cambiano a mano: %s." % "; ".join("%s %s" % (m["voce"], m["nuovo"]) for m in a_mano)
+            base["testo"] = t
+        else:
+            perche = ""
+            if gioco == LMU and f.get("file_motivo"):
+                perche = " (niente file: %s)" % f["file_motivo"].rstrip(".")
+            base["testo"] = "Cambia a mano nel garage%s: %s." % (perche, "; ".join("%s %s" % (m["voce"], m["nuovo"]) for m in base["modifiche"]))
+        return base
 
     def spuntato(self):
         """Dal telefono: tutte le caselle spuntate = il setup nuovo è nel gioco (come averlo sentito tutto)."""
@@ -1250,6 +1415,7 @@ class Squadra:
                     "giri_ora": self.raccolta.giri, "guidabile": guidabile, "funziona": funziona, "prova": prova,
                     "storia": [{"quando": p["quando"], "nome": p["nome"], "esito": p["esito"], "tipo": p["tipo"],
                                 "modifiche": ["%s: %s" % (m["voce"], m["nuovo"]) for m in p["modifiche"]],
+                                "risultato": ing_setup.risultato(p["esito"], p.get("ritorno")),
                                 "migliorato": p.get("migliorato", []), "peggiorato": p.get("peggiorato", [])}
                                for p in reversed(c["passi"][-10:])],
                     "info": info}

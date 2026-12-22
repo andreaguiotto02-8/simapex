@@ -72,7 +72,7 @@ def _parole_auto(auto, nome_auto):
 
 def elenco(cartella_utente, auto, pista, nome_auto="", nome_pista="", massimo=200):
     """File .svm (solo lettura) della pista e dell'auto: [{nome, cartella, modificato, suo, cerca_auto}] dal più recente.
-    «suo» = non è uno di quelli che scrive Simapex (SMX-...)."""
+    «suo» = non è uno di quelli che scrive Simapex (SMX-... o «Simapex ...»)."""
     if not cartella_utente or not os.path.isdir(cartella_utente):
         return []
     parole = _parole_auto(auto, nome_auto)
@@ -102,7 +102,7 @@ def elenco(cartella_utente, auto, pista, nome_auto="", nome_pista="", massimo=20
             ident = _n(nome + " " + testa)
             if parole and not all(_n(p) in ident for p in parole[:2]):
                 continue
-            out.append({"nome": nome, "cartella": cart, "modificato": mod, "suo": not re.match(r"^SMX-", nome, re.I)})
+            out.append({"nome": nome, "cartella": cart, "modificato": mod, "suo": not re.match(r"^(SMX-|Simapex )", nome, re.I)})
     out.sort(key=lambda x: -x["modificato"])
     return out
 

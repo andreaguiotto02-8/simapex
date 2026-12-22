@@ -148,3 +148,24 @@ Si pubblica una volta sola, a fine rifacimento (w01, come 1.0.0). Creato da `mai
 ### Non provato (t01)
 - Il registro dello stile vero di Otto (bloccaggi, trail braking, posizione in gara) e una sessione vera in gioco; la voce del focus in cuffia; telefono vero fuori casa (la copia in `pc/prepost.json` → `scuola` è scritta ma letta solo nel codice). Le soglie (porte dei gradini, 35% di trail, 1,5% di calo gomme) sono stime da tarare sui giri veri dopo qualche sessione.
 - I tipi di consiglio del focus (`gradini.TIPI`) seguono le chiavi usate dalla finestra (`blocco`, `presto`, `tardi`, `lento`, `gas`, `pattina`...): da controllare in una sessione Coach vera che i consigli arrivino con quelle chiavi.
+
+## Tappa 3 - parte 2 (t02, 22/12, fatto; NON pubblicata): ingegnere di setup dopo la sessione
+
+### Cosa fa (`simapex/ing_setup.py`, `Squadra.dopo_sessione` / `storico_modifiche`, blocco «Setup» nel debriefing)
+- A fine sessione (dentro il debriefing, `debrief.setup`) incrocia le **segnalazioni del pilota** (s02/s03) con la **telemetria già calcolata** in `squadra.diagnosi` (bilancio, bloccaggi, temperature, pressioni) e propone **1-2 modifiche** (prima erano fino a 3: `MAX_CORREZIONI = 2` vale anche per le correzioni ai box). Ogni riga dice «visto da»: «tu», «i dati» o «tu e i dati» (se coincidono la priorità sale).
+- Ogni modifica ha il **PERCHÉ in una frase** (`ing_setup.PERCHE`, una per ogni regola di `squadra.RIMEDI`, controllato da un test): «Sposto la ripartizione dei freni indietro di 0,5%: meno freno davanti, così le gomme davanti non si bloccano e il muso gira meglio in ingresso.» Stessa frase nella scheda «Setup ai box» e nel riassunto a voce del debriefing (dopo il focus).
+- **File pronto**: ACC come prima (SMX-<Pista>-NN.json NUOVO). **LMU (richiesta di Otto 18/12)**: file `.svm` NUOVO nella stessa cartella setup della pista, copia del setup in uso con le sole modifiche, nome «Simapex <Pista> gg-mm vN» (da v2, prima versione libera). Apertura in modo «x»: non sovrascrive mai (neanche i vecchi «SMX-»). **F1 25**: istruzioni a mano.
+- **Il file .svm si scrive solo se è sicuro**: ogni riga da cambiare deve essere `Nome=intero//commento`, comparire UNA volta nella sua sezione, il nuovo valore deve essere un intero ≥ 0 e, se il commento è «P<n>», n deve essere valore+1 (e diventa «P<n+1>»). Se anche una sola riga non torna: NIENTE file e istruzioni a mano con il motivo. Le voci senza riga nel file (ripartizione freni, TC, ABS, pressioni) restano a mano e sono elencate sotto il file. Fine riga e codifica del file originale restano uguali; il commento dei valori a parole diventa «Simapex: era 2 Soft».
+- **Storico per auto e pista** (`Squadra.storico_modifiche`, anche in `vista()["storia"]`): cosa, perché e risultato della sessione dopo: «tenuta (è andata meglio / nessuna differenza)», «tornata indietro (è andata peggio)» o «da vedere nella prossima sessione». Appare nel debriefing («Cosa hai già cambiato su questa pista», PC e telefono) e conta solo i setup che Otto ha davvero caricato.
+- Parco chiuso: nessuna modifica. Nessun problema chiaro: «Nessuna modifica al setup... tieni questo setup». Il debriefing ricalcolato non crea un secondo file.
+- Costo in gioco: nessuno (conti a sessione finita su dati già raccolti; il file si scrive una volta, a gioco chiuso o in box).
+
+### Prove
+- `tests/test_t02_ingegnere_setup.py` (16) con file .svm INVENTATI (CRLF, sezioni, commenti «P5», «Medium», «50 Nm»): frase del perché, un perché per ogni regola, file nuovo = copia con le sole righe cambiate e originale intatto, mai sovrascrivere, 6 casi non sicuri = niente file (decimali, commento incoerente, riga doppia, sotto zero, sezione/voce assente) e una riga non sicura blocca tutto, incrocio pilota+dati con «visto da», voci a mano, parco chiuso, F1, storico tenuta/indietro, voce del debriefing. Suite intera 712 verdi (696 + 16). JavaScript controllato con node (`prepost.js`, telefono) e il blocco disegnato con dati finti.
+
+### DA VERIFICARE NEL GIOCO VERO (sul MSI)
+1. **Formato .svm reale**: i file veri non sono mai stati visti su questo PC. Aprire un .svm vero e controllare: righe `Nome=intero//commento`, i nomi delle sezioni/voci in `squadra.MENU[LMU]` (REARWING/RWSetting, SUSPENSION/FrontAntiSwaySetting, ecc.) e se «P5» = valore 4 (come ipotizzato). Se non torna, il file non viene scritto (istruzioni a mano) e basta correggere `MENU`.
+2. **Il gioco carica il file nuovo?** Comparsa di «Simapex <Pista> gg-mm v2» nel garage di LMU per quell'auto e pista, e se apre senza errori. Limite massimo dei valori (es. ala oltre l'ultimo livello) non conosciuto: guardare se il gioco lo accetta o lo riporta al massimo.
+3. Il commento riscritto (`//Simapex: era 2 Soft`) non deve dare fastidio al gioco.
+4. Il perché a voce non allunga troppo il debriefing a voce (ora dopo il focus, max 2 frasi).
+5. Lo storico «tenuta/tornata indietro» dopo due sessioni vere con una modifica in mezzo.
