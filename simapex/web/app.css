@@ -408,3 +408,7 @@ nav#nav .arch{opacity:.9}nav#nav button.arch{font-size:.95em}
 
 /* t01: scuola e punteggi */
 .scGrad{margin:.4em 0;padding-left:1.4em}.scGrad li{margin:.35em 0;color:var(--mu)}.scGrad li.ora{color:#fff}.scGrad li.fatto{color:var(--ok)}.scP{padding:.5em 0;border-top:1px solid var(--line)}.scP .prog{margin:.3em 0}.scP .scSp{display:block;color:var(--ac)}.scC{margin:.2em 0 0;font-size:.9em}
+
+/* u01 calendario dinamico */
+.cdS{margin:.4em 0}.cdS.fatto{opacity:.7}.cdNota{background:var(--ac-bg);border:1px solid var(--ac);border-radius:10px;padding:.5em .8em;margin:.3em 0}
+.cdRiga{display:flex;flex-wrap:wrap;gap:.5em .9em;align-items:center;margin:.5em 0}.cdG{white-space:nowrap}.cdAgg{flex-wrap:wrap;gap:.5em}.fCal{display:flex;gap:.6em;align-items:center;flex-wrap:wrap}

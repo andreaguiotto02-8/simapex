@@ -894,7 +894,57 @@ function cambiaPrepostT(e){if(e.target.id==='pp-p'&&PPT.d){PPT.p=e.target.value;
 /* =================== s01: SESSIONE (Prima / In pista / Dopo) e FOGLIO DI LAVORO ===================
    Prima = il foglio calcolato dal PC sui giri salvati (a casa /api/m/foglio, fuori casa la copia in pc/prepost.json). In pista e Dopo
    riusano le schermate di prima. Il briefing a voce e' sul PC (cuffia), qui si legge soltanto. */
-const SESS={min:+leggo('sx_sess_min','60')||60,fase:'prima',d:null,n:0,db:null};
+const SESS={min:+leggo('sx_sess_min','60')||60,fase:'prima',d:null,n:0,db:null,data:null};
+/* u01 «Calendario dinamico» (telefono): allenamenti costruiti intorno a lezioni e gare; ogni allenamento apre il SUO foglio.
+   A casa: /api/m/piano (e si puo' aggiungere lezione/gara subito). Fuori casa: la copia in pc/prepost.json; le voci nuove partono come file in pc/calendario-telefono. */
+const PIANO={d:null,t:0,msg:''},PG=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+function pianoHtmlT(j){
+ if(!j||!j.sessioni)return '<div class="card"><h2>I tuoi allenamenti</h2><p class="mu">Il piano compare quando il PC lo ha preparato. Intanto puoi aggiungere una lezione o una gara qui sotto.</p>'+pianoFormT()+'</div>';
+ let h='<div class="card"><h2>I tuoi allenamenti</h2><p class="mu" style="margin:0 0 6px">Costruiti intorno a lezioni e gare. Se salti una sessione il piano si sposta da solo, senza arretrati.</p>';
+ h+=(j.note||[]).map(n=>'<p class="fAvvT">'+sE(n)+'</p>').join('');
+ h+=j.sessioni.length?j.sessioni.map(s=>s.stato==='fatto'?`<div class="ob"><b>${sE(s.giorno_bello||s.data)}</b> <span class="mu">fatto, bravo.</span></div>`
+  :`<div class="ob"><b>${sE(s.giorno_bello)}${s.ora?', '+sE(s.ora):''}</b> · ${sE(s.titolo)}${s.spostata?' <span class="mu">(spostata)</span>':''}<div class="mu">${sE(s.motivo||'')}${s.focus?'. '+sE(s.focus):''}</div><button class="bg" data-pfoglio="${sE(s.data)}">Apri il foglio di lavoro</button></div>`).join('')
+  :'<p class="mu">Nessun allenamento nei giorni scelti. Aggiungi una gara o una lezione.</p>';
+ return h+pianoFormT()+(SUL_PC&&j.prefs?pianoPrefsT(j.prefs):'')+'</div>'}
+function pianoFormT(){return `<details style="margin-top:8px"><summary><b>Aggiungi lezione o gara</b></summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
+ <select id="pfK"><option value="lezione">Lezione col coach (in chiamata)</option><option value="gara">Gara online</option></select>
+ <input id="pfQ" type="datetime-local"><input id="pfT" placeholder="Nome (es. Lezione con Marco, Gara Monza)" autocomplete="off"><button class="bg" data-paggiungi="1">Aggiungi al calendario</button><span class="mu" id="pfMsg">${sE(PIANO.msg)}</span></div></details>`}
+function pianoPrefsT(p){const ch=(l,a)=>PG.map((n,i)=>`<label style="margin-right:8px;white-space:nowrap"><input type="checkbox" data-ppg="${l}" value="${i}"${a.includes(i)?' checked':''}> ${n}</label>`).join('');
+ return `<details style="margin-top:8px"><summary><b>Giorni e orari preferiti</b></summary><p class="mu">In settimana la sera; nel weekend solo se serve a preparare una gara o una lezione.</p>
+ <div>${ch('giorni',p.giorni)} alle <input type="time" id="ppSera" value="${sE(p.ora_sera)}"></div><div style="margin-top:6px">${ch('weekend',p.weekend)} alle <input type="time" id="ppWe" value="${sE(p.ora_weekend)}"></div>
+ <div style="margin-top:6px">Al massimo <input type="number" id="ppMax" min="1" max="7" value="${p.max_settimana}" style="width:3.5em"> a settimana · <button class="bg" data-psalva="1">Salva</button> <span class="mu" id="ppMsg"></span></div></details>`}
+async function pianoCaricaT(forza){
+ const el=$('pianoT');if(!el)return;
+ if(!PIANO.d){try{PIANO.d=JSON.parse(leggo('sx_piano','null'))}catch(e){}}
+ el.innerHTML=pianoHtmlT(PIANO.d);
+ if(!forza&&Date.now()-PIANO.t<20000)return;PIANO.t=Date.now();
+ try{let j=null;
+  if(SUL_PC)j=await api('/api/m/piano?gioco='+encodeURIComponent(giocoOra()));
+  else if(leggo('sx_k','')){const n=await scarica('pc/prepost.json');j=n&&n.piano}
+  if(j&&j.sessioni){PIANO.d=j;scrivo('sx_piano',JSON.stringify(j));const e2=$('pianoT');if(e2)e2.innerHTML=pianoHtmlT(j)}}catch(e){}}
+async function pianoAggiungi(){
+ const q=($('pfQ')||{}).value,k=($('pfK')||{}).value,t=(($('pfT')||{}).value||'').trim();
+ if(!q){PIANO.msg='Scegli giorno e ora.';pianoCaricaT();return}
+ const c={azione:'aggiungi',tipo:k,quando:q.replace('T',' '),titolo:t||(k==='lezione'?'Lezione col coach':'Gara online'),gioco:giocoOra()};
+ try{
+  if(SUL_PC){const j=await api('/api/m/calendario',c);if(j&&j.sessioni){PIANO.d=j;scrivo('sx_piano',JSON.stringify(j))}PIANO.msg='Aggiunta. Il piano si è aggiornato.'}
+  else if(leggo('sx_k','')){const f='c'+Date.now()+Math.floor(Math.random()*1e4)+'.json';
+   const r=await fetch(GH+'pc/calendario-telefono/'+f,{method:'PUT',headers:{Authorization:'Bearer '+leggo('sx_k',''),Accept:'application/vnd.github+json','Content-Type':'application/json'},
+    body:JSON.stringify({message:'calendario dal telefono',content:b64(JSON.stringify({tipo:c.tipo,quando:c.quando,titolo:c.titolo,gioco:c.gioco}))})});
+   PIANO.msg=(r.status===200||r.status===201)?'Salvata. Il PC la legge appena Simapex è acceso e il piano si aggiorna.':'Non riesco a mandarla ora: riprova tra poco.'}
+  else PIANO.msg='Per aggiungere da fuori casa serve abbinare il telefono (Impostazioni).'}
+ catch(e){PIANO.msg='Non riesco ad aggiungerla adesso: riprova tra poco.'}
+ pianoCaricaT()}
+async function pianoSalvaPrefs(){
+ const g=l=>[...document.querySelectorAll('input[data-ppg="'+l+'"]:checked')].map(x=>+x.value);
+ try{const j=await api('/api/m/piano',{gioco:giocoOra(),prefs:{giorni:g('giorni'),weekend:g('weekend'),ora_sera:$('ppSera').value,ora_weekend:$('ppWe').value,max_settimana:+$('ppMax').value}});
+  if(j&&j.sessioni){PIANO.d=j;scrivo('sx_piano',JSON.stringify(j))}pianoCaricaT();const m=$('ppMsg');if(m)m.textContent='Salvato.'}catch(e){const m=$('ppMsg');if(m)m.textContent='Non sono riuscito a salvare.'}}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.pfoglio){SESS.data=b.dataset.pfoglio;SESS.d=null;SESS.fase='prima';vai('sessione',true);return}
+ if(b.dataset.pfoggi){SESS.data=null;SESS.d=null;disegnaSessioneT();return}
+ if(b.dataset.paggiungi){pianoAggiungi();return}
+ if(b.dataset.psalva){pianoSalvaPrefs()}});
+
 if(![30,60,90].includes(SESS.min))SESS.min=60;if(!['prima','pista','dopo'].includes(SESS.fase))SESS.fase='prima';
 const sE=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function foglioHtmlT(f){
@@ -904,6 +954,7 @@ function foglioHtmlT(f){
  ${r('Auto','<b>'+sE(f.auto)+'</b>')}${r('Pista','<b>'+sE(f.pista)+'</b>')}${r('Meteo',sE(f.meteo))}${r('Nel gioco',sE(f.imposta))}${r('Carburante','<b>'+sE(c.testo)+'</b><br><span class="mu">'+sE(c.base||'')+'</span>')}${r('Gomme','<b>'+sE(f.gomme)+'</b>')}
  <div class="fRigaT"><span class="fKT">Run plan</span><ol>${(f.run||[]).map(x=>'<li><b>'+sE(x.nome)+':</b> '+sE(x.testo)+'</li>').join('')}</ol></div>
  <div class="fRigaT"><span class="fKT">Un solo obiettivo</span><span><b>${sE(f.obiettivo)}</b></span></div>
+ ${f.piano?`<div class="fGaraT">Dal calendario: <b>${sE(f.piano.titolo)}</b>. ${sE(f.piano.motivo||'')}</div>`:''}
  ${f.focus?`<div class="fRigaT"><span class="fKT">Focus del coach · gradino ${f.focus.gradino} (${sE(f.focus.nome_gradino)})</span><span><b>${sE(f.focus.testo)}</b></span></div>`:''}
  ${(f.avvisi||[]).map(a=>'<p class="fAvvT">'+sE(a)+'</p>').join('')}</div>`}
 /* s02: TELECOMANDO. Ogni tasto manda un comando al PC (a casa): la segnalazione si salva come a voce, con giro e curva. */
@@ -956,6 +1007,7 @@ function sessioneHtmlT(){
  const fasi=['prima','pista','dopo'],nomi={prima:'Prima',pista:'In pista',dopo:'Dopo'};
  let h='<div class="fasiT" role="tablist" aria-label="Fase della sessione">'+fasi.map(k=>`<button data-sfase="${k}" role="tab" aria-selected="${SESS.fase===k}" class="${SESS.fase===k?'sel':''}">${nomi[k]}</button>`).join('')+'</div>';
  if(SESS.fase==='prima'){
+  if(SESS.data)h+=`<div class="card">Allenamento del calendario: <b>${sE(SESS.data)}</b> <button class="bg" data-pfoggi="1">Foglio di oggi</button></div>`;
   h+='<div class="card"><b>Quanto tempo hai?</b><div class="tre">'+[30,60,90].map(m=>`<button data-smin="${m}" aria-pressed="${SESS.min===m}" class="${SESS.min===m?'sel':''}">${m} minuti</button>`).join('')+'</div></div>';
   h+=SESS.d?foglioHtmlT(SESS.d):'<p class="mu">Preparo il foglio…</p>'}
  else if(SESS.fase==='pista'){
@@ -973,9 +1025,9 @@ async function disegnaSessioneT(){const el=$('s-sessione');if(!el)return;metti(e
  if(SESS.fase==='dopo'){debriefCaricaT();return}
  if(SESS.fase!=='prima')return;const gen=++SESS.n,m=SESS.min,G=giocoOra();
  try{let f=null;
-  if(SUL_PC)f=await api('/api/m/foglio?minuti='+m+'&gioco='+encodeURIComponent(G));
-  else if(leggo('sx_k','')){const n=await scarica('pc/prepost.json');f=n&&n.foglio&&n.foglio[String(m)]}
-  if(gen!==SESS.n)return;if(f&&f.ok)scrivo('sx_foglio_'+m,JSON.stringify(f));else{try{f=f&&f.ok?f:JSON.parse(leggo('sx_foglio_'+m,'null'))}catch(e){f=null}}
+  if(SUL_PC)f=await api('/api/m/foglio?minuti='+m+'&gioco='+encodeURIComponent(G)+(SESS.data?'&d='+encodeURIComponent(SESS.data):''));
+  else if(leggo('sx_k','')){const n=await scarica('pc/prepost.json');f=SESS.data?(n&&n.piano&&n.piano.fogli&&n.piano.fogli[SESS.data]):(n&&n.foglio&&n.foglio[String(m)])}
+  if(gen!==SESS.n)return;if(f&&f.ok&&!SESS.data)scrivo('sx_foglio_'+m,JSON.stringify(f));else if(!SESS.data){try{f=f&&f.ok?f:JSON.parse(leggo('sx_foglio_'+m,'null'))}catch(e){f=null}}
   SESS.d=f;metti(el,sessioneHtmlT())}
  catch(e){if(gen!==SESS.n)return;try{SESS.d=JSON.parse(leggo('sx_foglio_'+m,'null'))}catch(x){SESS.d=null}metti(el,sessioneHtmlT())}}
 document.addEventListener('click',e=>{const el=$('s-sessione');if(!el||!el.contains(e.target))return;const b=e.target.closest('button');if(!b)return;
@@ -1183,7 +1235,7 @@ function disegnaProfilo(){const el=$('s-profilo');if(!el)return;const p=profiloD
 function mostraConsulta(){const G=giocoOra(),cal=calDi(G);
  if(!SUL_PC&&!leggo('sx_gare','')&&leggo('sx_k','')&&!mostraConsulta.g){mostraConsulta.g=1;scarica('pc/gare.json').then(j=>{if(j){scrivo('sx_gare',JSON.stringify(j));mostraConsulta()}}).catch(()=>{})}
  disegnaGsel();disegnaHome();disegnaPiste();
- metti($('s-calendario'),conBox(cal.length?cal.map(voceCal).join(''):vuoto('calendario','Nessuna gara in programma.','Quando ti iscrivi a una gara su SimGrid, tocca Condividi › Simapex. Intanto guarda le gare online.','Vedi le gare online','data-go="gare"')));gcDisegna();
+ metti($('s-calendario'),'<div id="pianoT"></div>'+conBox(cal.length?cal.map(voceCal).join(''):vuoto('calendario','Nessuna gara in programma.','Quando ti iscrivi a una gara su SimGrid, tocca Condividi › Simapex. Intanto guarda le gare online.','Vedi le gare online','data-go="gare"')));gcDisegna();pianoCaricaT();
  metti($('s-storico'),htmlStorico(G));if(!SUL_PC){metti($('s-carriera'),'<div id="scuolaT"></div>'+voceProfilo()+htmlStorico(G));setTimeout(scuolaCaricaT,0)}if(TAB==='profilo')disegnaProfilo();
  const s=((CONS&&CONS.setup)||[]).filter(x=>(x.gioco||'')===G);
  metti($('s-setupv'),s.length?s.map(x=>`<div class="card"><div class="mu">${esc(x.gioco)} · ${esc(bello(x.auto))}</div><h2>${esc(bello(x.pista))}</h2><div class="cr">Caricato<span>${esc(x.caricato||'-')}</span></div>${x.storia.map(p=>`<div class="ob"><b>${esc(p.nome)}</b> <span class="mu">${esc(p.quando)} ${esc(p.esito)}</span><div class="mu">${esc(p.modifiche.join('; '))}</div></div>`).join('')}</div>`).join('')

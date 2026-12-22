@@ -95,7 +95,7 @@ def _blocchi(minuti, giro_s):
 
 
 def costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, giri_salvati, meteo=None, punto_debole=None, gara=None,
-               serbatoio=None, obiettivo_debrief=None, focus_coach=None):
+               serbatoio=None, obiettivo_debrief=None, focus_coach=None, piano=None):
     """Il foglio. `giri_salvati` = giri di QUELL'auto su QUELLA pista (registro dello stile). `gara` = {nome, quando, giorni, durata_min,
     litri(opz), giri(opz), auto(opz)} se c'e' una gara a breve. Ritorna sempre un dizionario completo, mai un errore."""
     minuti = minuti_validi(minuti)
@@ -123,10 +123,22 @@ def costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, giri_salvati, 
         focus = [focus_coach["testo"][0].lower() + focus_coach["testo"][1:].rstrip(".")] * 2
     if gara:
         ob = "Prepara la gara: " + ob[0].lower() + ob[1:]
+    if piano and piano.get("focus"):      # u01: l'allenamento del calendario sa gia' cosa serve (passo gara, qualifica, pratica dopo la lezione...)
+        ob = "Dal calendario (%s): %s" % (piano["titolo"].lower(), piano["focus"])
+        focus = [piano["focus"][0].lower() + piano["focus"][1:].rstrip(".")] * 2
 
     # ---- sessione e run plan
     run, litri_tot, giri_tot = [], 0, 0
-    if gara:
+    if piano and piano.get("k") == "qualifica":
+        giri_tot = 8
+        litri_tot = int(math.ceil(consumo * (giri_tot + 1) * 0.6))      # qualifica: benzina leggera (poco piu' di meta')
+        tipo = "Prove libere (qualifica e partenze)"
+        sess = "Nel gioco: Prova libera o Allenamento, %d minuti, come la qualifica della gara%s." % (minuti, (": " + gara["nome"]) if gara and gara.get("nome") else "")
+        run = [{"nome": "Run 1", "testo": "uscita, 2 giri di riscaldamento e 3 giri di qualifica secchi: benzina leggera, gomme nuove. Box.", "giri": 6},
+               {"nome": "Run 2", "testo": "2 partenze da fermo e i primi 2 giri: niente rischi. Box.", "giri": 3}]
+        carb = {"litri": litri_tot, "giri": giri_tot, "unita": unita, "base": giri_base,
+                "testo": "%d %s: benzina leggera per la qualifica (%d giri + 1 di margine)." % (litri_tot, unita, giri_tot), "stima": stima}
+    elif gara:
         durata = gara.get("durata_min") or minuti
         n_gara = int(math.ceil(durata * 60.0 / giro_s))
         tipo = "Prove libere (prova generale della gara)"
@@ -167,6 +179,7 @@ def costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, giri_salvati, 
             "carburante": carb, "gomme": gomme_per(gioco, meteo), "run": run, "obiettivo": ob,
             "gara": {"nome": gara.get("nome"), "quando": gara.get("quando"), "giorni": gara.get("giorni")} if gara else None,
             "avvisi": avvisi, "giro_s": round(giro_s, 1),
+            "piano": {k: piano.get(k) for k in ("data", "ora", "titolo", "motivo", "k")} if piano and piano.get("focus") else None,
             "focus": {k: focus_coach[k] for k in ("k", "gradino", "nome_gradino", "testo")} if focus_coach and focus_coach.get("testo") else None}
 
 

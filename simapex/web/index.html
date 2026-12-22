@@ -312,6 +312,8 @@
 <!-- GARE E CALENDARIO -->
 <section id="s-community" class="schermo" hidden>
  <div class="card scheda" data-scheda="community"><h2>Gare e calendario</h2><p class="mu">Le tue gare, quelle che ti consiglio e tutte le altre del gioco scelto in alto. Orari italiani.</p></div>
+ <div class="card" id="cdCard"><h2>I tuoi allenamenti</h2><p class="mu">Simapex li costruisce intorno alle tue lezioni col coach e alle tue gare. Se salti una sessione, il piano si sposta da solo: niente arretrati, vince la gara più vicina.</p><div id="cdLista">Carico...</div>
+  <div class="row cdAgg"><select id="cdK"><option value="lezione">Lezione col coach (in chiamata)</option><option value="gara">Gara online</option></select><input id="cdQ" type="datetime-local"><input id="cdT" placeholder="Nome (es. Lezione con Marco, Gara Monza)" size="30"><button id="cdAdd" class="pri">Aggiungi al calendario</button></div><div class="st" id="cdAggMsg"></div></div>
  <div class="card"><h2>Le tue gare</h2><div id="evMie" class="mu">Carico...</div></div>
  <div class="card" id="evConsigliCard" hidden><h2>Ti consiglio</h2><p class="mu">Gare a cui fai ancora in tempo a iscriverti, scelte tra quelle che conosci.</p><div id="evConsigli"></div></div>
  <details class="card"><summary><b>Tutte le altre gare</b> <span class="mu" id="evQuante"></span></summary><div id="evLista" class="mu">Carico...</div><div class="row"><button id="evAgg">Aggiorna</button></div></details>
@@ -482,5 +484,6 @@
 <script src="/sessgioco.js"></script>
 <script src="/sessione.js"></script>
 <script src="/scuola.js"></script>
+<script src="/piano.js"></script>
 <script src="/guida.js"></script>
 </body></html>

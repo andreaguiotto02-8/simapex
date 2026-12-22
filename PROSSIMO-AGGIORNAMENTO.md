@@ -169,3 +169,23 @@ Si pubblica una volta sola, a fine rifacimento (w01, come 1.0.0). Creato da `mai
 3. Il commento riscritto (`//Simapex: era 2 Soft`) non deve dare fastidio al gioco.
 4. Il perché a voce non allunga troppo il debriefing a voce (ora dopo il focus, max 2 frasi).
 5. Lo storico «tenuta/tornata indietro» dopo due sessioni vere con una modifica in mezzo.
+
+## Tappa 4 «Calendario dinamico» (u01, 22/12, fatto; NON pubblicata)
+
+### Cosa fa (`simapex/piano.py`, voce «Calendario» del PC = schermata «Gare e calendario», «Calendario» in basso sul telefono)
+- **A mano**: lezioni col coach (in chiamata) e gare online, dal PC (card «I tuoi allenamenti», menu a tendina + data + nome) e dal telefono («Aggiungi lezione o gara»). Si sommano alle gare SimGrid condivise dal telefono e al collegamento Google Calendar che c'erano già (stesse voci di `voci_calendario`). Fuori casa il telefono scrive un file in `pc/calendario-telefono/` e il PC lo legge appena è acceso (come le gare condivise); a casa passa da `/api/m/calendario`.
+- **Il piano non si salva, si ricalcola da oggi** (`piano.costruisci`, solo conti: niente rete, niente IA, niente gioco). Preferenze modificabili (PC e telefono a casa): giorni e ora della sera in settimana (default lun-ven 21:00), weekend «se hai tempo» (default sab/dom 15:00, usato solo per preparare una gara o una lezione), massimo 4 sessioni a settimana, durata 30/60/90. File `piano_prefs.json`.
+- **Prima di una gara**: 6 giorni prima «conoscere pista e auto», 4 giorni prima «passo gara e benzina», il giorno prima «qualifica e partenze». **Dopo una lezione**: sessione di pratica il giorno dopo, col testo della nota della lezione. Senza gare né lezioni: «allenamento libero» la sera in settimana (7 giorni, punto debole di oggi). Mai il giorno di una gara o di una lezione, una sola sessione al giorno.
+- **Sessione saltata** (nessun giro nel giorno previsto, ±1 giorno): il giorno passato sparisce; per ogni gara resta UNA sola sessione di recupero, la più importante (passo gara > qualifica > conoscenza; e solo se il lavoro più importante non è già fatto), nel primo giorno libero prima della gara. I giorni previsti tengono il loro posto, il recupero riempie quelli che avanzano; se non c'è posto salta e lo dice in una nota. La gara più vicina ha la precedenza. Lezione di oltre 3 giorni fa: niente più pratica da chiedere. Un giorno con giri vale per un solo bisogno.
+- **Ogni allenamento apre il suo foglio (s01)**: `/api/foglio?d=AAAA-MM-GG` (PC) e `/api/m/foglio?d=` (telefono a casa). Passo gara = foglio di gara con benzina della gara (anche a 6 giorni di distanza); qualifica = foglio nuovo con 2 run (riscaldamento + giri secchi con benzina leggera, partenze da fermo); conoscenza = pista e auto della gara, giri puliti; pratica dopo la lezione = obiettivo dalla nota del coach. Riga «Dal calendario: ...» e bottone «Foglio di oggi» per tornare al normale. Fuori casa il telefono legge i fogli dei prossimi 5 allenamenti in `pc/prepost.json` (`piano.fogli`).
+- Costo in gioco: nessuno (il piano si calcola quando apri la schermata; nel telefono fuori casa è già in `prepost.json`, mai scritto in pista).
+
+### Prove (con date finte)
+- `tests/test_u01_piano.py` (15, lunedì 2 marzo 2026 finto): prima della gara, dopo la lezione, sessione saltata senza arretrati, giro nel giorno previsto = non saltata, gara più vicina per prima, giorni/orari preferiti, preferenze sbagliate, salvataggio, una sessione al giorno, massimo a settimana, oggi già fatto, lezione vecchia, serata finita, voci strane.
+- `tests/test_u01_server.py` (7, cartella temporanea e giri finti): piano con lezione + gara, foglio di ogni allenamento (passo gara, qualifica 2 run, pratica dopo lezione con la nota), foglio senza data invariato, voce dal telefono solo di tipi sicuri, saltata nel server, fogli per il telefono, preferenze.
+- Chrome vero (`.lavoro/prova/u01_srv.py` + `u01_chrome.mjs`) a **1280 e 390 px**: piano con le sessioni, preferenze, nessuno scorrimento laterale, aggiunta di una lezione dal PC, il foglio aperto è quello del calendario, «Foglio di oggi» torna al normale. Regressione `s01_chrome.mjs`: invariata (l'unico controllo «tel fase pista» era già fuori data dopo s02).
+
+### Non provato (u01)
+- Telefono vero: la parte del telefono (piano, aggiungi lezione/gara, foglio per data) è solo controllata come codice (`node --check`) e dai test del server; non è stata aperta in un browser a 390 px con il PC vero.
+- Fuori casa: scrittura/lettura di `pc/calendario-telefono/` e di `piano` in `pc/prepost.json` con GitHub vero. Con Google Calendar il piano non scrive niente (solo le gare, come prima).
+- Il PC non scrive le sessioni di allenamento in Google Calendar: non richiesto.

@@ -19,7 +19,7 @@ from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import debriefing
 from . import punteggi, gradini
-from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google
+from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google, piano
 from . import inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win
 from .versione import VERSIONE
 
@@ -760,36 +760,112 @@ def passo_storico(auto, pista):
     return round(buoni[len(buoni) // 2])
 
 
+def _gara_da_voce(v, ora, giri, max_giorni=3):
+    """s01/u01: una voce del calendario come «gara» per il foglio (pista, durata, benzina se si sa). None se non e' una gara o e' troppo lontana."""
+    import datetime
+    try:
+        if v.get("fatto") or str(v.get("tipo") or "gara").lower() in ("sessione", "prove", "lezione", "allenamento", "proposta"):
+            return None
+        quando = datetime.datetime.strptime(str(v["quando"])[:16], "%Y-%m-%d %H:%M")
+        giorni = (quando - ora).total_seconds() / 86400.0
+        if giorni < -0.05 or giorni > max_giorni:
+            return None
+        titolo = str(v.get("titolo") or "")
+        testo_pista = titolo.split(" · ")[-1]
+        durata = None
+        for x in v.get("sessioni") or []:
+            if "gara" in str(x.get("tipo") or "").lower():
+                durata = benzina_gara.minuti_da_testo(x.get("durata"))
+        pista_id, nome_pista = None, None
+        for g in reversed(giri):
+            if g.get("pista") and benzina_gara.stessa_pista(testo_pista, g["pista"]):
+                pista_id, nome_pista = g["pista"], g.get("nome_pista")
+                break
+        b = v.get("benzina") or {}
+        return {"nome": titolo.split(" · ")[0] if " · " in titolo else titolo, "quando": str(v["quando"])[:16], "giorni": round(giorni, 1),
+                "durata_min": durata, "litri": b.get("litri"), "auto": b.get("auto"), "nome_auto": b.get("nome_auto"),
+                "pista_testo": testo_pista, "pista": pista_id, "nome_pista": nome_pista}
+    except Exception:
+        return None
+
+
 def _gara_a_breve(gioco, giri):
     """s01: la prima gara del calendario nei prossimi 3 giorni (non fatta) di quel gioco, con pista, durata e benzina se si sa."""
-    import datetime
-    ora = datetime.datetime.now()
+    ora = _ora_ora()
     for v in voci_calendario(gioco):
-        try:
-            if v.get("fatto") or str(v.get("tipo") or "gara").lower() in ("sessione", "prove"):
-                continue
-            quando = datetime.datetime.strptime(str(v["quando"])[:16], "%Y-%m-%d %H:%M")
-            giorni = (quando - ora).total_seconds() / 86400.0
-            if giorni < -0.05 or giorni > 3:
-                continue
-            titolo = str(v.get("titolo") or "")
-            testo_pista = titolo.split(" · ")[-1]
-            durata = None
-            for x in v.get("sessioni") or []:
-                if "gara" in str(x.get("tipo") or "").lower():
-                    durata = benzina_gara.minuti_da_testo(x.get("durata"))
-            pista_id, nome_pista = None, None
-            for g in reversed(giri):
-                if g.get("pista") and benzina_gara.stessa_pista(testo_pista, g["pista"]):
-                    pista_id, nome_pista = g["pista"], g.get("nome_pista")
-                    break
-            b = v.get("benzina") or {}
-            return {"nome": titolo.split(" · ")[0] if " · " in titolo else titolo, "quando": str(v["quando"])[:16], "giorni": round(giorni, 1),
-                    "durata_min": durata, "litri": b.get("litri"), "auto": b.get("auto"), "nome_auto": b.get("nome_auto"),
-                    "pista_testo": testo_pista, "pista": pista_id, "nome_pista": nome_pista}
-        except Exception:
-            continue
+        r = _gara_da_voce(v, ora, giri)
+        if r:
+            return r
     return None
+
+
+def voce_dal_telefono(c):
+    """u01: una lezione o una gara scritta a mano sul telefono (a casa o dalla cartella pc/calendario-telefono). Solo tipi sicuri, testi corti."""
+    tipo = str(c.get("tipo") or "")
+    if tipo not in ("lezione", "gara"):
+        return False
+    q = str(c.get("quando") or "").replace("T", " ")[:16]
+    if not piano._data(q) or len(q) < 16:
+        return False
+    calendario.aggiungi(cartella_dati(), q, str(c.get("titolo") or ("Lezione col coach" if tipo == "lezione" else "Gara online"))[:120], tipo, True,
+                        str(c.get("nota") or "")[:200], giochi.normalizza(c.get("gioco")) or giochi.LMU)
+    return True
+
+
+CARTELLA_CALENDARIO_TELEFONO = "pc/calendario-telefono"      # fuori casa il telefono scrive qui un file per ogni lezione/gara aggiunta a mano
+
+
+def _calendario_dal_telefono(imp):
+    """u01: legge le voci scritte dal telefono fuori casa, le aggiunge al calendario e cancella i file letti. Mai a guida in corso (chi chiama lo garantisce)."""
+    repo, tok = imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp.get("gh_token")
+    if not tok:
+        return
+    try:
+        nomi = [n for n in invio.elenco_cartella(repo, tok, CARTELLA_CALENDARIO_TELEFONO) if n.endswith(".json")]
+    except Exception:
+        return
+    for n in nomi[:10]:
+        try:
+            c = json.loads(invio.leggi_file(repo, tok, CARTELLA_CALENDARIO_TELEFONO + "/" + n) or "{}")
+            voce_dal_telefono(c if isinstance(c, dict) else {})
+        except Exception:
+            scrivi_log("calendario dal telefono: file non letto")
+        invio.elimina_file(repo, tok, CARTELLA_CALENDARIO_TELEFONO + "/" + n)
+
+
+def giorni_giocati(gq=""):
+    """u01: i giorni (AAAA-MM-GG) con almeno un giro, per il piano: un giorno senza giri e' un giorno saltato."""
+    out = set()
+    try:
+        for g in giri_di(gq):
+            if g.get("ts"):
+                out.add(time.strftime("%Y-%m-%d", time.localtime(g["ts"])))
+        for x in debriefing._leggi(cartella_dati(), debriefing.FILE_FATTE, []):
+            if (not gq or x.get("gioco") in (gq, None)) and x.get("giorno"):
+                out.add(x["giorno"])
+    except Exception:
+        pass
+    return out
+
+
+_ORA_PROVA = [None]      # solo per le prove con date finte
+
+
+def _ora_ora():
+    import datetime
+    return _ORA_PROVA[0] or datetime.datetime.now()
+
+
+def piano_dati(gq="", adesso=None):
+    """u01: il calendario dinamico di un gioco. Si ricalcola ogni volta da oggi (nessun arretrato); solo calcoli, mai la rete."""
+    try:
+        gq = giochi.normalizza(gq) or giochi.LMU
+        r = piano.costruisci(voci_calendario(gq), giorni_giocati(gq), piano.carica_prefs(cartella_dati()), adesso or _ora_ora())
+        r["gioco"] = gq
+        return r
+    except Exception:
+        scrivi_log("piano: " + traceback.format_exc().splitlines()[-1])
+        return {"ok": False, "sessioni": [], "note": [], "eventi": [], "prefs": piano.prefs_valide(None)}
 
 
 def scuola_dati(gq=""):
@@ -822,8 +898,9 @@ def focus_coach(gq=""):
     return _focus_cache["f"] or None
 
 
-def foglio_dati(minuti=60, gq=""):
+def foglio_dati(minuti=60, gq="", data_piano=""):
     """s01: foglio di lavoro della fase PRIMA. Solo giri salvati + stato gia' letto + calendario salvato (niente rete, niente IA)."""
+    import datetime
     try:
         st = _lettore.stato()
         gq = giochi.normalizza(gq)
@@ -836,6 +913,26 @@ def foglio_dati(minuti=60, gq=""):
             auto, pista, nome_pista = u.get("auto"), u.get("pista"), u.get("nome_pista")
             gioco = gq or giochi.da_chiavi(auto, pista) or giochi.LMU
         gara = _gara_a_breve(gioco, tutti)
+        sp = None
+        if data_piano:      # u01: l'allenamento del calendario apre il SUO foglio, gia' pronto (pista, auto, focus e benzina di quella gara)
+            sp = piano.voce_del_giorno(piano_dati(gioco), str(data_piano)[:10])
+            if sp and sp.get("evento"):
+                ev = sp["evento"]
+                voce = next((v for v in voci_calendario(gioco) if str(v.get("quando"))[:16] == ev.get("quando") and v.get("titolo") == ev.get("titolo")), None)
+                gp = _gara_da_voce(voce, datetime.datetime(2000, 1, 1), tutti, 10 ** 6) if voce else None
+                if gp:
+                    gp["giorni"] = (datetime.datetime.strptime(gp["quando"], "%Y-%m-%d %H:%M") - _ora_ora()).total_seconds() / 86400.0
+                    gp["giorni"] = round(gp["giorni"], 1)
+                if sp["k"] in ("passo_gara", "qualifica"):
+                    gara = gp
+                elif sp["k"] == "conoscenza" and gp:
+                    gara = None
+                    pista, nome_pista = gp["pista"], gp["nome_pista"] or gp["pista_testo"]
+                    auto = gp["auto"] or auto
+                else:
+                    gara = None
+            else:
+                gara = None
         if gara:
             pista = gara["pista"]
             nome_pista = gara["nome_pista"] or gara["pista_testo"]
@@ -845,7 +942,8 @@ def foglio_dati(minuti=60, gq=""):
                      or (gara or {}).get("nome_auto") or (st.get("nome_auto") if live else "") or "")
         meteo = foglio.meteo_di(st if live else None)
         r = foglio.costruisci(minuti, gioco, auto, nome_auto, pista, nome_pista, mie, meteo, _punto_debole(), gara,
-                             obiettivo_debrief=debriefing.obiettivo_salvato(cartella_dati(), gioco), focus_coach=(scuola_dati(gioco) or {}).get("focus"))
+                             obiettivo_debrief=debriefing.obiettivo_salvato(cartella_dati(), gioco), focus_coach=(scuola_dati(gioco) or {}).get("focus"),
+                             piano=sp if (sp and sp.get("focus")) else None)
         r["live"] = live
         r["briefing"] = foglio.briefing(r)
         return r
@@ -1572,6 +1670,20 @@ def obiettivi_tempo_dati():
     return obiettivo_tempo.lista(cartella_dati(), list(misure().giri), _community(), scrivi=False)
 
 
+def piano_per_telefono():
+    """u01: il piano e il foglio pronto dei prossimi 5 allenamenti, per il telefono fuori casa (copia nei dati privati)."""
+    try:
+        p = piano_dati("")
+        fogli = {}
+        for x in [s for s in p.get("sessioni", []) if s["stato"] != "fatto"][:5]:
+            f = foglio_dati(x["minuti"], p.get("gioco", ""), x["data"])
+            fogli[x["data"]] = {k: v for k, v in f.items() if k != "live"}
+        p["fogli"] = fogli
+        return p
+    except Exception:
+        return None
+
+
 def prepost_telefono():
     """Per il telefono (pagina «Prima e dopo»): obiettivi, ultimo riassunto e il giro guidato delle ultime piste (copia nei dati privati)."""
     piste, viste = [], set()
@@ -1598,7 +1710,7 @@ def prepost_telefono():
                                                           for o in obiettivi_tempo_dati()],
             "riassunto": prepost.riassunto_pronto(r, liv) if r else None, "giri_guidati": giri_g,
             "foglio": {str(m): {k: v for k, v in foglio_dati(m).items() if k != "live"} for m in foglio.TEMPI_SCELTA},
-            "scuola": scuola_dati()}      # s01: foglio di lavoro 30/60/90 min anche fuori casa
+            "scuola": scuola_dati(), "piano": piano_per_telefono()}      # s01: foglio di lavoro 30/60/90 min anche fuori casa
 
 
 # ---------------------------------------------------------------- q30: guida nei menu e nelle gare online
@@ -2525,7 +2637,9 @@ class Gestore(BaseHTTPRequestHandler):
         elif p == "/api/m/guida_faq":       # q30: come si usa Simapex (risposte fisse, versione telefono)
             self._invia(200, json.dumps(guida_faq_dati((q.get("q") or [""])[0][:300], True), ensure_ascii=False), "application/json")
         elif p == "/api/m/foglio":       # s01: foglio di lavoro sul telefono (a casa)
-            self._invia(200, json.dumps(foglio_dati((q.get("minuti") or ["60"])[0], (q.get("gioco") or q.get("g") or [""])[0]), ensure_ascii=False, separators=(",", ":")), "application/json")
+            self._invia(200, json.dumps(foglio_dati((q.get("minuti") or ["60"])[0], (q.get("gioco") or q.get("g") or [""])[0], (q.get("d") or [""])[0]), ensure_ascii=False, separators=(",", ":")), "application/json")
+        elif p == "/api/m/piano":       # u01: calendario dinamico per il telefono (a casa)
+            self._invia(200, json.dumps(piano_dati((q.get("gioco") or q.get("g") or [""])[0]), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/scuola":       # t01: scuola e punteggi per il telefono (a casa)
             self._invia(200, json.dumps(scuola_dati((q.get("g") or [""])[0]), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/debriefing":       # s03: i 3 punti dell'ultima sessione per il telefono (a casa)
@@ -2581,6 +2695,21 @@ class Gestore(BaseHTTPRequestHandler):
             try:
                 c = self._corpo_json()
                 self._invia(200, json.dumps(telecomando_tasto(str((c or {}).get("codice") or "")), ensure_ascii=False), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path in ("/api/m/piano", "/api/m/calendario"):      # u01: dal telefono a casa: preferenze e nuove voci (lezione, gara)
+            try:
+                c = self._corpo_json() if int(self.headers.get("Content-Length") or 0) <= 4000 else {}
+                c = c if isinstance(c, dict) else {}
+                if self.path == "/api/m/piano":
+                    if isinstance(c.get("prefs"), dict):
+                        piano.salva_prefs(cartella_dati(), c["prefs"])
+                elif c.get("azione") == "aggiungi":
+                    voce_dal_telefono(c)
+                elif c.get("azione") == "togli":
+                    calendario.togli(cartella_dati(), c.get("id"))
+                self._invia(200, json.dumps(piano_dati(giochi.normalizza(c.get("gioco"))), ensure_ascii=False, separators=(",", ":")), "application/json")
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False}), "application/json")
@@ -2750,7 +2879,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js", "/guida.js", "/sessgioco.js", "/sessione.js", "/scuola.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js", "/guida.js", "/sessgioco.js", "/sessione.js", "/scuola.js", "/piano.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -2929,10 +3058,12 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps(scuola_dati(gioco_da(self.path)), ensure_ascii=False), "application/json")
             elif self.path.startswith("/api/debriefing"):      # s03: i 3 punti dell'ultima sessione
                 self._invia(200, json.dumps(debriefing_dati(), ensure_ascii=False), "application/json")
-            elif self.path.startswith("/api/foglio"):      # s01: foglio di lavoro (?minuti=30|60|90&g=gioco)
+            elif self.path.startswith("/api/foglio"):      # s01: foglio di lavoro (?minuti=30|60|90&g=gioco&d=AAAA-MM-GG per un allenamento del calendario)
                 from urllib.parse import parse_qs, urlparse
                 q = parse_qs(urlparse(self.path).query)
-                self._invia(200, json.dumps(foglio_dati((q.get("minuti") or ["60"])[0], (q.get("g") or [""])[0]), ensure_ascii=False), "application/json")
+                self._invia(200, json.dumps(foglio_dati((q.get("minuti") or ["60"])[0], (q.get("g") or [""])[0], (q.get("d") or [""])[0]), ensure_ascii=False), "application/json")
+            elif self.path.startswith("/api/piano"):      # u01: calendario dinamico (?g=gioco)
+                self._invia(200, json.dumps(piano_dati(gioco_da(self.path)), ensure_ascii=False), "application/json")
             elif self.path.startswith("/api/assegnati"):
                 self._invia(200, json.dumps({"ok": True, "assegnati": carica_impostazioni().get("assegnati", {})}), "application/json")
             elif self.path.startswith("/api/richieste"):
@@ -3297,6 +3428,15 @@ class Gestore(BaseHTTPRequestHandler):
                 d = self._corpo_json()
                 gare_giochi.segna_iscritto(cartella_dati(), re.sub(r"\D", "", str(d.get("id", "")))[:12], bool(d.get("si")))
                 self._invia(200, json.dumps({"ok": True}), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
+                self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/piano":      # u01: giorni e orari preferiti
+            try:
+                d = self._corpo_json()
+                if isinstance(d, dict) and isinstance(d.get("prefs"), dict):
+                    piano.salva_prefs(cartella_dati(), d["prefs"])
+                self._invia(200, json.dumps(piano_dati(giochi.normalizza((d or {}).get("gioco"))), ensure_ascii=False), "application/json")
             except Exception:
                 scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False}), "application/json")
@@ -3676,7 +3816,7 @@ class GestoreRete(Gestore):
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
               "/api/coach", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
-               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/tasto", "/api/m/cruscotto", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid", "/api/gara-link")
+               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/tasto", "/api/m/cruscotto", "/api/m/piano", "/api/m/calendario", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid", "/api/gara-link")
 
     def _controlla(self, metodo):
         from urllib.parse import parse_qs, urlparse
@@ -3709,7 +3849,7 @@ class GestoreRete(Gestore):
         if not (u.path in ok if metodo == "POST" else any(u.path == x or u.path.startswith(x) for x in ok)):
             self._invia(403, "non permesso", "text/plain")
             return False
-        if metodo == "POST" and u.path.startswith("/api/m/") and u.path not in ("/api/m/vista", "/api/m/uso", "/api/m/tasto", "/api/m/cruscotto"):
+        if metodo == "POST" and u.path.startswith("/api/m/") and u.path not in ("/api/m/vista", "/api/m/uso", "/api/m/tasto", "/api/m/cruscotto", "/api/m/piano", "/api/m/calendario"):
             self._invia(403, "non permesso", "text/plain")
             return False
         if ip not in _rete["visti"]:
@@ -4096,6 +4236,7 @@ def _invio_telefono():
                 continue
             _invio_rete(imp, rete_stato)
             if not in_pista_ora():
+                _calendario_dal_telefono(imp)      # u01: lezioni e gare scritte a mano sul telefono fuori casa
                 _gare_dal_telefono(imp)      # q22: gare condivise dal telefono (menu Condividi) e controllo leggero degli orari
             _invio_consulta(imp, ultima_consulta)
             _invio_giri(imp, giri_mandati)

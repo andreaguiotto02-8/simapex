@@ -1,7 +1,7 @@
 "use strict";
 /* s01 «Sessione»: Prima / In pista / Dopo. Prima = Foglio di lavoro (leggibile in 2 minuti), calcolato dal programma sui giri salvati.
    In pista e Dopo riusano le schermate che c'erano gia'. Mai niente di pesante: il foglio si calcola solo quando lo apri. */
-const SF={min:60,fase:"prima",d:null,t:0};
+const SF={min:60,fase:"prima",d:null,t:0,data:null};      /* data = allenamento del calendario (u01) di cui si apre il foglio */
 try{SF.min=+localStorage.getItem("simapex_sess_min")||60}catch(e){}      /* la fase NON si ricorda: aprendo Simapex si parte sempre da «Prima» */
 if(![30,60,90].includes(SF.min))SF.min=60;
 if(!["prima","pista","dopo"].includes(SF.fase))SF.fase="prima";
@@ -11,6 +11,7 @@ function sfFoglioHtml(f){
  const c=f.carburante||{};
  const riga=(k,v)=>'<div class="fRiga"><span class="fK">'+sfE(k)+'</span><span class="fV">'+v+'</span></div>';
  let h='<div class="card foglio"><div class="fTesta"><h2>Foglio di lavoro</h2><span class="mu">'+sfE(f.gioco)+'</span></div>';
+ if(f.piano)h+='<div class="fGara">Dal calendario: <b>'+sfE(f.piano.titolo)+'</b>. '+sfE(f.piano.motivo||"")+'</div>';
  if(f.gara)h+='<div class="fGara">Gara a breve: <b>'+sfE(f.gara.nome||"")+'</b> ('+sfE(f.gara.quando||"")+'). Il foglio prepara quella gara.</div>';
  h+=riga("Auto",'<b>'+sfE(f.auto)+'</b>')+riga("Pista",'<b>'+sfE(f.pista)+'</b>')+riga("Meteo",sfE(f.meteo))+riga("Da impostare nel gioco",sfE(f.imposta))+
    riga("Carburante",'<b>'+sfE(c.testo)+'</b><br><span class="mu">'+sfE(c.base||"")+'</span>')+riga("Gomme",'<b>'+sfE(f.gomme)+'</b>');
@@ -22,11 +23,11 @@ function sfFoglioHtml(f){
 function sfDisegna(){
  const el=$("sessPrima");if(!el)return;
  const sc='<div class="fTempo" role="group" aria-label="Quanto tempo hai">'+[30,60,90].map(m=>'<button data-min="'+m+'" class="'+(m===SF.min?"on":"")+'" aria-pressed="'+(m===SF.min)+'">'+m+' minuti</button>').join("")+'</div>';
- el.innerHTML='<div class="card fScelta"><b>Quanto tempo hai?</b>'+sc+'</div><div id="fOra">'+(SF.d?sfFoglioHtml(SF.d):'<div class="card">Preparo il foglio...</div>')+'</div>'+
+ el.innerHTML=(SF.data?'<div class="card fCal">Allenamento del calendario: <b>'+sfE(SF.data)+'</b> <button id="fCalOggi">Foglio di oggi</button></div>':'')+'<div class="card fScelta"><b>Quanto tempo hai?</b>'+sc+'</div><div id="fOra">'+(SF.d?sfFoglioHtml(SF.d):'<div class="card">Preparo il foglio...</div>')+'</div>'+
   '<div class="card fBrief"><button class="pri grande" id="fBrief">Briefing a voce (3 frasi)</button><span class="mu" id="fBriefTxt"></span></div>'}
 async function sfCarica(forza){
  if(!forza&&SF.d&&Date.now()-SF.t<8000)return;
- try{const j=await api("/api/foglio?minuti="+SF.min+(GSEL?"&g="+encodeURIComponent(GSEL):""));SF.d=j;SF.t=Date.now();
+ try{const j=await api("/api/foglio?minuti="+SF.min+(GSEL?"&g="+encodeURIComponent(GSEL):"")+(SF.data?"&d="+encodeURIComponent(SF.data):""));SF.d=j;SF.t=Date.now();
   const o=$("fOra");if(o&&SF.fase==="prima")o.innerHTML=sfFoglioHtml(j)}catch(e){const o=$("fOra");if(o)o.innerHTML=sfFoglioHtml(null)}}
 /* s03: Dopo = Debriefing in 3 punti (dai giri veri, calcolato a fine sessione: qui si legge soltanto) */
 const DB={d:null,t:0};
@@ -51,6 +52,7 @@ async function sfBriefing(){
  catch(e){if(t)t.textContent="Non riesco a leggere il foglio adesso."}}
 $("s-sessione").addEventListener("click",e=>{
  const f=e.target.closest(".fase");if(f){sfFase(f.dataset.fase);return}
+ if(e.target.closest("#fCalOggi")){SF.data=null;SF.d=null;sfDisegna();sfCarica(true);return}
  const m=e.target.closest("button[data-min]");if(m){SF.min=+m.dataset.min;try{localStorage.setItem("simapex_sess_min",String(SF.min))}catch(x){}SF.d=null;sfDisegna();sfCarica(true);return}
  const v=e.target.closest("button[data-vai]");if(v){vai(v.dataset.vai);return}
  const dv=e.target.closest("button[data-dbvoce]");if(dv){if(DB.d&&DB.d.debrief){try{parla(null,DB.d.debrief.voce,0,true)}catch(x){}}return}
