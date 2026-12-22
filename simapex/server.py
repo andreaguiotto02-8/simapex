@@ -181,7 +181,7 @@ def _pulisci_richieste(lista):
                         "passi": [str(p)[:300] for p in (r.get("passi") or [])][:8]})
         except Exception:
             continue
-    return out[:5]
+    return out[:10]
 
 
 def _risposta_breve(rid, x):
