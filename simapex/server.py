@@ -14,7 +14,7 @@ from . import squadra, aggiorna, analisi, assistente, assistente_f1, claude_api,
 from . import sessioni_gioco, benzina_gara, circuito, classi, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
-from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
+from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, garage, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
 from . import debriefing
@@ -562,6 +562,15 @@ _blocco = {"t": 0.0, "ruota": None}
 
 _analisi = [None]
 _squadra = [None]
+
+
+def dati_garage():
+    """v01: guida del volante e storico delle modifiche (il calcolo del FOV è nel browser, stessa formula di garage.calcola)."""
+    try:
+        storico = box_squadra().storico_garage()
+    except Exception:
+        storico = []
+    return {"guida": garage.guida_g29(), "storico": storico}
 
 
 def box_squadra():
@@ -2308,6 +2317,7 @@ def consulta_ora():
                                                    nota_giochi=nota_dati(cartella_dati()), profilo=profilo_ora(), allenamento=allena)
         _cache_consulta["d"]["allenamento_schede"] = allenamento.SCHEDE      # le schede brevi con il disegno, una volta sola
         try:      # «Setup ai box» (0.79): l'ultimo setup di ogni gioco, da guardare sul telefono anche a PC spento
+            _cache_consulta["d"]["garage"] = dati_garage()
             _cache_consulta["d"]["setup_box"] = {gg: box_squadra().scheda_box(gg) for gg in giochi.GIOCHI}
         except Exception:
             pass
@@ -2871,6 +2881,8 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"righe": lezione.righe_con_giri(cartella_dati(), nome, registro_stile().giri) or []}), "application/json")
             elif self.path.startswith("/api/lezione"):
                 self._invia(200, json.dumps(vista_lezioni()), "application/json")
+            elif self.path.startswith("/api/garage"):
+                self._invia(200, json.dumps(dati_garage()), "application/json")
             elif self.path.startswith("/api/dafare"):
                 self._invia(200, json.dumps(vista_squadra(gioco_da(self.path))), "application/json")
             elif self.path.startswith("/api/allenamento"):
@@ -2879,7 +2891,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js", "/guida.js", "/sessgioco.js", "/sessione.js", "/scuola.js", "/piano.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js", "/guida.js", "/sessgioco.js", "/sessione.js", "/scuola.js", "/piano.js", "/garage.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -3814,7 +3826,7 @@ class GestoreRete(Gestore):
     locale = False
     LIBERI = ("/m", "/m/", "/m/manifest.json", "/m/icona-192.png", "/m/icona-512.png", "/api/m/ping", "/confronto.js", "/m/confronto.js", "/favicon.ico")
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
-              "/api/coach", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
+              "/api/coach", "/api/garage", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
                "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/tasto", "/api/m/cruscotto", "/api/m/piano", "/api/m/calendario", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid", "/api/gara-link")
 

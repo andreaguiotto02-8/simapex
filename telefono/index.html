@@ -134,6 +134,7 @@ nav.barra .tab .badge{position:absolute;top:4px;left:calc(50% + 6px)}.badge.n::a
 .sgsp,.sgln{display:inline-block;padding:0 .55em;border-radius:99px;font-size:12px;font-weight:700;line-height:1.6;border:1px solid}
 .sgsp{background:var(--ko-bg);border-color:var(--ko-line);color:var(--ko-tx)}.sgln{background:var(--pill);border-color:var(--line);color:var(--mu)}
 .sgg{border-top:1px solid var(--line);padding:2px 0}.sgg:first-of-type{border-top:0}.sgx{font-size:13px;margin:-2px 0 4px;font-variant-numeric:tabular-nums}
+.gtR{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gtR label{display:flex;flex-direction:column;font-size:.85em;min-width:0}.gtR input,.gtR select{width:100%;min-width:0;box-sizing:border-box;font-size:16px}.gtT{display:grid;grid-template-columns:auto 1fr;gap:4px 10px}.gtB{display:flex;gap:8px}.gtB button{flex:1}.gtL{padding-left:1.1em}
 </style></head><body>
 <header class="top"><div class="testa"><button class="ind" id="indietro" aria-label="Indietro" hidden>←</button><h1 id="titolo">Home</h1><span class="pill" id="col" hidden></span></div>
 <div class="gsel" id="gsel" role="group" aria-label="Gioco: tutto quello che vedi è di questo gioco"><button data-g="Le Mans Ultimate" aria-pressed="false">LMU</button><button data-g="ACC" aria-pressed="false">ACC</button><button data-g="F1 25" aria-pressed="false">F1 25</button></div></header>
@@ -546,8 +547,41 @@ function spunteDi(id){const v=spunte()[id];return Array.isArray(v)?v:[]}
 function salvaSpunte(id,v){const o=spunte();delete o[id];o[id]=v;const k=Object.keys(o);k.slice(0,Math.max(0,k.length-12)).forEach(x=>delete o[x]);scrivo('sx_spunte',JSON.stringify(o))}
 function tesseraSetupBox(G){const x=schedaBox(G);if(!x||x.stato!=='da_fare'||!x.righe.length)return'';const n=x.righe.length,f=spunteDi(x.id).length;
  return`<button class="tessera sbx" data-go="setupbox">${svg('setup')}<span>Setup ai box<small>${f>=n?'Tutte fatte ✓':(f?f+' di '+n+' fatte':n+(n===1?' modifica da fare':' modifiche da fare'))}</small></span></button>`}
+/* v01 Garage: campo visivo, guida del volante G29, storico delle modifiche. Stessa formula di simapex/garage.py (provata in tests/test_v01_garage.py). */
+const G_FORM={'16:9':[16,9],'16:10':[16,10],'21:9':[21,9],'32:9':[32,9],'4:3':[4,3]};
+function gFov(diag,formato,dist,n){diag=+diag;dist=+dist;n=+n;const f=G_FORM[formato];
+ if(!f||!(diag>=10&&diag<=100)||!(dist>=20&&dist<=300)||![1,2,3].includes(n))return null;
+ const k=diag*2.54/Math.hypot(f[0],f[1]),w=f[0]*k,h=f[1]*k,ang=l=>Math.atan(l/(2*dist))*360/Math.PI,v=ang(h),o=ang(w)*n,p=(o-77)/2,cl=(x,a,b)=>Math.max(a,Math.min(b,x)),r=Math.round;
+ return{lmu:r(cl(v,10,100)),acc:r(cl(v,10,120)),f1:r(cl(p,-20,20)),f1_fuori:p<-20||p>20,n:n}}
+let G_PASSO=0,G_DATI=null,G_CHIESTO=false;
+function garageDati(){return(CONS&&CONS.garage)||G_DATI||{}}
+function garageCarica(){if(G_CHIESTO||(CONS&&CONS.garage)||!SUL_PC)return;G_CHIESTO=true;fetch('/api/garage').then(r=>r.json()).then(j=>{G_DATI=j;const el=$('s-setupbox');if(el&&el.dataset.h){el.dataset.h='';disegnaSetupBox()}}).catch(()=>{G_CHIESTO=false})}
+function garageT(){const g=garageDati(),P=g.guida||[],S=g.storico||[],fatti=JSON.parse(leggo('sx_g29','[]')),op=(l)=>l.map(x=>'<option>'+x+'</option>').join('');
+ let h=`<div class="card"><h2>Campo visivo (FOV)</h2><p class="mu">Scrivi lo schermo e dove siedi: ti dico il numero per ogni gioco.</p>
+  <div class="gtR"><label>Diagonale (pollici)<input type="number" inputmode="decimal" id="gtDiag" value="27"></label><label>Formato<select id="gtForm">${op(Object.keys(G_FORM))}</select></label>
+  <label>Occhi-schermo (cm)<input type="number" inputmode="numeric" id="gtDist" value="70"></label><label>Schermi<select id="gtN">${op([1,2,3])}</select></label></div>
+  <div id="gtRis"></div><p class="mu">Formula: angolo = 2 · arctan(lato / (2 · distanza)); con l’altezza è il verticale, con la larghezza l’orizzontale (×3 con tre schermi).</p></div>`;
+ if(P.length){const i=Math.min(G_PASSO,P.length-1),p=P[i];
+  h+=`<div class="card"><h2>Volante G29 · passo ${i+1} di ${P.length}: ${esc(p.titolo)}</h2><p>${esc(p.testo)}</p><p class="mu"><b>Dove:</b> ${esc(p.dove)}</p><p class="mu"><b>Prova:</b> ${esc(p.prova)}</p>
+   ${p.telemetria?'<p class="mu">Il controllo del freno dal vivo si fa dal PC (schermata Garage).</p>':''}
+   <div class="gtB"><button data-gtp="-1"${i?'':' disabled'}>‹ Indietro</button><button class="largo" data-gtp="ok">${fatti.includes(p.id)?'✓ Fatto':'Fatto'}</button></div>
+   <p class="mu">${P.map((q,k)=>(fatti.includes(q.id)?'✓ ':(k===i?'● ':'○ '))+esc(q.titolo)).join(' · ')}</p></div>`}
+ h+=`<div class="card"><h2>Cosa hai già cambiato</h2>${S.length?'<ul class="gtL">'+S.map(x=>`<li>${esc(x.quando)} · ${esc(bello(x.auto))} · ${esc(bello(x.pista))}: ${x.modifiche.map(y=>esc(y.cosa)+(y.perche?' ('+esc(y.perche)+')':'')).join('; ')} — <b>${esc(x.risultato)}</b></li>`).join('')+'</ul>':'<p class="mu">Ancora nessuna modifica: dopo la prima sessione con un setup cambiato, qui vedi se ha tenuto o se sei tornato indietro.</p>'}</div>`;
+ return h}
+function garageCalcola(){const r=$('gtRis');if(!r)return;const f=gFov($('gtDiag').value,$('gtForm').value,$('gtDist').value,$('gtN').value);
+ if(!f){r.innerHTML='<p class="mu">Controlla i numeri (diagonale 10-100, distanza 20-300 cm).</p>';return}
+ scrivo('sx_fov',JSON.stringify({d:$('gtDiag').value,f:$('gtForm').value,s:$('gtDist').value,n:$('gtN').value}));
+ r.innerHTML=`<div class="gtT"><span>Le Mans Ultimate</span><b>${f.lmu}° verticale</b><span>ACC</span><b>${f.acc}° verticale</b><span>F1 25</span><b>${f.f1} (scala del gioco, -20…+20)</b></div>
+  <p class="mu">F1 25 non usa i gradi: è una stima della comunità (0 = 77° orizzontali, 2° a passo), non di EA. Provalo e correggilo a occhio.${f.f1_fuori?' Era fuori scala: ho messo il limite.':''}${f.n>1?' Con '+f.n+' schermi vale il verticale di UNO schermo.':''}</p>`}
+function garageInit(){const el=$('s-setupbox');if(!el||!$('gtDiag'))return;garageCarica();
+ if(el.dataset.gi!==el.dataset.h){try{const p=JSON.parse(leggo('sx_fov','null'));if(p){$('gtDiag').value=p.d;$('gtForm').value=p.f;$('gtDist').value=p.s;$('gtN').value=p.n}}catch(e){}el.dataset.gi=el.dataset.h}
+ garageCalcola()}
+document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#gtDiag,#gtForm,#gtDist,#gtN'))garageCalcola()});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-gtp]');if(!b)return;const P=garageDati().guida||[],a=b.dataset.gtp;
+ if(a==='ok'){const f=JSON.parse(leggo('sx_g29','[]')),id=P[G_PASSO]&&P[G_PASSO].id;if(id&&!f.includes(id))f.push(id);scrivo('sx_g29',JSON.stringify(f));if(G_PASSO<P.length-1)G_PASSO++}else G_PASSO=Math.max(0,G_PASSO+(+a));
+ $('s-setupbox').dataset.h='';disegnaSetupBox()});
 function disegnaSetupBox(){const el=$('s-setupbox');if(!el)return;const G=giocoOra(),x=schedaBox(G);
- if(!x||!x.righe.length){metti(el,vuoto('setup','Nessuna modifica al setup di '+esc(nomeGioco(G))+'.','Quando l’ingegnere prepara un setup nuovo ai box, qui trovi la lista da fare con calma.',SUL_PC?'Aggiorna':'Aggiorna adesso','data-az="'+(SUL_PC?'riprova':'aggiorna')+'"'));return}
+ if(!x||!x.righe.length){metti(el,vuoto('setup','Nessuna modifica al setup di '+esc(nomeGioco(G))+'.','Quando l’ingegnere prepara un setup nuovo ai box, qui trovi la lista da fare con calma.',SUL_PC?'Aggiorna':'Aggiorna adesso','data-az="'+(SUL_PC?'riprova':'aggiorna')+'"')+garageT());garageInit();return}
  const ok=spunteDi(x.id),n=x.righe.length,f=ok.length;
  let h=`<div class="card"><div class="mu">${esc(x.gioco)} · ${esc(bello(x.auto))}${x.quando?' · '+esc(x.quando):''}</div><h2 style="margin:4px 0">${esc(bello(x.pista))}</h2>
   <div class="mu">${x.stato==='da_fare'?'Da fare ai box':'Già fatto: setup in uso'}${x.nome?' · '+esc(x.nome):''}</div>
@@ -559,7 +593,7 @@ function disegnaSetupBox(){const el=$('s-setupbox');if(!el)return;const G=giocoO
   <span class="sbv">${r.prima?esc(r.prima)+' → ':''}<b>${esc(r.nuovo)}</b></span>${r.motivo?`<small>${esc(r.motivo)}</small>`:''}${r.gia_nel_file?'<small>Già scritta nel file: controlla solo.</small>':r.volante?'<small>Dal volante.</small>':''}</span></label>`).join('');
  if(x.stato==='da_fare'&&x.salva&&x.gioco!=='ACC')h+=`<div class="card sbr"><span>${x.sovrascrive?'Poi salva SOPRA, stesso nome':'Poi salva con NOME NUOVO'}</span><b>${esc(x.salva)}</b></div>`;
  if(f)h+='<button class="largo" data-sbazzera="1">Togli le spunte</button>';
- metti(el,h)}
+ metti(el,h+garageT());garageInit()}
 function clicSetupBox(e){const c=e.target.closest('input[data-sb]'),b=e.target.closest('button[data-sbazzera]'),x=schedaBox(giocoOra());if(!x)return;
  if(b){salvaSpunte(x.id,[]);Uso.tasto('setupbox-azzera');disegnaSetupBox();return}if(!c)return;
  const i=+c.dataset.sb;let v=spunteDi(x.id).filter(n=>n!==i);if(c.checked)v.push(i);salvaSpunte(x.id,v);Uso.tasto('setupbox-spunta');

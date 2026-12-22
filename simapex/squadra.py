@@ -1240,6 +1240,31 @@ class Squadra:
                     break
             return out
 
+    def storico_garage(self, massimo=15):
+        """v01: lo storico delle modifiche di tutte le auto e piste, dalla più recente (per la schermata Garage)."""
+        with self._l:
+            tutti = []
+            for chiave, c in (self.d.get("combo") or {}).items():
+                parti = chiave.split("|")
+                if len(parti) != 3:
+                    continue
+                for p in (c or {}).get("passi") or []:
+                    if not p.get("modifiche"):
+                        continue
+                    tutti.append({"gioco": parti[0], "auto": parti[1], "pista": parti[2], "quando": p.get("quando", ""), "nome": p.get("nome", ""),
+                                  "modifiche": [{"cosa": "%s: %s" % (m.get("voce", ""), m.get("nuovo", "")),
+                                                 "perche": m.get("perche") or m.get("motivo") or ""} for m in p["modifiche"]],
+                                  "risultato": ing_setup.risultato(p.get("esito"), p.get("ritorno"))})
+            def quando(x):      # «20/12 10:00» -> (mese, giorno, ora); la data non ha l'anno, quindi vale l'ordine dentro l'anno
+                try:
+                    g, resto = x["quando"].split("/", 1)
+                    m, ora = resto.split(" ", 1)
+                    return (int(m), int(g), ora)
+                except ValueError:
+                    return (0, 0, "")
+            tutti.sort(key=quando, reverse=True)
+            return tutti[:massimo]
+
     @staticmethod
     def _problemi_uniti(diag, segnalazioni):
         """Telemetria + segnalazioni del pilota in un'unica lista di problemi, con chi li ha visti: «dati», «tu», «tu e i dati»."""

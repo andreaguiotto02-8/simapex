@@ -412,3 +412,8 @@ nav#nav .arch{opacity:.9}nav#nav button.arch{font-size:.95em}
 /* u01 calendario dinamico */
 .cdS{margin:.4em 0}.cdS.fatto{opacity:.7}.cdNota{background:var(--ac-bg);border:1px solid var(--ac);border-radius:10px;padding:.5em .8em;margin:.3em 0}
 .cdRiga{display:flex;flex-wrap:wrap;gap:.5em .9em;align-items:center;margin:.5em 0}.cdG{white-space:nowrap}.cdAgg{flex-wrap:wrap;gap:.5em}.fCal{display:flex;gap:.6em;align-items:center;flex-wrap:wrap}
+
+/* v01 Garage */
+.gaBox{display:grid;gap:.7em;margin-bottom:.8em}.gaR{flex-wrap:wrap;gap:.6em}.gaR label{display:flex;flex-direction:column;font-size:.9em}.gaRis table td{padding:.2em .6em .2em 0}
+.gaBar{height:.9em;background:var(--line);border-radius:.5em;overflow:hidden;margin:.4em 0}.gaBar i{display:block;height:100%;width:0;background:var(--ok,#2ecc71)}
+@media(max-width:640px){.gaR label{flex:1 1 40%}}

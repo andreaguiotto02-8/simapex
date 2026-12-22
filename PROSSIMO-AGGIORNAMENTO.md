@@ -189,3 +189,17 @@ Si pubblica una volta sola, a fine rifacimento (w01, come 1.0.0). Creato da `mai
 - Telefono vero: la parte del telefono (piano, aggiungi lezione/gara, foglio per data) è solo controllata come codice (`node --check`) e dai test del server; non è stata aperta in un browser a 390 px con il PC vero.
 - Fuori casa: scrittura/lettura di `pc/calendario-telefono/` e di `piano` in `pc/prepost.json` con GitHub vero. Con Google Calendar il piano non scrive niente (solo le gare, come prima).
 - Il PC non scrive le sessioni di allenamento in Google Calendar: non richiesto.
+
+## Tappa 5 «Garage» (v01, 22/12, fatto; NON pubblicata): campo visivo, volante G29, storico setup
+
+### Cosa fa (PC: `simapex/web/garage.js` nella schermata Garage; telefono: «Garage» = `setupbox`, funzioni `garage*` in `telefono/index.html`; dati: `simapex/garage.py`, `/api/garage`, `consulta.garage`)
+- **Campo visivo (FOV)**: diagonale, formato (16:9, 16:10, 21:9, 32:9, 4:3), distanza occhi-schermo in cm, numero di schermi (1-3). Formula: angolo = 2·arctan(lato / 2·distanza); altezza = verticale, larghezza = orizzontale (×3 con tre schermi, il verticale resta quello di UNO schermo). Risultato: **LMU** gradi verticali (10-100), **ACC** gradi verticali (10-120), **F1 25** scala del gioco -20…+20.
+- **F1 25 non è in gradi**: EA non pubblica la conversione. Uso la misura della comunità (0 = 77° orizzontali, 2° per passo) con fonte nel codice (`garage.py`); un altro sito dice che F1 24/25 usano il verticale raddoppiato, quindi il numero è dichiarato «stima da provare». Non ho potuto leggere le pagine dal PC: la fonte è quella del risultato di ricerca.
+- **Guida G29 a passi** (una schermata per passo, «Fatto» avanza, i passi fatti restano segnati): gradi di sterzo (900° in G HUB, rotazione per auto nel gioco), freno (linearità, zona morta, forza 100%), forza del volante. Freno **con la telemetria sul PC**: legge `ST.freno` dal vivo, ricorda massimo e minimo e dice se il 100% viene letto (`garage.freno_verdetto`, stessi numeri in JS). Forza del volante: **a sensazione** (nessun dato di saturazione nelle telemetrie lette). La tabella comandi del volante non è stata toccata.
+- **Storico setup nel Garage**: `Squadra.storico_garage` (tutte le auto/piste, dalla più recente, tenuta / tornata indietro / da vedere), anche sul telefono.
+- Prove: `tests/test_v01_garage.py` (18; formula Python = JS del PC = JS del telefono, controllata con node). Suite intera 752 verdi. Chrome vero `.lavoro/prova/v01_srv.py` + `v01_chrome.mjs` a 1280 e 390 px (26 controlli, nessuno scorrimento laterale).
+
+### Non provato (v01)
+- Il FOV di F1 25 nel gioco vero (numero da confrontare a occhio); i valori dei cursori LMU/ACC dal gioco vero (menu e intervalli presi da guide online).
+- Il freno con il G29 vero: provato con valori finti (0%, 87%, 100%).
+- Sul telefono il controllo del freno dal vivo non c'è (si fa dal PC).
