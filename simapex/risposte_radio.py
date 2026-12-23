@@ -415,7 +415,7 @@ def r_rientro(d):
 
 def r_meteo(d):
     parti = []
-    if d.get("meteo"):
+    if d.get("meteo") and isinstance(d["meteo"], str):     # b02: per LMU e ACC «meteo» e' un insieme di campi, non una frase
         parti.append(str(d["meteo"]).capitalize())
     elif d.get("pioggia") is not None:
         parti.append("Pioggia" if d["pioggia"] > 0.05 else "Asciutto")

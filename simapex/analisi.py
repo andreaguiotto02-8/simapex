@@ -5,7 +5,7 @@ import json
 import os
 import time
 
-from . import consigli_live, lmu_estesi
+from . import acc_estesi, consigli_live, lmu_estesi
 from .stile import ruota_bloccata
 
 TENUTI = 300
@@ -191,6 +191,7 @@ class Analisi:
         self.fuori4, self.limiti, self.urto, self.annullato = False, False, False, False
         self.dove = {}            # c01: dove (0..1 sul giro) e' successo il primo problema di ogni tipo: «Track limits, curva 9»
         self.lim0, self.urto0 = d.get("limiti_pista_passi"), d.get("impatto_et")
+        self.danno0, self.pen0, self.taglio0 = d.get("danno_totale"), d.get("penalita_tempo_s"), d.get("penalita_taglio")      # b02 (ACC)
 
     def _salva(self):
         try:
@@ -309,6 +310,15 @@ class Analisi:
         if isinstance(p, int) and isinstance(self.lim0, int) and p > self.lim0:
             self.limiti = True
             ricorda("limiti")
+        # b02 (ACC): taglio dei limiti = penalita' di tempo che sale o penalita' di taglio in corso; urto = danno totale che sale
+        pt = d.get("penalita_tempo_s")
+        if (d.get("penalita_taglio") and self.taglio0 is False) or (isinstance(pt, (int, float)) and isinstance(self.pen0, (int, float)) and pt > self.pen0):
+            self.limiti = True
+            ricorda("limiti")
+        dt = d.get("danno_totale")
+        if isinstance(dt, (int, float)) and isinstance(self.danno0, (int, float)) and dt - self.danno0 >= acc_estesi.SOGLIA_DANNO:
+            self.urto = True
+            ricorda("incidente")
         et, forza = d.get("impatto_et"), d.get("impatto_forza")
         if et and forza and forza >= lmu_estesi.SOGLIA_IMPATTO and (self.urto0 is None or et > self.urto0):
             self.urto = True

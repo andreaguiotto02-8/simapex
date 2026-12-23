@@ -61,10 +61,11 @@ def meteo_di(d):
     """d = stato del gioco: {meteo, pioggia, temp_aria, temp_asfalto}. Ritorna {testo, bagnato, temp_pista, temp_aria}."""
     d = d or {}
     pioggia = d.get("pioggia")
-    bagnato = bool(pioggia is not None and pioggia > 0.05) or "piogg" in _s(d.get("meteo")).lower()
+    testo = d.get("meteo") if isinstance(d.get("meteo"), str) else ""      # b02: per LMU e ACC «meteo» e' un insieme di campi, non una frase
+    bagnato = bool(pioggia is not None and pioggia > 0.05) or "piogg" in _s(testo).lower()
     parti = []
-    if d.get("meteo"):
-        parti.append(_s(d["meteo"]).capitalize())
+    if testo:
+        parti.append(_s(testo).capitalize())
     elif pioggia is not None:
         parti.append("Pioggia" if bagnato else "Asciutto")
     tp, ta = d.get("temp_asfalto"), d.get("temp_aria")

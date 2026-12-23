@@ -2,6 +2,9 @@
 """Lettura della telemetria di ACC (memoria condivisa, solo lettura)."""
 import struct
 import sys
+import time
+
+from . import acc_estesi
 
 NOMI_PAGINE = {
     "physics": "Local\\acpmf_physics",
@@ -9,7 +12,10 @@ NOMI_PAGINE = {
     "static": "Local\\acpmf_static",
 }
 BYTE_LETTI = 512
-BYTE_PAGINA = {"physics": 512, "graphics": 1420, "static": 256}
+# b02: pagine INTERE (documento ufficiale ACC 1.8.12): physics 800, graphics 1588, static 820 byte.
+# La vista della memoria e' sempre arrotondata a 4096 byte: leggere queste lunghezze non esce mai dalla pagina.
+BYTE_PAGINA = {"physics": acc_estesi.N_FIS, "graphics": acc_estesi.N_GRA, "static": acc_estesi.N_STA}
+INTERVALLO_STATICA = 5.0     # la pagina static non cambia mai durante la sessione: si rilegge ogni 5 secondi
 STATI = {0: "spento", 1: "replay", 2: "in pista", 3: "pausa"}
 
 
@@ -177,6 +183,8 @@ def decodifica_static(b):
 class Lettore:
     def __init__(self, leggi_pagina=None):
         self._leggi = leggi_pagina or leggi_pagina_windows
+        self._traccia = acc_estesi.Tracciatore()
+        self._statica, self._t_statica = None, 0.0
 
     def stato(self):
         out = {"collegato": False}
@@ -192,9 +200,19 @@ class Lettore:
                 out.update(decodifica_graphics(grafica))
             if out.get("_altri") is not None:
                 out["vicini"] = calcola_vicini(out.get("coordinate"), out.get("vettore_vel"), out.pop("_altri"))
-            statica = self._leggi("static")
+            ora = time.monotonic()
+            if self._statica is None or ora - self._t_statica >= INTERVALLO_STATICA:
+                self._statica, self._t_statica = self._leggi("static"), ora
+            statica = self._statica
             if statica and len(statica) >= 200:
                 out.update(decodifica_static(statica))
+            try:                      # b02: tutti gli altri campi; un errore qui non toglie mai i dati di base
+                for k, v in acc_estesi.estesi(fisica, grafica, statica).items():
+                    if v is not None or k not in out:
+                        out[k] = v
+                self._traccia.aggiorna(out)
+            except Exception as e:
+                out["errore_estesi"] = "%s: %s" % (type(e).__name__, e)
         except Exception as e:  # mai fermare il programma per un errore di lettura
             out["errore"] = "%s: %s" % (type(e).__name__, e)
         return out
