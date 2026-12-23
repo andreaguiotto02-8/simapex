@@ -78,6 +78,7 @@ class Regia:
         self.motivi = {}                # perché si è scartato (per il registro)
         self._sess_prev = None          # d01: sessione e benzina dell'ultimo tick (per riconoscere cambio sessione e rifornimento)
         self._carb_prev = None
+        self.osserva = None             # y01: funzione (tipo, dati) per il controllo delle prove; non decide niente
         self.focus_tipi = None          # t01: tipi di consiglio del focus del coach (None = nessun focus impostato)
 
     # ---- livello ----
@@ -86,7 +87,12 @@ class Regia:
         if not liv:
             return False
         with self._lock:
-            self.livello = liv
+            prima, self.livello = self.livello, liv
+            if prima != liv and self.osserva:
+                try:
+                    self.osserva("livello", {"da": prima, "a": liv})
+                except Exception:
+                    pass
             if liv == "muto":
                 self.coda = [e for e in self.coda if self._passa_livello(e)]
         try:
@@ -222,7 +228,13 @@ class Regia:
                 if not (libero or (e["priorita"] == 1 and e["subito"])):
                     continue                                        # aspetta il rettilineo (o scade)
                 self.coda.remove(e)
-                return self._dici(e, gk, t)
+                ev = self._dici(e, gk, t)
+                if self.osserva:
+                    try:
+                        self.osserva("avviso", {"ev": e, "st": st})
+                    except Exception:
+                        pass
+                return ev
         return None
 
     def _dici(self, e, gk, t):

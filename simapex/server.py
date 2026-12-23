@@ -17,10 +17,10 @@ from .stile import RegistroStile, ruota_bloccata
 from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, garage, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
 from .setup_acc import contenuti_setup, elenco_setup, trova_cartella_setup
 from .telemetria import Lettore
-from . import debriefing
+from . import debriefing, ing_setup
 from . import punteggi, gradini
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google, piano
-from . import vista_pista, inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win
+from . import vista_pista, inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win, verifica_prove
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -819,6 +819,8 @@ def voce_dal_telefono(c):
         return False
     calendario.aggiungi(cartella_dati(), q, str(c.get("titolo") or ("Lezione col coach" if tipo == "lezione" else "Gara online"))[:120], tipo, True,
                         str(c.get("nota") or "")[:200], giochi.normalizza(c.get("gioco")) or giochi.LMU)
+    if tipo == "lezione":
+        verifica_prove.RACCOLTA.evento_telefono("lezione_arrivata")      # y01: prova 9
     return True
 
 
@@ -1056,6 +1058,16 @@ def _salva_livello_radio(livello):
 # r01: la regia decide se e quando dire un avviso spontaneo (la finestra propone e pronuncia soltanto)
 _regia_iniz = [False]
 _regia = regia_radio.Regia(livello=carica_impostazioni().get("radio_livello"), salva=_salva_livello_radio, silenzioso=lambda: silenzioso())
+def _osserva_regia(tipo, d):
+    """y01: la regia racconta al controllo delle prove cosa ha detto e quando cambia livello (nessuna decisione, nessun calcolo)."""
+    if tipo == "avviso":
+        verifica_prove.RACCOLTA.avviso(d["ev"], d["st"])
+    elif tipo == "livello":
+        verifica_prove.RACCOLTA.livello_cambiato(d["da"], d["a"])
+
+
+_regia.osserva = _osserva_regia
+ing_setup.OSSERVA[0] = lambda creato, leggibile, intatto: verifica_prove.RACCOLTA.setup_file(creato, leggibile, intatto)
 _riconoscitore = riconoscimento_win.Riconoscitore(os.path.join(cartella_dati(), "riconoscimento"), log=lambda m: scrivi_log(m))     # r02
 _lezione = lezione.Registratore(lambda: cartella_dati(), gioco=lambda: _gioco_ora())     # q23: «Registra lezione» (processo a parte, priorità bassa)
 _lez_lavoro = {"nome": "", "avanza": "", "errore": "", "prossima": 0, "saltate": {}}
@@ -1921,6 +1933,10 @@ def _foto(st):
 
 def _registra_radio(voce):
     conversazioni.aggiungi(_file_radio("radio_ai.jsonl"), voce)
+    try:
+        verifica_prove.RACCOLTA.radio(voce)      # y01: stessi dati, per il controllo delle prove
+    except Exception:
+        pass
 
 
 def radio_detto(testo):
@@ -1930,6 +1946,78 @@ def radio_detto(testo):
         _ultima_detta[0] = testo
         _registra_radio({"id": int(time.time() * 1000), "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "tipo": "detto",
                          "radio": testo, "contesto": _foto(_lettore.stato())})
+
+
+# ---- y01: le 10 prove si controllano da sole (solo dati gia' raccolti, mai in pista, mai IA) ----
+_prove_lock = threading.Lock()
+
+
+def _campiona_prove(d):
+    try:
+        chiuso = verifica_prove.RACCOLTA.campiona(d, run=_percorso.run, cpu=time.process_time())
+        if chiuso:
+            _chiudi_prove(chiuso)
+    except Exception:
+        pass
+
+
+def _chiudi_prove(rec):
+    threading.Thread(target=_verifica_prove_lavoro, args=(rec,), daemon=True).start()
+
+
+def _verifica_prove_lavoro(rec):
+    """Fine sessione: aspetta che non si guidi, poi un calcolo da pochi millisecondi e un file locale (l'invio lo fa il ciclo del telefono)."""
+    try:
+        while in_pista_ora():
+            time.sleep(5)
+        with _prove_lock:
+            cart = cartella_dati()
+            riconosc = {"pronto": True, "no_it": False}.get(_riconoscitore.stato)
+            rec["win_it"] = riconosc if riconosc is not None else rec.get("win_it")
+            try:
+                rec["f1_pacchetti"] = sum(int(v[0]) for v in (getattr(_lettore.f1, "diag_pacchetti", None) or {}).values()) if rec["gioco"] == "F1 25" else None
+            except Exception:
+                rec["f1_pacchetti"] = None
+            giri = [g for g in registro_stile().giri if rec["inizio"] - 5 <= (g.get("ts") or 0) <= rec["fine"] + 60 and g.get("auto") and g.get("tempo_ms")]
+            stato = verifica_prove.carica_stato(cart)
+            risposte = _leggi_json(os.path.join(cart, "verifica_risposte.json"))
+            f = verifica_prove.verifica_sessione(rec, giri, VERSIONE, stato, risposte)
+            if f:
+                verifica_prove.scrivi_locale(cart, f)
+                verifica_prove.salva_stato(cart, stato)
+                scrivi_log("prove: controllo %s fatto in %s ms (%d prove superate)" % (f["sessione"], f.get("calcolo_ms"), sum(1 for x in f["prove"] if x["esito"] == "superata")))
+    except Exception:
+        scrivi_log("prove: controllo non riuscito: " + traceback.format_exc().splitlines()[-1])
+
+
+def _leggi_json(p):
+    try:
+        with open(p, "r", encoding="utf-8") as h:
+            return json.load(h)
+    except (OSError, ValueError):
+        return None
+
+
+def _invio_verifica(imp):
+    """y01: manda al deposito dati i controlli fatti (pc/prove/verifica/<sessione>.json) e legge le risposte di Otto. Mai in pista."""
+    try:
+        repo, tok, cart = imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], cartella_dati()
+        for nome, testo in verifica_prove.da_inviare(cart):
+            invio.carica_se_diverso(repo, tok, verifica_prove.CARTELLA_ONLINE + "/" + nome, testo, "prove: controllo " + nome[:-5])
+            verifica_prove.segna_inviato(cart, nome)
+        testo = invio.leggi_file(repo, tok, verifica_prove.FILE_RISPOSTE)
+        if testo:
+            with open(os.path.join(cart, "verifica_risposte.json"), "w", encoding="utf-8") as h:
+                h.write(testo)
+    except Exception as e:
+        scrivi_log("prove: invio non riuscito (%s)" % e)
+
+
+def _prove_chiudi_se_fermo():
+    chiuso = verifica_prove.RACCOLTA.chiudi_se_fermo()
+    if chiuso:
+        _chiudi_prove(chiuso)
+
 
 
 _ultima_detta = [""]       # r02: l'ultima frase detta dalla radio (per «ripeti»)
@@ -2099,6 +2187,7 @@ def telecomando_tasto(codice):
             _regia.proponi({"tipo": "run", "priorita": 3, "chiave": "run", "testo": ev["testo"], "valore": ev["testo"]})
             r = {"ok": True, "codice": codice, "tipo": "run", "testo": "Run %d finito. %s" % (ev["run"], ev["testo"]), "salvata": True}
         _percorso.ultima = {"codice": codice, "ora": time.strftime("%H:%M:%S"), "salvata": True}
+        verifica_prove.RACCOLTA.tasto(codice, True, True)
         return r
     r = radio_risposta(codice, None, da="tel")
     if codice == "rientro":
@@ -2107,6 +2196,7 @@ def telecomando_tasto(codice):
             _regia.proponi({"tipo": "rientro", "priorita": 2, "chiave": "rientro", "testo": r["testo"], "richiesto": True})
     r["salvata"] = r.get("salvata", True)
     _percorso.ultima = {"codice": codice, "ora": time.strftime("%H:%M:%S"), "salvata": bool(r["salvata"])}
+    verifica_prove.RACCOLTA.tasto(codice, bool(r.get("ok", True) and r.get("testo")), bool(r["salvata"]))
     return r
 
 
@@ -2890,6 +2980,7 @@ class Gestore(BaseHTTPRequestHandler):
                     scrivi_log(traceback.format_exc())
                 d["radio_regia"] = _regia.msg
                 d["radio_livello"] = _regia.livello
+                _campiona_prove(d)      # y01: copia di pochi numeri gia' letti (al massimo ogni 2 secondi)
                 d["silenzioso"] = silenzioso()
                 d["lezione"] = _lezione.stato()
                 d["funzioni"] = funzioni()
@@ -2939,6 +3030,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/lezione"):
                 self._invia(200, json.dumps(vista_lezioni()), "application/json")
             elif self.path.startswith("/api/garage"):
+                verifica_prove.RACCOLTA.garage_usato()
                 self._invia(200, json.dumps(dati_garage()), "application/json")
             elif self.path.startswith("/api/dafare"):
                 self._invia(200, json.dumps(vista_squadra(gioco_da(self.path))), "application/json")
@@ -4317,6 +4409,8 @@ def _invio_telefono():
                 _invio_livelli(imp, liv)
             if not in_pista_ora():
                 _invio_prepost(imp, _stato_prepost)
+            if not in_pista_ora():
+                _invio_verifica(imp)      # y01: controllo delle prove e risposte di Otto
             d = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE, giri_pieni=giri_completi())
             if not d["piste"]:
                 continue
@@ -4577,6 +4671,7 @@ def main(apri_browser=True):
                         if _lettore.f1.libera_porta():
                             scrivi_log("F1: TrackTitan era ancora attivo, l'ho chiuso da solo: ora F1 25 e' in ascolto")
                 aggiorna_richieste()
+                _prove_chiudi_se_fermo()      # y01: gioco scollegato da 2 minuti = sessione finita
                 if time.time() - _ultima_copia_comandi[0] > 60 and gioco_aperto() != "ACC":
                     libera_conflitti_tasti()
                 if time.time() - _ultima_copia_comandi[0] > 300:      # ogni 5 minuti: copia di sicurezza dei comandi di ACC se sono cambiati

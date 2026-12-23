@@ -188,4 +188,30 @@ def scrivi_svm(cartella_utente, sorgente, nome, richieste):
             h.write(fine.join(righe).encode("utf-8"))
     except OSError:
         return None, "Non sono riuscito a scrivere il file nuovo. Nessun tuo file è stato toccato."
+    _osserva_scrittura(src, grezzo, dest)
     return {k: {x: v[x] for x in ("prima", "dopo", "etichetta", "da")} for k, v in fatte.items()}, dest
+
+
+OSSERVA = [None]      # y01: funzione (creato, leggibile, prima_intatto) per il controllo delle prove
+
+
+def _osserva_scrittura(src, grezzo, dest):
+    """y01: dopo la scrittura si rilegge il file nuovo e quello di prima (solo i due file del setup, mai il gioco)."""
+    if not OSSERVA[0]:
+        return
+    try:
+        creato = os.path.exists(dest)
+        try:
+            with open(dest, "rb") as h:
+                nuovo = h.read(400000)
+            leggibile = bool(nuovo.strip()) and nuovo.decode("utf-8") is not None
+        except (OSError, UnicodeDecodeError):
+            leggibile = False
+        try:
+            with open(src, "rb") as h:
+                intatto = h.read(400000) == grezzo
+        except OSError:
+            intatto = False
+        OSSERVA[0](creato, leggibile, intatto)
+    except Exception:
+        pass
