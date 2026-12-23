@@ -114,24 +114,40 @@ def finita(righe, collegato, in_movimento, ora=None):
     return ora - ultimo >= (SILENZIO if collegato else GIOCO_CHIUSO)
 
 
+def _luogo(c):
+    """d01: pista e sessione della STESSA frase (dal suo contesto), cosi' l'analisi non confronta una frase con la scheda di un'altra pista."""
+    pista = str(c.get("pista") or "").replace("_", " ").strip()
+    if pista.startswith("lmu "):
+        pista = pista[4:]
+    sess = c.get("sessione")
+    return "%s%s" % (pista or "pista ?", " s%s" % sess if sess is not None else "")
+
+
 def _testo_righe(righe):
-    out = []
-    for r in righe:
+    out, ultimo = [], None
+    for r in sorted(righe, key=lambda x: str(x.get("ora", ""))):
         c = r.get("contesto") or {}
         ora = str(r.get("ora", ""))[11:]
+        luogo = _luogo(c) if c else ""
+        if c and ultimo is not None and luogo.split(" s")[0] != ultimo:
+            out.append("=== da qui la pista e' cambiata: %s (le schede di prima non valgono piu') ===" % luogo)
+        if c:
+            ultimo = luogo.split(" s")[0]
         if r.get("tipo") == "detto":
-            out.append("%s [ingegnere da solo, %s km/h] %s" % (ora, c.get("velocita", "?"), r.get("radio", "")))
+            out.append("%s [ingegnere da solo, %s km/h, %s] %s" % (ora, c.get("velocita", "?"), luogo, r.get("radio", "")))
             continue
-        out.append("%s id=%s %s giro %s %s | pilota: %s | ingegnere: %s | attesa voce ms: %s%s" % (
-            ora, r.get("id"), c.get("gioco") or r.get("gioco") or "", c.get("giro", "?"), "in pista" if r.get("in_pista") else "fermo",
+        out.append("%s id=%s %s %s giro %s %s | pilota: %s | ingegnere: %s | attesa voce ms: %s%s" % (
+            ora, r.get("id"), c.get("gioco") or r.get("gioco") or "", luogo, c.get("giro", "?"), "in pista" if r.get("in_pista") else "fermo",
             r.get("capito") or "(niente)", r.get("radio") or r.get("errore") or r.get("tipo") or "",
-            r.get("ms_voce") or r.get("ms_totale") or "?", "\n   scheda dati: " + r["scheda"][:900] if r.get("scheda") else ""))
+            r.get("ms_voce") or r.get("ms_totale") or "?", "\n   scheda dati (di questa frase, %s): " % luogo + r["scheda"][:900] if r.get("scheda") else ""))
     return "\n".join(out)[:120000]
 
 
 ISTRUZIONI = """Analizzi la radio tra un pilota di simulatore e il suo ingegnere di pista (un assistente automatico).
 Nel testo, «rete» e «occupato» sono guasti del servizio (il pilota ha parlato, non è arrivata risposta); «silenzio» è il tasto premuto
 senza voce; «(niente)» è una frase non capita. Parla di registrazioni solo se sono allegate.
+Ogni frase porta la sua pista e sessione e la sua scheda dati: confrontala SOLO con la scheda della stessa frase, mai con quella di una frase di prima o di dopo
+(la pista puo' cambiare durante la serata: dove vedi «la pista e' cambiata» le schede di prima non valgono piu').
 Cerca gli errori dell'ingegnere: non capisce, risponde sbagliato o contro i dati della scheda, in ritardo, parla nel momento sbagliato, si ripete,
 promette cose che non fa. Le registrazioni allegate sono quelle andate male: per ognuna di' se c'è una voce e che parole sono.
 Rispondi SOLO con un JSON:

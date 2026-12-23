@@ -35,6 +35,19 @@ def _s(x):
     return str(x or "").strip()
 
 
+def dati_validi(st):
+    """d01: i dati del gioco sono buoni per far avanzare i run solo con la sessione in tempo reale e benzina letta (> 1 litro).
+    Nei menu LMU legge benzina 1 litro e l'auto non e' in pista: li' i run non avanzano e non si annunciano."""
+    if not st or not st.get("collegato"):
+        return False
+    if st.get("stato_codice") not in (None, 2):
+        return False
+    carb = st.get("carburante")
+    if carb is not None and not (isinstance(carb, (int, float)) and carb > 1.0):
+        return False
+    return True
+
+
 def frase_run(run):
     """Cosa fa un run, in una frase sola (dal run plan del foglio)."""
     if not run:
@@ -71,6 +84,7 @@ class Percorso:
         self.visto = self._ora() if hasattr(self, "_ora") else time.time()
         self.run_chiusi = 0
         self.rientro_chiesto = False
+        self.pronto = False      # d01: primo dato valido della sessione gia' visto (prima i run non avanzano)
         self.ultima = None       # ultimo tasto del telecomando: {codice, ora, salvata}
 
     # ---- piano ----
@@ -146,14 +160,19 @@ class Percorso:
             chiave = (st.get("gioco"), st.get("auto"), st.get("pista"), st.get("sessione"))
             giri = st.get("giri_completati") or 0
             if chiave != self.chiave or giri < self.ultimo_giri:
-                self.reset()
+                self.reset()          # d01: sessione nuova = si riparte da Run 1
                 self.chiave = chiave
                 self._carica_piano(piano_fn)
-                self.visto_box = bool(st.get("in_box"))
-                self.fuori = not st.get("in_box")
-                self.giri_inizio = giri
             self.ultimo_giri = giri
+            if not dati_validi(st):
+                self.box_da = None    # menu o dati non validi: niente avanzamento, niente annunci
+                return eventi
             in_box = bool(st.get("in_box"))
+            if not self.pronto:
+                self.pronto = True
+                self.visto_box = in_box
+                self.fuori = not in_box
+                self.giri_inizio = giri
             if in_box:
                 self.visto_box = True
                 if self.box_da is None:

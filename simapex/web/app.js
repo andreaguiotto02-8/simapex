@@ -419,7 +419,7 @@ function parlaTempo(t){const m=/^(\d+):(\d+)\.(\d+)/.exec(t||"");return m?`${+m[
 const decimi=ms=>{const d=Math.abs(ms)/100;return d<10?(Math.round(d)===1?"1 decimo":Math.round(d)+" decimi"):(Math.abs(ms)/1000).toFixed(1).replace(".",",")+" secondi"};
 function ingegnere(){const u=ST;radioFine();if(!u.collegato||u.stato_codice!==2)return;
  const chiave=(u.auto||"")+"|"+(u.pista||"")+"|"+u.sessione,P=ING.prev;
- if(ING.sess!==chiave){ING.sess=chiave;ING.prev={};ING.blocchi=0;ING.usura=[];ING.ult={};ING.vv={};ING.coda=[];ING.tempi=[];ING.giriDaBox=0;
+ if(ING.sess!==chiave){ING.sess=chiave;ING.prev={};ING.blocchi=0;ING.usura=[];ING.ult={};ING.vv={};ING.coda=[];ING.tempi=[];ING.giriDaBox=0;ING.cbPrev=typeof u.carburante==="number"?u.carburante:null;ING.cbDa=u.giri_completati||0;/* d01: sessione nuova = consumo e avvisi benzina da capo */
   const tp=TIPI_S[u.sessione];let pj="";try{const a=datiAuto();if(u.sessione===2&&a&&u.consumo_giro&&!F1G()){const car=Math.ceil((a.giri+1.5)*u.consumo_giro);pj=" Gara di circa "+a.giri+" giri. Carica circa "+car+" litri (compreso il giro di formazione e un po' di margine)."}}catch(e){}
   ING.coachId=u.radio_coach?u.radio_coach.id:null;if(pj)parla("via",pj.trim(),0);return}
  const ra=u.radio_avviso;if(ra&&ra.id!==ING.avvisoId){ING.avvisoId=ra.id;if(Date.now()-ra.id<60000&&!u.in_box)parla("promessa",ra.testo,0,true)}
@@ -437,8 +437,13 @@ function ingegnere(){const u=ST;radioFine();if(!u.collegato||u.stato_codice!==2)
  // radio da ingegnere: consigli a fine giro
  consigliGiro(u,gc);
  // carburante
+ /* d01 (23/12): ogni volta che la benzina SALE (rifornimento) gli avvisi benzina ripartono da capo; mai da fermo o ai box; mai prima di un giro nuovo dopo il cambio */
+ {const cb=typeof u.carburante==="number"?u.carburante:null;
+  if(cb!=null&&ING.cbPrev!=null&&cb>ING.cbPrev+0.5){delete ING.vv.carb1;delete ING.vv.carb2;delete ING.ult.carb1;delete ING.ult.carb2;ING.cbDa=gc}
+  if(cb!=null)ING.cbPrev=cb;if(ING.cbDa!=null&&gc<ING.cbDa)ING.cbDa=gc}
+ const benzinaOk=(u.velocita||0)>=25&&(ING.cbDa==null||gc>ING.cbDa);
  const gf=F1G()&&u.giri_carburante_gioco!=null?u.giri_carburante_gioco:u.giri_stimati;
- if(gf!=null&&!u.in_box&&(F1G()?true:u.consumo_giro)){
+ if(gf!=null&&!u.in_box&&benzinaOk&&(F1G()?true:u.consumo_giro)){
   /* 21/12: lo stesso avviso non si ripete finché il numero non cambia (stesso giro, dati fermi: prima si sentiva ogni 1-2 minuti) */
   const nuovoV=(k,v)=>{if(ING.vv[k]===v)return false;ING.vv[k]=v;return true};
   if(gf<=1.5){if(nuovoV("carb2",gc))parla("carb2","Benzina per un giro: box adesso.",60000,true)}

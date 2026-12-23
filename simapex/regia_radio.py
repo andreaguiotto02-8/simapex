@@ -31,6 +31,9 @@ STACCATA_S = 3.0          # una staccata tra meno di 3 secondi: aspetta
 PAUSA_S = 6.0             # tra due avvisi (salvo priorità 1)
 OBLIO_S = 600.0           # dopo tanto tempo lo stesso dato può essere detto di nuovo
 MAX_CODA = 8
+SALITA_L = 0.5            # d01: la benzina sale di piu' di tanto = rifornimento (o dato nuovo): gli avvisi benzina vecchi non valgono piu'
+FERMO_KMH = 5.0           # d01: da fermo / ai box mai avvisi benzina
+BENZINA = re.compile(r"^(carb\d|save)")
 
 # da vecchio livello del tutor a livello della regia
 DA_TUTOR = {"meno": "essenziale", "minima": "essenziale", "normale": "essenziale", "piu": "coach", "più": "coach", "alta": "coach"}
@@ -73,6 +76,8 @@ class Regia:
         self.n_detti = 0
         self.n_scartati = 0
         self.motivi = {}                # perché si è scartato (per il registro)
+        self._sess_prev = None          # d01: sessione e benzina dell'ultimo tick (per riconoscere cambio sessione e rifornimento)
+        self._carb_prev = None
         self.focus_tipi = None          # t01: tipi di consiglio del focus del coach (None = nessun focus impostato)
 
     # ---- livello ----
@@ -174,6 +179,29 @@ class Regia:
     def _chiave_giro(self, st):
         return (st.get("sessione"), st.get("giri_completati") or 0)
 
+    @staticmethod
+    def _e_benzina(e):
+        return bool(BENZINA.match(e["chiave"])) or (e["chiave"].startswith("boxcall") and bool(re.search(r"carburante|benzina", e["testo"], re.I)))
+
+    def _guardia_benzina(self, st, t):
+        """d01 (23/12): a ogni cambio di sessione e ogni volta che la benzina SALE (rifornimento) gli avvisi benzina si azzerano;
+        da fermo o ai box non se ne dicono (il 22/12 «Benzina per un giro: box adesso» a inizio gara con 87 litri)."""
+        sess, carb = st.get("sessione"), st.get("carburante")
+        carb = carb if isinstance(carb, (int, float)) and not isinstance(carb, bool) else None
+        cambio = self._sess_prev is not None and sess != self._sess_prev
+        sale = carb is not None and self._carb_prev is not None and carb > self._carb_prev + SALITA_L
+        self._sess_prev = sess
+        if carb is not None:
+            self._carb_prev = carb
+        if cambio or sale:
+            for k in [k for k in self.ultimi if BENZINA.match(k)]:
+                del self.ultimi[k]
+        fermo = bool(st.get("in_box")) or (st.get("velocita") or 0) < FERMO_KMH
+        if cambio or sale or fermo:
+            for e in [x for x in self.coda if self._e_benzina(x)]:
+                self.coda.remove(e)
+                self._scarta("benzina_vecchia" if (cambio or sale) else "benzina_ferma")
+
     def tick(self, st, ora=None):
         """Da chiamare a ogni /api/stato (già letto: nessun costo). Dice al massimo un avviso; ritorna l'evento detto o None."""
         t = self.ora() if ora is None else ora
@@ -181,6 +209,7 @@ class Regia:
             for e in [x for x in self.coda if t - x["t"] > SCADE_S]:
                 self.coda.remove(e)
                 self._scarta("scaduto")
+            self._guardia_benzina(st, t)
             libero = self._libero(st, t)          # sempre, così «da quanto è dritto» è vero anche quando la coda era vuota
             if not self.coda or self._silenzioso():
                 return None

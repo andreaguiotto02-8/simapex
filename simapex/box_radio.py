@@ -81,6 +81,13 @@ def _dove(consiglio, tratti=20):
     return "tratto %d (%s del giro): perdi %s; %s" % (n, parte, distacco_voce(consiglio.get("perdita_ms") or 0), consiglio.get("breve", ""))
 
 
+def _perdita_ok(consiglio, ultimo_ms, validi):
+    """d01: perdita di un tratto piu' grande del distacco totale del giro (+0,5 s) = dato sballato: non va nella scheda ne' a voce."""
+    from .tracce import perdita_credibile
+    dist = (ultimo_ms - min(validi)) if ultimo_ms and validi else None
+    return perdita_credibile(consiglio.get("perdita_ms"), dist)
+
+
 def scheda(d, giri=(), consiglio=None, tratti=20):
     """Righe di fatti per l'ingegnere. Se un dato non c'è lo dice, così non viene inventato."""
     d = d or {}
@@ -132,7 +139,7 @@ def scheda(d, giri=(), consiglio=None, tratti=20):
         r.append("TEMPI: nessun giro completo in questa sessione")
     if d.get("delta_ms") is not None:
         r.append("DELTA ADESSO sul tuo migliore: %+.1f s" % (d["delta_ms"] / 1000.0))
-    if consiglio and consiglio.get("micro"):
+    if consiglio and consiglio.get("micro") and _perdita_ok(consiglio, buoni[-1]["tempo_ms"] if buoni else None, validi):
         r.append("DOVE PERDE (ultimo giro contro il migliore): " + _dove(consiglio, tratti))
     else:
         r.append("DOVE PERDE: non ancora misurabile (servono giri completi). Non conosci nomi né forma delle curve.")
@@ -241,7 +248,7 @@ class Avvisi:
                         diff = ult - min(prima)
                         t += ", nuovo migliore di %s" % distacco_voce(diff) if diff < 0 else ", %s dal migliore" % distacco_voce(diff)
                     parti.append(t + ".")
-                    if consiglio and consiglio.get("micro"):
+                    if consiglio and consiglio.get("micro") and _perdita_ok(consiglio, ult, prima):
                         parti.append("Perdi nel tratto %d." % consiglio["micro"])
             cons = consumo or d.get("consumo_gioco")
             if "carburante" in self.attivi and cons and d.get("carburante") is not None:

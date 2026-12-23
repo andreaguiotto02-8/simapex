@@ -285,17 +285,17 @@ class TestVeloce(BaseVeloce):
         self.assertTrue(any("bip" in e for _, e in ev))
         self.assertIsNone(self.frase(ev))
 
-    def test_gemini_lento_entro_3_secondi_ripeti(self):
+    def test_gemini_lento_entro_3_5_secondi_ripeti(self):
         self.srv = google_finto(6.0)
         ev, esito, tot = self.corri()
         self.assertEqual(self.frase(ev), R.RIPETI_NON_SENTITO)
-        self.assertLess(tot, 3.3)
+        self.assertLess(tot, 4.3)      # d01: attesa 3,5 s (era 2,4)
 
     def test_senza_rete_frase_senza_rete(self):
         os.environ["SIMAPEX_GEMINI_API"] = "http://127.0.0.1:1"
         ev, esito, tot = self.corri()
         self.assertEqual(self.frase(ev), R.SENZA_RETE)
-        self.assertLess(tot, 3.0)
+        self.assertLess(tot, 4.3)      # d01: attesa 3,5 s (era 2,4)
 
     def test_segnalazione_a_voce(self):
         self.srv = google_finto(0.05, "sovra_uscita|sovrasterzo in uscita")

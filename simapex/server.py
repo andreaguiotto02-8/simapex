@@ -2128,6 +2128,17 @@ def _rete_viva():
         return False
 
 
+def _risposta_tardi(cod, testo):
+    """d01: Gemini ha risposto dopo il «Ripeti, non ti ho sentito» ma entro 6 secondi: la risposta si dice lo stesso (via regia, come richiesta del pilota).
+    Solo i codici fissi: una domanda libera dopo il «ripeti» non si rincorre."""
+    if cod not in risposte_radio.CODICI:
+        return
+    ris = radio_risposta(cod, testo, da="gemini-tardi")
+    if ris.get("ok") and ris.get("testo"):
+        _regia.proponi({"tipo": "risposta_tardi", "priorita": 2, "chiave": "risposta_tardi", "testo": ris["testo"], "richiesto": True,
+                        "valore": "%s|%d" % (cod, int(time.time() * 1000))})
+
+
 def radio_veloce(wav, info, ident, esito):
     """r02: domande fisse e segnalazioni con risposta locale. Prima il riconoscimento di Windows (frasi fisse), poi Gemini solo per
     trascrivere e dare il codice. Eventi per la finestra; `esito['fatto']` = vero se la richiesta è chiusa (altrimenti: domanda libera)."""
@@ -2141,7 +2152,7 @@ def radio_veloce(wav, info, ident, esito):
     elif chiave_radio():
         tent = voce["tentativi"] = []
         try:
-            cod, testo = radio_ai.codifica(chiave_radio(), wav, tentativi=tent)
+            cod, testo = radio_ai.codifica(chiave_radio(), wav, tentativi=tent, tardi=_risposta_tardi)
             via = "gemini"
             if cod == "niente":
                 voce.update(via=via, radio="", ms_totale=int((time.time() - t0) * 1000))

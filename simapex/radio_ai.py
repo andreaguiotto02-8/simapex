@@ -488,7 +488,8 @@ def chiedi(chiave, wav, testo_contesto, in_pista, prima=None, tentativi=None):
 
 
 # ---- r02: Gemini solo per trascrivere e dare il codice della domanda (la risposta la costruisce il programma) ----
-CODIFICA_SCADENZA = 2.4      # secondi al massimo (poi il programma dice «Ripeti, non ti ho sentito.»)
+CODIFICA_SCADENZA = 3.5      # secondi al massimo per le domande brevi (poi il programma dice «Ripeti, non ti ho sentito.»); d01: era 2,4 e tagliava Gemini ancora al lavoro
+CODIFICA_TARDI = 6.0         # d01: se la risposta arriva dopo il «ripeti» ma entro tanti secondi dall'inizio, si dice lo stesso
 CODIFICA_RISERVA = 1.0       # niente risposta dopo tanto: parte anche il secondo modello
 CODICI_SPECIALI = ("libera", "niente")
 
@@ -519,8 +520,9 @@ def leggi_codice(testo):
     return cod, " ".join(m.group(2).replace("`", "").split())[:300]
 
 
-def codifica(chiave, wav, scadenza=None, tentativi=None):
-    """(codice, trascrizione) in pochi decimi di secondo. Alza Errore («scaduto» se non risponde in tempo)."""
+def codifica(chiave, wav, scadenza=None, tentativi=None, tardi=None):
+    """(codice, trascrizione) in pochi decimi di secondo. Alza Errore («scaduto» se non risponde in tempo).
+    d01: con `tardi` (funzione che riceve (codice, trascrizione)) una risposta che arriva dopo la scadenza ma entro CODIFICA_TARDI secondi non si butta: si consegna a `tardi`."""
     scadenza = CODIFICA_SCADENZA if scadenza is None else scadenza
     inizio = time.time()
     dati = json.dumps(corpo_codifica(wav)).encode("utf-8")
@@ -547,11 +549,45 @@ def codifica(chiave, wav, scadenza=None, tentativi=None):
                 coda.put((n, "errore", Errore("rete")))
         threading.Thread(target=lavoro, daemon=True).start()
 
+    scaduto = [False]
+
+    def attendi_tardi():
+        """Dopo la scadenza i tentativi ancora vivi hanno tempo fino a CODIFICA_TARDI: la prima risposta buona va a `tardi`."""
+        try:
+            while vivi:
+                resto = CODIFICA_TARDI - (time.time() - inizio)
+                if resto <= 0:
+                    break
+                try:
+                    n, cosa, v = coda.get(timeout=resto)
+                except queue.Empty:
+                    break
+                if n not in vivi:
+                    continue
+                del vivi[n]
+                if cosa == "errore":
+                    tentativi[n][1:] = [v.codice, ms()]
+                    continue
+                r = leggi_codice(v)
+                tentativi[n][1:] = ["ok-tardi" if r else "vuoto", ms()]
+                if r:
+                    try:
+                        tardi(*r)
+                    except Exception:
+                        pass
+                    break
+        finally:
+            for k, aperti in list(vivi.items()):
+                if tentativi[k][1] == "in attesa":
+                    tentativi[k][1:] = ["interrotto", ms()]
+                _interrompi(aperti)
+
     lancia()
     try:
         while True:
             resto = scadenza - (time.time() - inizio)
             if resto <= 0:
+                scaduto[0] = True
                 break
             attesa = min(resto, max(0.0, lanciato[0] + CODIFICA_RISERVA - time.time())) if prossimi else resto
             try:
@@ -579,8 +615,11 @@ def codifica(chiave, wav, scadenza=None, tentativi=None):
             elif not vivi:
                 break
     finally:
-        for k, aperti in list(vivi.items()):
-            if tentativi[k][1] == "in attesa":
-                tentativi[k][1:] = ["interrotto", ms()]
-            _interrompi(aperti)
+        if tardi is not None and scaduto[0] and vivi:
+            threading.Thread(target=attendi_tardi, daemon=True).start()      # i tentativi vivi restano aperti fino a CODIFICA_TARDI
+        else:
+            for k, aperti in list(vivi.items()):
+                if tentativi[k][1] == "in attesa":
+                    tentativi[k][1:] = ["interrotto", ms()]
+                _interrompi(aperti)
     raise ultimo[0]

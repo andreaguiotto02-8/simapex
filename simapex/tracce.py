@@ -340,11 +340,30 @@ def lista_riferimenti(tr, auto, pista):
     return [{"k": k, "nome": v["nome"], "tempo_ms": v["tempo_ms"]} for k, v in riferimenti(tr, auto, pista).items()]
 
 
+MARGINE_PERDITA_MS = 500
+
+
+def perdita_credibile(perdita_ms, distacco_ms):
+    """d01: la perdita di un tratto non puo' essere piu' grande del distacco totale del giro (piu' mezzo secondo): se lo e' il dato e' sballato
+    (il 22/12: «tratto 4, perdi 10,7 secondi» con un giro a +1,5 s dal migliore). Se il distacco non si sa, non si puo' giudicare: vale."""
+    if not isinstance(perdita_ms, (int, float)) or perdita_ms <= 0:
+        return False
+    if not isinstance(distacco_ms, (int, float)) or isinstance(distacco_ms, bool):
+        return True
+    return perdita_ms <= max(0, distacco_ms) + MARGINE_PERDITA_MS
+
+
 def consiglio_giro(mio, rif, minimo=80):
     """Dove hai perso di più rispetto al riferimento e un consiglio semplice su come recuperare."""
     seg = confronta(mio, rif)
     s = max(range(len(seg)), key=lambda i: seg[i])
     if seg[s] < minimo:
+        return None
+    try:
+        distacco = mio.get("tempo_ms") - rif.get("tempo_ms")
+    except Exception:
+        distacco = None
+    if not perdita_credibile(seg[s], distacco):
         return None
     a, b = s * PER, (s + 1) * PER
     vm, vr = mio["v"][a:b], rif["v"][a:b]
