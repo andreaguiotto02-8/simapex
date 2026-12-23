@@ -9,7 +9,7 @@ const inCruscotto=()=>document.body.classList.contains("cruscotto");
 function esciCruscotto(){cruscotto(false);tvDici({cruscotto:false})}
 $("cruscEsci").onclick=esciCruscotto;
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&inCruscotto())esciCruscotto()});
-{const prima=vai;vai=function(s){prima(s);if(inCruscotto()&&s!=="guida")cruscotto(false);if(!tvApplico)tvDici(inCruscotto()?{schermo:s}:{schermo:s,cruscotto:false})}}
+{const prima=vai;vai=function(s){prima(s);if(s==="dafare"&&typeof avvisoNascondi==="function")avvisoNascondi();if(inCruscotto()&&s!=="guida")cruscotto(false);if(!tvApplico)tvDici(inCruscotto()?{schermo:s}:{schermo:s,cruscotto:false})}}
 {const prima=daFareLeggi;daFareLeggi=function(){const r=prima();if(!tvApplico)tvDici({df_passo:dfPasso});return r}}
 $("ingVoce").addEventListener("change",()=>tvDici({voce:$("ingVoce").checked}));
 async function tvRisposta(q,id){let t=null;
@@ -20,7 +20,7 @@ async function tvSetup(passo,leggi){if(!DF||!passiDaFare().length)await window.d
  const P=passiDaFare();dfPasso=Math.max(-1,Math.min(P.length-1,passo));if(DF)daFareMostra();
  if(leggi&&TV.voce&&P[dfPasso])daFareDi(P[dfPasso].voce)}
 function tvRicevi(v){const p=TV;TV=v;
- if(!p){/* appena aperta: non si ripetono domande vecchie */if(v.cruscotto){tvApplico=true;cruscotto(true);tvApplico=false}if(v.da!=="tel")tvDici({voce:ING.voce});return}
+ if(!p){/* appena aperta: non si ripetono domande vecchie. a01: e la schermata non cambia da sola (prima qui si apriva il cruscotto) */if(v.da!=="tel")tvDici({voce:ING.voce});return}
  if(v.da!=="tel")return;
  tvApplico=true;
  try{
@@ -48,5 +48,5 @@ async function tvLeggiInfo(){try{tvDisegnaInfo(await api("/api/m/info"))}catch(e
 $("telOnOff").onclick=async()=>{if(!tvInfo)return;try{tvDisegnaInfo(await api("/api/m/rete",{attiva:!tvInfo.attiva}))}catch(e){}};
 $("telNuovo").onclick=async()=>{try{tvDisegnaInfo(await api("/api/m/rete",{nuova_chiave:true}))}catch(e){}};
 $("telCrusc").onclick=()=>{cruscotto(true);tvDici({cruscotto:true,schermo:"guida"})};
-{const prima=vai;vai=function(s){prima(s);if(s==="impostazioni")tvLeggiInfo()}}
+{const prima=vai;vai=function(s){prima(s);if(s==="dafare"&&typeof avvisoNascondi==="function")avvisoNascondi();if(s==="impostazioni")tvLeggiInfo()}}
 setInterval(()=>{if(schermo==="impostazioni")tvLeggiInfo()},4000);

@@ -203,3 +203,10 @@ Si pubblica una volta sola, a fine rifacimento (w01, come 1.0.0). Creato da `mai
 - Il FOV di F1 25 nel gioco vero (numero da confrontare a occhio); i valori dei cursori LMU/ACC dal gioco vero (menu e intervalli presi da guide online).
 - Il freno con il G29 vero: provato con valori finti (0%, 87%, 100%).
 - Sul telefono il controllo del freno dal vivo non c'è (si fa dal PC).
+
+## a01 (22/12, ramo `uscita-23-12`, NON pubblicata): la schermata cambia solo se lo chiede Otto
+- Riga per le «Novità»: «Mentre guidi Simapex non cambia più schermata da solo: la cambi solo tu.»
+- Regola: con un gioco collegato (e anche a gioco chiuso) la schermata e la fase di Sessione cambiano solo per un gesto di Otto (tocco, tasto, volante, voce, telefono). Mai per timer, rientro ai box, annuncio, fine sessione o dato del gioco.
+- Tolti: apertura automatica di «Setup da fare» (annuncio ai box) e dei consigli di fine sessione; rientro automatico nel cruscotto ripartendo; apertura del cruscotto alla prima vista del telefono.
+- Al loro posto: piccolo avviso in basso a destra con «Apri» (o a voce «apri setup da fare» / «apri consigli»). La voce dell'ingegnere e il telefono restano come prima.
+- Prove: `tests/test_a01_schermata.py`; Chrome vero con gioco LMU finto `.lavoro/prova/a01_pc.mjs` (17 controlli); q07_pc aggiornata. Suite intera verde.

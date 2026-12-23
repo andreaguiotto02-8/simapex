@@ -417,3 +417,6 @@ nav#nav .arch{opacity:.9}nav#nav button.arch{font-size:.95em}
 .gaBox{display:grid;gap:.7em;margin-bottom:.8em}.gaR{flex-wrap:wrap;gap:.6em}.gaR label{display:flex;flex-direction:column;font-size:.9em}.gaRis table td{padding:.2em .6em .2em 0}
 .gaBar{height:.9em;background:var(--line);border-radius:.5em;overflow:hidden;margin:.4em 0}.gaBar i{display:block;height:100%;width:0;background:var(--ok,#2ecc71)}
 @media(max-width:640px){.gaR label{flex:1 1 40%}}
+/* a01: avviso piccolo in un angolo (in basso a destra), non copre i dati */
+#avvisoApri{position:fixed;right:8px;bottom:8px;z-index:70;display:flex;align-items:center;gap:.5em;background:#000;border:1px solid var(--ac);border-radius:.6em;padding:.35em .6em;max-width:min(26em,60vw);font-size:.85em;box-shadow:0 2px 8px #0008}
+#avvisoApri[hidden]{display:none}#avvisoApri button{padding:.25em .7em}

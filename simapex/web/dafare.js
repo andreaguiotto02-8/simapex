@@ -36,6 +36,7 @@ window.daFareVoce=cm=>{if(!(typeof LIM!=="undefined"&&LIM.att)&&/^(stop|basta|fe
  if(/^(parla ingegnere|ingegnere parla|parla|dimmi il setup|consigli( di guida)?|dammi i consigli)$/.test(cm)&&(annAttivo()||FINE.p)){annDi(annAttivo()?"avanti":"consiglio");return true}
  if(annAttivo()||FINE.p&&FINE.i>0){if(/^(avanti|prossima|prossimo|continua|vai|dopo)$/.test(cm)){annDi(annAttivo()?"avanti":"consiglio");return true}
   if(/^(ripeti|ripetilo|ripeti la modifica|di nuovo)$/.test(cm)){annDi("ripeti");return true}}
+ if(/^apri (il |lo |i )?(setup( da fare)?|consigli( di guida)?|avviso|fine sessione)$/.test(cm)){avvisoApri.vai();return true}
  if(/^(setup da fare|leggi (il )?setup)$/.test(cm)){vai("dafare");window.disegnaDaFare().then(()=>{dfPasso=-1;daFareLeggi()});return true}
  if(schermo!=="dafare"||!passiDaFare().length)return false;
  if(/^(avanti|prossima|continua)$/.test(cm))return daFareLeggi();
@@ -83,14 +84,22 @@ function annPannello(){const spenta=annModo()==="spenta";let h="";
   :`<div class="card annBox"><b>Consigli di guida</b> <span class="mu">uno alla volta, quando vuoi tu</span>${annTasti("consiglio",i,n,"▶ Primo consiglio","▶ Consiglio",annAttivo())}
    ${i>0?`<p class="annDetto">${esc(FINE.p[i-1])}</p>`:""}</div>`}
  return h}
+/* a01 (22/12, Otto): mentre si gioca la schermata cambia SOLO per un'azione di Otto (tocco, tasto, voce, telefono).
+   Quello che prima apriva una schermata da solo ora mostra un piccolo avviso in un angolo con «Apri» (o a voce «apri setup da fare»). */
+function avvisoApri(testo){let e=document.getElementById("avvisoApri");
+ if(!e){e=document.createElement("div");e.id="avvisoApri";e.setAttribute("role","status");e.hidden=true;
+  e.innerHTML='<span class="avT"></span><button type="button" class="pri" data-av="apri">Apri</button><button type="button" data-av="chiudi" aria-label="Chiudi">✕</button>';
+  e.onclick=ev=>{const b=ev.target.closest("button[data-av]");if(!b)return;if(b.dataset.av==="apri")avvisoApri.vai();else avvisoNascondi()};
+  document.body.appendChild(e)}
+ e.querySelector(".avT").textContent=testo;e.hidden=false;clearTimeout(avvisoApri.t);avvisoApri.t=setTimeout(avvisoNascondi,120000)}
+avvisoApri.vai=()=>{avvisoNascondi();vai("dafare");if(window.disegnaDaFare)window.disegnaDaFare()};
+function avvisoNascondi(){const e=document.getElementById("avvisoApri");if(e)e.hidden=true;clearTimeout(avvisoApri.t)}
 /* consigli di fine sessione: non si dicono più da soli, si preparano qui */
-window.radioFinePronta=f=>{if(FINE.id===f.id)return;if(!annAttivo()&&schermo!=="dafare")vai("dafare");FINE={id:f.id,p:f.punti.map((p,i)=>(i===0?"Sessione finita. ":"")+(i+1)+": "+p.replace(/ \(\d+ giri su \d+\)$/,"")),i:0};window.disegnaDaFare()};
+window.radioFinePronta=f=>{if(FINE.id===f.id)return;if(!annAttivo()&&schermo!=="dafare")avvisoApri("Sessione finita: i consigli di guida sono pronti.");FINE={id:f.id,p:f.punti.map((p,i)=>(i===0?"Sessione finita. ":"")+(i+1)+": "+p.replace(/ \(\d+ giri su \d+\)$/,"")),i:0};window.disegnaDaFare()};
 function annuncioGira(){const a=ST.annuncio,ora=Date.now();
- /* se era sul solo cruscotto di guida (telefono collegato), ripartendo torna lì */
- if(ANN.crusc&&(ST.velocita||0)>20&&!ST.in_box){ANN.crusc=false;cruscotto(true);tvDici({cruscotto:true})}
  if((ST.velocita||0)>20&&ST.collegato&&!ST.in_box){if(ANN.detta)annFerma();if(FINE.p){FINE.p=null;daFareMostra()}}   /* si riparte: zitto subito */
- if(!a||annVisto(a.id)||ora-a.id>600000){if(ANN.id!==null){ANN.id=null;daFareMostra()}return}
+ if(!a||annVisto(a.id)||ora-a.id>600000){if(ANN.id!==null){ANN.id=null;daFareMostra();avvisoNascondi()}return}
  if(!annFermo()){ANN.fermoDa=0;return}
  ANN.fermoDa=ANN.fermoDa||ora;if(ora-ANN.fermoDa<1500)return;
- if(ANN.id!==a.id){ANN.id=a.id;ANN.i=0;dfPasso=-1;if(typeof inCruscotto==="function"&&inCruscotto())ANN.crusc=true;vai("dafare");window.disegnaDaFare()}}
+ if(ANN.id!==a.id){ANN.id=a.id;ANN.i=0;dfPasso=-1;/* a01 (22/12): la schermata NON cambia da sola: solo un avviso con «Apri» */if(schermo!=="dafare")avvisoApri("Ho un setup da fare: i passi sono pronti.");window.disegnaDaFare()}}
 setInterval(()=>{try{annuncioGira()}catch(e){}},400);
