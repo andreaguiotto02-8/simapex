@@ -45,7 +45,18 @@ def file_giri(auto, pista):
     return "%s__%s.json" % (circuito.nome_file(auto), circuito.nome_file(pista))
 
 
-def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto=""):
+def settori_veri(registro, auto, pista):
+    """b04: i settori letti dal gioco, per giro: lista (tempo_ms, ts, [s1, s2, s3]) dei giri del registro che li hanno."""
+    out = []
+    for r in registro or []:
+        s = r.get("settori")
+        if r.get("auto") == auto and r.get("pista") == pista and isinstance(s, (list, tuple)) and len(s) == 3 \
+                and all(isinstance(x, (int, float)) and x > 0 for x in s):
+            out.append((r.get("tempo_ms"), r.get("ts") or 0, [int(x) for x in s]))
+    return out
+
+
+def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto="", registro=None):
     """Tutti i giri salvati di un'auto su una pista (ultimi 50 + il migliore di sempre), con le tracce in numeri interi,
     per scegliere e confrontare dal telefono quelli che si vuole (anche di sessioni e giorni diversi)."""
     d = tr.carica(auto, pista)
@@ -55,6 +66,7 @@ def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto=
         giri = [rec] + giri
     giri.sort(key=lambda g: g.get("ts", 0))
     out, sess, prima = [], 0, None
+    veri = settori_veri(registro, auto, pista)
     for g in giri:
         ts = int(g.get("ts", 0))
         if prima is None or ts - prima > PAUSA_SESSIONE:
@@ -68,6 +80,10 @@ def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto=
                     "m": [int(x) for x in m] if m else None})
         if g.get("mc"):
             out[-1]["mc"] = str(g["mc"])
+        # b04: se il gioco ha dato i settori di quel giro si usano quelli, non la pista divisa in tre parti uguali
+        for tm, tsr, sv in veri:
+            if tm == out[-1]["tempo_ms"] and abs(tsr - ts) <= 20 and abs(sum(sv) - tm) <= 50:
+                out[-1]["sx"] = sv
     pista_d = circuito.carica_tracciato(pista, cartella_piste) if cartella_piste else None
     try:      # q13: i punti deboli dell'auto su questa pista, scritti dallo script sui giri veri (q28b: con i numeri delle curve)
         punti = scheda_pista.deboli(out, (pista_d or {}).get("curve"))

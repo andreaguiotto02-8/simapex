@@ -2846,7 +2846,7 @@ class Gestore(BaseHTTPRequestHandler):
                 return True
             auto, pista = unquote((q.get("auto") or [""])[0]), unquote((q.get("pista") or [""])[0])
             gioco = next((x["gioco"] for x in confronto.indice_giri(tracce_giri(), registro_stile().giri, 99) if x["auto"] == auto and x["pista"] == pista), "")
-            self._invia(200, json.dumps(confronto.giri_da_scegliere(tracce_giri(), auto, pista, gioco, os.path.join(cartella_dati(), "piste"), _nome_auto(registro_stile().giri, auto)),
+            self._invia(200, json.dumps(confronto.giri_da_scegliere(tracce_giri(), auto, pista, gioco, os.path.join(cartella_dati(), "piste"), _nome_auto(registro_stile().giri, auto), registro_stile().giri),
                                         separators=(",", ":")), "application/json")
         elif p == "/api/confronto":
             if in_pista_ora():
@@ -4129,7 +4129,7 @@ def _invio_giri(imp, fatti):
                 continue
             if fatti.get(x["file"]) == m:
                 continue
-            d = confronto.giri_da_scegliere(tr, x["auto"], x["pista"], x["gioco"], os.path.join(cartella_dati(), "piste"), _nome_auto(giri, x["auto"]))
+            d = confronto.giri_da_scegliere(tr, x["auto"], x["pista"], x["gioco"], os.path.join(cartella_dati(), "piste"), _nome_auto(giri, x["auto"]), giri)
             if invio.carica_se_diverso(repo, tok, "pc/giri/" + x["file"], json.dumps(d, separators=(",", ":")),
                                        "giri " + x["file"] + " " + time.strftime("%Y-%m-%d_%H%M")):
                 scritti += 1

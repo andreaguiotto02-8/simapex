@@ -381,12 +381,21 @@ def _tempi_giro(rec, giri):
     return "ok", ""
 
 
+def _settori(giri):
+    """b04: i settori letti dal gioco e salvati coi giri sommano il tempo del giro (entro 50 ms). Senza settori salvati non c'e' niente da controllare."""
+    male = [g for g in giri if isinstance(g.get("settori"), (list, tuple)) and len(g["settori"]) == 3 and g.get("tempo_ms")
+            and abs(sum(g["settori"]) - g["tempo_ms"]) > 50]
+    if male:
+        return "ko", "I settori salvati (%s ms) non sommano il tempo del giro (%s ms)." % (sum(male[0]["settori"]), int(male[0]["tempo_ms"]))
+    return "ok", ""
+
+
 def controlla_dati_lmu(rec, giri):
     if rec["gioco"] != "LMU":
         return "non_provata", "Non era Le Mans Ultimate."
     if _giri_in_pista(rec) < 4:
         return "non_provata", "Servono almeno 4 giri in pista."
-    return _riassumi([_benzina(rec), _gomme(rec, 55, 110), _distacchi(rec), _tempi_giro(rec, giri)],
+    return _riassumi([_benzina(rec), _gomme(rec, 55, 110), _distacchi(rec), _tempi_giro(rec, giri), _settori(giri)],
                      "Benzina, gomme, distacchi e tempi tornano con il gioco.")
 
 
@@ -395,7 +404,7 @@ def controlla_dati_acc(rec, giri):
         return "non_provata", "Non era ACC."
     if _giri_in_pista(rec) < 4:
         return "non_provata", "Servono almeno 4 giri in pista."
-    p = [_benzina(rec), _gomme(rec, 40, 130), _distacchi(rec), _tempi_giro(rec, giri)]
+    p = [_benzina(rec), _gomme(rec, 40, 130), _distacchi(rec), _tempi_giro(rec, giri), _settori(giri)]
     cambi = False
     for k, nome in (("tc", "TC"), ("ab", "ABS"), ("mp", "mappa motore")):
         v = [s[k] for s in rec["campioni"] if s[k] is not None]
