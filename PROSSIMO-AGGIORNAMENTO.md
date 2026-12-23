@@ -290,3 +290,22 @@ Elenco dei campi: `CAMPI-COMUNI.md` (sezione «ACC (b02)»). Stessi nomi di b01 
 9. **Static**: il documento dice 820 byte (la libreria di riferimento ne legge 784 con il nome delle gomme in fondo, versione piu' vecchia): se ACC ne da' meno i campi in fondo restano vuoti, nessun errore.
 10. **Finestra soste**: `PitWindowStart/End` grezzi (probabilmente millisecondi di sessione).
 
+## b03 - Simapex legge tutti i dati di F1 25 (ramo `dati-completi`, dopo b02, NON pubblicata)
+
+Elenco dei campi: `CAMPI-COMUNI.md` (sezione «F1 25 (b03)»). Stessi nomi di b01/b02 dove il dato esiste.
+- **Dove**: nuovo `simapex/f1_estesi.py` (16 pacchetti del formato 2025, dimensioni controllate sul documento EA); `f1.py` tiene la ricezione e i decoder di sempre (che non cambiano) e poi chiama quelli nuovi dentro un `try`: un errore nei campi nuovi non toglie quelli vecchi (annotato in `diag()["errore_estesi"]`). **Il ricevitore ora legge soltanto e mette in coda; un secondo filo decodifica** (nessun pacchetto perso). La gestione della porta occupata (Track Titan: avviso, «libera porta», nuovo tentativo) e' invariata.
+- **Giri salvati** (`analisi.py`): `settori`, `sporco` con motivo, `veloce`; per F1 25 il limite pista e' «avviso di taglio che sale» o «evento PENA di taglio»; una penalita' di tempo da sola non lo e'. Come si salvano e si contano i giri NON cambia.
+- **Meteo**: per F1 `meteo` resta una frase (il resto del programma la usa); i dettagli sono in `meteo_dettaglio` e `previsioni_meteo`.
+- **Linea rossa (carico)**: misura con pacchetti finti: decodifica 5,1 us per pacchetto prima, 18 us dopo; a ~380 pacchetti al secondo = 0,68% di un core (prima 0,19%). `stato()` 0,02 ms. Il CPU totale con F1 25 VERO non e' stato misurato: **da misurare** (deve restare sotto oggi + 20%).
+- Prove: `tests/test_b03_f1_dati.py` (28 prove con pacchetti impacchettati campo per campo dalla documentazione: dimensioni, ogni gruppo di campi, ordine ruote, valori impossibili, pacchetti corti, coda senza perdite, giri salvati). Suite intera: 970 prove verdi.
+
+### Da verificare con F1 25 vero (nessun F1 25 in questa prova)
+1. **Settori**: al cambio di giro i settori sono s1, s2 raccolti e s3 = giro - s1 - s2; poi la Session History (arriva a rotazione, circa 1 volta al secondo per auto) li sostituisce con quelli esatti solo se il tempo del giro e' lo stesso. Controllare che sommino al tempo del giro.
+2. **Taglio curva**: `cornerCuttingWarnings` e gli eventi PENA con le infrazioni 7, 8, 9, 25-30 (elenco dell'appendice): guardare con un taglio vero quale dei due arriva.
+3. **Urto**: soglia 10 punti sul danno carrozzeria (ali, fondo, diffusore, fiancata) inventata di prudenza, piu' l'evento COLL; da tarare.
+4. **Superfici**: «fuori» = roccia, ghiaia, fango, sabbia, erba; il cordolo (rumble strip) e' legale. Verificare con un'uscita larga vera.
+5. **Zone gialle**: la zona dei commissari e' assegnata al settore dalle distanze `sector2/3LapDistanceStart` (in fondo al pacchetto Session). Controllare con una gialla vera.
+6. **Pacchetto 2026 («Season Pack»)**: il documento 2026 non e' stato consultato (pagina EA non raggiungibile da qui): se le dimensioni cambiano i pacchetti si saltano e compaiono in `scartati`.
+7. **Lap Positions e Time Trial**: non si ricevono nelle gare normali (solo ogni secondo / solo Time Trial): non visti su dati veri.
+8. **Documentazione**: i campi sono stati controllati su una copia GitHub del documento EA (repository MacManley/f1-25-udp, licenza MIT) perche' il forum EA rispondeva 403: dove il testo e' ambiguo (qualche riga unita) vale l'ordine dei campi nel file sorgente del repository.
+

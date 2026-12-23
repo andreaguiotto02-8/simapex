@@ -4,10 +4,13 @@
 Il gioco manda i dati a 127.0.0.1 sulla porta 20777 (Impostazioni -> Telemetria -> UDP, formato 2025).
 Si usa solo la libreria standard. Ogni pacchetto viene controllato sulla lunghezza: se una lunghezza non è quella attesa
 si salta il pacchetto e si annota in `diag()`, così un cambio di formato non rompe il programma."""
+import queue
 import socket
 import struct
 import threading
 import time
+
+from . import f1_estesi
 
 PORTA = 20777
 GIRI_NUM = 22  # auto nei pacchetti di F1 25
@@ -107,6 +110,8 @@ class LettoreF1:
         self.occupata_da = None
         self.squadra = None
         self.pista_nome = None
+        self.est = f1_estesi.Estesi(SQUADRE)   # b03: tutti gli altri pacchetti
+        self._coda = queue.SimpleQueue()       # b03: il ricevitore legge soltanto, la decodifica sta nel lavoratore
 
     # ---- ciclo di vita ----
     def avvia(self):
@@ -128,6 +133,7 @@ class LettoreF1:
         self.errore = None
         self.occupata_da = None
         threading.Thread(target=self._ciclo, daemon=True).start()
+        threading.Thread(target=self._lavora, daemon=True).start()
         return True
 
     def riprova(self):
@@ -175,6 +181,7 @@ class LettoreF1:
 
     def ferma(self):
         self._ferma = True
+        self._coda.put(None)
         try:
             if self._sock:
                 self._sock.close()
@@ -182,12 +189,21 @@ class LettoreF1:
             pass
 
     def _ciclo(self):
+        """Ricevitore: legge dalla porta e mette in coda, nient'altro (nessun pacchetto perso per il lavoro in piu')."""
         while not self._ferma:
             try:
                 b, _ = self._sock.recvfrom(4096)
             except socket.timeout:
                 continue
             except OSError:
+                self._coda.put(None)
+                return
+            self._coda.put(b)
+
+    def _lavora(self):
+        while True:
+            b = self._coda.get()
+            if b is None or self._ferma:
                 return
             try:
                 self.elabora(b)
@@ -196,6 +212,15 @@ class LettoreF1:
 
     # ---- interpretazione ----
     def elabora(self, b):
+        self._elabora_base(b)
+        if len(b) >= INTESTAZIONE:
+            try:                      # b03: un errore nei campi nuovi non toglie mai i dati di base
+                self.est.pacchetto(b[6], b, self.player, self.d)
+                self.d.pop("_ultimi_per_giro", None)
+            except Exception as e:
+                self.diag_estesi = "%s: %s" % (type(e).__name__, e)
+
+    def _elabora_base(self, b):
         if len(b) < INTESTAZIONE:
             return
         formato, anno, _maj, _min, _ver, pid = struct.unpack_from("<HBBBBB", b, 0)
@@ -387,7 +412,7 @@ class LettoreF1:
         return d
 
     def diag(self):
-        return {"formato": self.formato, "pacchetti": self.diag_pacchetti, "scartati": self.scartati, "errore": self.errore,
+        return {"formato": self.formato, "pacchetti": self.diag_pacchetti, "errore_estesi": getattr(self, "diag_estesi", None), "scartati": self.scartati, "errore": self.errore,
                 "porta": self.porta, "giocatore": self.player, "occupata_da": self.occupata_da,
                 "ultimi_dati": self.ultimi_dati()}
 

@@ -192,6 +192,7 @@ class Analisi:
         self.dove = {}            # c01: dove (0..1 sul giro) e' successo il primo problema di ogni tipo: «Track limits, curva 9»
         self.lim0, self.urto0 = d.get("limiti_pista_passi"), d.get("impatto_et")
         self.danno0, self.pen0, self.taglio0 = d.get("danno_totale"), d.get("penalita_tempo_s"), d.get("penalita_taglio")      # b02 (ACC)
+        self.avv0, self.lev0, self.coll0 = d.get("avvisi_taglio"), d.get("limiti_pista_eventi"), d.get("collisioni_n")      # b03 (F1 25)
 
     def _salva(self):
         try:
@@ -312,7 +313,18 @@ class Analisi:
             ricorda("limiti")
         # b02 (ACC): taglio dei limiti = penalita' di tempo che sale o penalita' di taglio in corso; urto = danno totale che sale
         pt = d.get("penalita_tempo_s")
-        if (d.get("penalita_taglio") and self.taglio0 is False) or (isinstance(pt, (int, float)) and isinstance(self.pen0, (int, float)) and pt > self.pen0):
+        f1 = d.get("gioco") == "F1 25"
+        if f1:
+            # b03 (F1 25): avvisi per taglio curva (contatore del gioco) o penalita' per limiti pista (evento PENA) che salgono;
+            # urto = collisione che coinvolge te. Le altre penalita' di tempo (es. collisioni) NON sono limiti pista.
+            av, le, co = d.get("avvisi_taglio"), d.get("limiti_pista_eventi"), d.get("collisioni_n")
+            if (isinstance(av, int) and isinstance(self.avv0, int) and av > self.avv0) or (isinstance(le, int) and isinstance(self.lev0, int) and le > self.lev0):
+                self.limiti = True
+                ricorda("limiti")
+            if isinstance(co, int) and isinstance(self.coll0, int) and co > self.coll0:
+                self.urto = True
+                ricorda("incidente")
+        if not f1 and ((d.get("penalita_taglio") and self.taglio0 is False) or (isinstance(pt, (int, float)) and isinstance(self.pen0, (int, float)) and pt > self.pen0)):
             self.limiti = True
             ricorda("limiti")
         dt = d.get("danno_totale")

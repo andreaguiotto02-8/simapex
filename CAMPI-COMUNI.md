@@ -1,7 +1,7 @@
 # Campi del formato comune (b01)
 
 Ogni lettore di gioco (`lmu.py`, `telemetria.py` per ACC, `f1.py`) produce un dizionario "comune" che arriva a Guida, Sessioni, mappa, ingegnere e radio.
-Questa pagina elenca i campi **di Le Mans Ultimate** (LMU, b01) e, in fondo, quelli **di ACC** (b02). Colonna Gioco: **tutti** = anche ACC/F1 25 gia' li danno; **LMU** = solo LMU (per ACC vedi la sezione «ACC (b02)»; F1 25 = zb03).
+Questa pagina elenca i campi **di Le Mans Ultimate** (LMU, b01) e, in fondo, quelli **di ACC** (b02). Colonna Gioco: **tutti** = anche ACC/F1 25 gia' li danno; **LMU** = solo LMU (per ACC vedi la sezione «ACC (b02)»; F1 25 = sezione «F1 25 (b03)»).
 Regola: valore impossibile o non letto = `null` (mai un numero inventato). Per LMU la memoria e' sempre la stessa, letta una volta per ciclo (circa 10 al secondo):
 dati veloci a ogni ciclo, dati «lenti» (gomme, freni, ibrido, danni...) circa 3 volte al secondo, classifica completa 1 volta al secondo.
 I nomi con prefisso `mXxx` sono i campi del file ufficiale del gioco (`SharedMemoryInterface.hpp`).
@@ -151,3 +151,67 @@ Classifica: ACC **non** dà la classifica con tempi e nomi (solo la tua posizion
 
 ## Giri salvati di ACC (b02)
 Stessi campi di b01 (`settori`, `sporco`, `sporco_motivo`, `sporco_motivi`, `veloce_sessione`, `veloce_sempre`, `sporco_dove`). Motivi per ACC: `annullato` = `giro_valido` falso; `limiti_pista` = 4 ruote fuori, oppure una penalità di taglio nuova nel giro, oppure `penalita_tempo_s` che sale; `incidente` = `danno_totale` salito di almeno 10 (`acc_estesi.SOGLIA_DANNO`, da tarare). Come si salvano e si contano i giri NON cambia.
+
+
+---
+
+# F1 25 (b03)
+
+F1 25 manda i dati per **UDP** (porta 20777, formato 2025, documento ufficiale EA «F1 25 UDP Specification»). Il codice e' `simapex/f1_estesi.py` (decodifica) e `simapex/f1.py` (ricezione). Si decodificano **tutti** i 16 pacchetti: Motion 1349 byte, Session 753, Lap Data 1285, Event 45, Participants 1284, Car Setups 1133, Car Telemetry 1352, Car Status 1239, Final Classification 1042, Car Damage 1041, Session History 1460, Tyre Sets 231, Motion Ex 273, Time Trial 101, Lap Positions 1131 (Lobby Info e' letto solo come «presente»: nessun dato utile in pista). Un pacchetto di lunghezza diversa si salta e finisce in `diag()["scartati"]`.
+Come prima: valore impossibile o NaN = `null`. Il ricevitore **legge soltanto** e mette i pacchetti in una coda; un secondo filo li decodifica (nessun pacchetto perso per il lavoro in piu'). Nessun nome di pilota: le auto si riconoscono da squadra e numero di gara. Ruote nell'ordine di ACC (ant sx, ant dx, post sx, post dx; il gioco manda RL, RR, FL, FR).
+
+## Tempi e giro
+| Campo | Unita' | Da (F1 25) |
+|---|---|---|
+| settore (1,2,3), settori_corrente_ms [s1, s1+s2 in minuti interi gestiti, null] | ms | Lap Data sector, sector1/2 (ms + minuti) |
+| ultimi_settori_ms [s1,s2,s3] | ms | raccolti al cambio di giro (s3 = giro - s1 - s2); se lo stesso giro e' nella Session History si usano i tempi esatti del gioco |
+| settori_miglior_giro_ms, migliore_ms, migliori_settori_ms, miglior_giro_gioco_ms | ms | Session History (giro migliore e migliori settori) |
+| ultimo_giro_valido, ultimo_giro_settori_validi [3] | si/no | Session History, lapValidBitFlags |
+| giro_valido | si/no | Lap Data currentLapInvalid (come prima) |
+| dietro_davanti_s, dietro_leader_s, safety_car_delta_s | s | Lap Data |
+| stint_gomme [{ultimo_giro, mescola_reale, mescola_visiva}] | - | Session History |
+| posizioni_giri | lista | Lap Positions |
+| time_trial {sessione, personale, rivale: tempo_ms, settori_ms, setup_proprio, valido} | ms | Time Trial |
+
+## Limiti pista e penalita'
+| Campo | Unita' | Da |
+|---|---|---|
+| avvisi_totali, avvisi_taglio | numero | Lap Data totalWarnings, cornerCuttingWarnings |
+| penalita_tempo_s | s da aggiungere | Lap Data penalties |
+| penalita_da_scontare {drive_through, stop_and_go}, penalita (somma) | numero | Lap Data |
+| limiti_pista_eventi | contatore | evento PENA tuo con infrazione di taglio/uscita larga/giro annullato (tipi 7, 8, 9, 25-30 dell'appendice) |
+| penalita_eventi_n, ultima_penalita {penalita, infrazione, tempo_s, giro, limiti_pista} | - | evento PENA |
+| collisioni_n | contatore | evento COLL che ti coinvolge |
+| flashback_n, ultimo_evento {codice, ...}, ultimo_safety_car, drs_gara, semafori, bandiera_scacchi | - | altri eventi |
+| ruote_fuori [4], ruote_fuori_n (0..4), superfici_ruote [4 nomi] | - | Car Telemetry surfaceType; fuori = roccia, ghiaia, fango, sabbia, erba (cordolo e asfalto legali) |
+| stato_gara, stato_pilota, griglia, soste, corsia_box {attiva, tempo_in_corsia_ms, tempo_sosta_ms, deve_scontare}, velocita_trappola_kmh | - | Lap Data |
+
+## Bandiere, safety car, meteo
+| Campo | Da |
+|---|---|
+| safety_car (testo), bandiere {gialle_settore [3], rossa, blu, sotto_gialla, safety_car} | Session safetyCarStatus e zone dei commissari (zona -> settore con le distanze dei settori), Car Status vehicleFiaFlags |
+| meteo (testo, come prima), meteo_dettaglio {testo, temp_pista_c, temp_aria_c, pioggia, previsione_precisa}, previsioni_meteo [{tra_min, meteo, pioggia_pct, temp_pista_c, temp_aria_c}] (solo la sessione in corso, max 8), pioggia (0..1, dalla previsione a 0 minuti) | Session |
+| sessione_info {giri_totali, fine_sessione_s, durata_s, limite_box_kmh, formula, difficolta_ai, danni, taglio_curve_severo, safety_car_chiamate, ...}, finestra_sosta {giro_ideale, ultimo_giro, rientro_posizione} | Session |
+
+## Auto
+| Campo | Unita' | Da |
+|---|---|---|
+| ruote[4]: pressione_kpa, usura_pct, temp_sup_c, temp_carcassa_c, freno_temp_c, superficie_nome, fuori_pista, danno_pct, bolle_pct | - | Telemetry + Damage |
+| temp_gomme_sup (superficie), temp_gomme (interna, come prima), pressioni (psi), pressioni_kpa, usura_gomme (% usata, come prima), temp_freni | C / psi / kPa / % | Telemetry, Damage |
+| danni_gomme_pct, danni_freni_pct, bolle_gomme_pct [4], danni_f1 (ali, fondo, diffusore, fiancata, come prima), danno_totale, danni_cambio_pct, danni_motore_pct, usura_motore_pct {mguh, batteria, centralina, ice, mguk, turbo}, drs_guasto, ers_guasto, motore_rotto, motore_bloccato | % | Car Damage |
+| set_gomme [{set, mescola_reale, mescola, usura_pct, giri_rimasti, vita_max, delta_ms, montato}] (solo i set disponibili o montati), set_montato | - | Tyre Sets (solo auto del giocatore) |
+| carburante_kg, serbatoio_kg, miscela_carburante, giri_carburante_gioco (come prima) | kg | Car Status |
+| ibrido {batteria_pct, modalita, recuperata_mguk_mj, recuperata_mguh_mj, schierata_mj, potenza_ice_kw, potenza_mguk_kw}; ers_pct (come prima) | % / MJ / kW | Car Status |
+| drs_attivo, drs_permesso, drs_distanza_m | - | Telemetry, Status |
+| tc, abs_livello, ripartizione_freno, limitatore_box, giri_motore_max, giri_minimo, marce, mescola_reale, in_pausa_rete | - | Car Status |
+| frizione (0..1), giri_motore_pct (luci), temp_motore_c, marcia_suggerita, pannello_mfd | - | Car Telemetry |
+| g_laterale, g_longitudinale, g_verticale (g), assetto {imbardata_rad, beccheggio_rad, rollio_rad}, vel_mondo_ms | - | Motion |
+| sospensioni_m, scivolamento_longitudinale, angolo_deriva_rad, forza_laterale_n, forza_longitudinale_n, carico_ruote_n, campanatura_rad, campanatura_guadagno_rad [4], altezza_aero_m [ant, post], rollio_assi_rad, telaio_imbardata_rad, telaio_beccheggio_rad, angolo_sterzo_ruote_rad, altezza_baricentro_m, velocita_locale_ms | - | Motion Ex (solo auto del giocatore) |
+| setup_f1 (come prima), prossima_ala_anteriore | - | Car Setups |
+
+## Classifica
+`classifica` (come LMU, non va online: `/api/stato` ne da' solo `classifica_n`): una riga per auto, ricalcolata al massimo 1 volta al secondo: posizione, id, squadra, numero_gara, giri, ultimo_ms, migliore_ms (dalla Session History, arriva a rotazione), dietro_leader_s, dietro_davanti_s, ai_box, soste, penalita, avvisi, stato, giocatore. `classifica_finale` + `risultato_finale` arrivano a fine sessione (Final Classification: posizione, giri, griglia, punti, soste, tempo di gara, penalita', gomme usate). Distacchi gia' esistenti (`distacco_davanti_ms`, ...) restano.
+
+## Giri salvati (F1 25)
+Come per LMU e ACC: `settori`, `sporco` con motivo (`annullato` = il gioco ha invalidato il giro; `incidente` = collisione tua o danno alla carrozzeria che sale di 10 punti; `limiti_pista` = avviso di taglio curva che sale, evento PENA di taglio, 4 ruote fuori), `veloce_sessione`, `veloce_sempre`. Una penalita' di tempo da sola (per esempio per una collisione) NON e' un limite pista. Come si salvano e si contano i giri non cambia.
+
