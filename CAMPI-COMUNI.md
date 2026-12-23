@@ -157,7 +157,7 @@ Stessi campi di b01 (`settori`, `sporco`, `sporco_motivo`, `sporco_motivi`, `vel
 
 # F1 25 (b03)
 
-F1 25 manda i dati per **UDP** (porta 20777, formato 2025, documento ufficiale EA «F1 25 UDP Specification»). Il codice e' `simapex/f1_estesi.py` (decodifica) e `simapex/f1.py` (ricezione). Si decodificano **tutti** i 16 pacchetti: Motion 1349 byte, Session 753, Lap Data 1285, Event 45, Participants 1284, Car Setups 1133, Car Telemetry 1352, Car Status 1239, Final Classification 1042, Car Damage 1041, Session History 1460, Tyre Sets 231, Motion Ex 273, Time Trial 101, Lap Positions 1131 (Lobby Info e' letto solo come «presente»: nessun dato utile in pista). Un pacchetto di lunghezza diversa si salta e finisce in `diag()["scartati"]`.
+F1 25 manda i dati per **UDP** (porta 20777, formato 2025, documento ufficiale EA «F1 25 UDP Specification»). Il codice e' `simapex/f1_estesi.py` (decodifica) e `simapex/f1.py` (ricezione). Si decodificano **tutti** i 16 pacchetti: Motion 1349 byte, Session 753, Lap Data 1285, Event 45, Participants 1284, Car Setups 1133, Car Telemetry 1352, Car Status 1239, Final Classification 1042, Car Damage 1041, Session History 1460, Tyre Sets 231, Motion Ex 273, Time Trial 101, Lap Positions 1131 (Lobby Info, solo per le sale online, non si decodifica: nessun dato utile in pista). Un pacchetto di lunghezza diversa si salta e finisce in `diag()["scartati"]`.
 Come prima: valore impossibile o NaN = `null`. Il ricevitore **legge soltanto** e mette i pacchetti in una coda; un secondo filo li decodifica (nessun pacchetto perso per il lavoro in piu'). Nessun nome di pilota: le auto si riconoscono da squadra e numero di gara. Ruote nell'ordine di ACC (ant sx, ant dx, post sx, post dx; il gioco manda RL, RR, FL, FR).
 
 ## Tempi e giro
