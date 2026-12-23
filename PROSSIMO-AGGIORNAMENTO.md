@@ -210,3 +210,24 @@ Si pubblica una volta sola, a fine rifacimento (w01, come 1.0.0). Creato da `mai
 - Tolti: apertura automatica di «Setup da fare» (annuncio ai box) e dei consigli di fine sessione; rientro automatico nel cruscotto ripartendo; apertura del cruscotto alla prima vista del telefono.
 - Al loro posto: piccolo avviso in basso a destra con «Apri» (o a voce «apri setup da fare» / «apri consigli»). La voce dell'ingegnere e il telefono restano come prima.
 - Prove: `tests/test_a01_schermata.py`; Chrome vero con gioco LMU finto `.lavoro/prova/a01_pc.mjs` (17 controlli); q07_pc aggiornata. Suite intera verde.
+
+## b01 - Simapex legge tutti i dati di Le Mans Ultimate (ramo `uscita-23-12`, NON pubblicata)
+
+Solo LMU (ACC = zb02, F1 25 = zb03). Elenco dei campi: `CAMPI-COMUNI.md`.
+- **Dove**: nuovo `simapex/lmu_estesi.py` (decodifica di tutto: tempi e settori, limiti pista, bandiere, gomme per ruota a 3 zone + carcassa + strato interno, freni, sospensioni, aero, ibrido, danni, pedali grezzi/filtrati, coppia e FFB, meteo, classifica completa); `lmu.py` lo chiama e `comune()` lo mette nel formato comune. Valore impossibile = `null`.
+- **Giri salvati** (`analisi.py`): in piu' `settori`, `sporco`, `sporco_motivo` (annullato / incidente / limiti_pista), `sporco_motivi`, `veloce_sessione`, `veloce_sempre`. Come si salvano e si contano i giri NON cambia (`valido` e' letto come prima). Le Sessioni usano i settori veri del gioco se ci sono.
+- **Linea rossa (il gioco non rallenta)**: stessa memoria, nessuna lettura in piu' a ogni ciclo. Pochi campi veloci a ogni lettura (~10/s), gomme/freni/ibrido/danni ~3/s, classifica completa (tutte le auto, una copia) al massimo 1/s. Niente IA. Misura con memoria finta (3 auto): ciclo di decodifica prima 0,09 ms, dopo 0,18 ms (circa 0,18% di un core a 10 letture/s); con 30 auto la lettura della classifica pesa qualche KB in piu' una volta al secondo. Il CPU totale di Simapex con il gioco vero NON e' stato misurato: **da misurare** (deve restare sotto oggi + 20%).
+- `/api/stato` non manda la classifica (solo `classifica_n`); le risposte e la prova online non portano la classifica (nomi degli altri piloti).
+
+### Da verificare con il gioco vero (nessun LMU in questa prova)
+1. **Settori**: il file ufficiale dice che `mCurSector2`/`mLastSector2`/`mBestSector2` sono CUMULATI (s1+s2). Il programma calcola s2 = cumulato - s1 e s3 = giro - cumulato. Controllare che [s1, s2, s3] dell'ultimo giro sommi al tempo del giro e coincida con quello che si vede in gioco; se i numeri sono gia' singoli, i settori resteranno vuoti (non sbagliati) e basta togliere la sottrazione.
+2. **Settore attuale**: nella classifica 0 = terzo settore, 1 = primo, 2 = secondo (come rFactor 2). Controllare in pista.
+3. **Superficie sotto le ruote**: 2 erba, 3 terra, 4 ghiaia = fuori; 5 cordolo = legale. Se oltre la riga bianca l'asfalto resta «asfalto», le 4 ruote fuori non scattano finche' non si e' sull'erba: i limiti pista «leggeri» saranno meno sensibili del gioco. Guardare `limiti_pista_passi` (contatore del gioco) accanto a `ruote_fuori_n` per un giro con limiti pista.
+4. **Giro annullato**: il gioco azzera `mLapInvalidated` col giro nuovo; il programma lo ricorda durante il giro (`sporco_motivo: annullato`) ma `valido` resta quello letto al cambio giro (come prima). Controllare che un giro annullato in gioco risulti `sporco_motivo = annullato`.
+5. **Incidente**: soglia di forza dell'urto 3000 (`lmu_estesi.SOGLIA_IMPATTO`), inventata di prudenza: un urto con un muro a bassa velocita' e uno forte vanno guardati in `impatto_forza` per tararla.
+6. **Bandiere**: `mYellowFlagState` (testi: in arrivo, box chiusi, ...) e `mSectorFlag` (qualsiasi valore diverso da 0 = gialla) sono da guardare con una gialla vera; bandiera blu = `mFlag == 1`.
+7. **Ibrido e energia**: `batteria_pct` da `mBatteryChargeFraction` (0..1), `carica_raw` da `mStateOfCharge` (scala non nota, lasciata cruda), stato motore elettrico 0 non disponibile / 1 inattivo / 2 trazione / 3 recupero. Su un'auto senza ibrido i valori restano 0 o vuoti.
+8. **Gomme**: `temp_ottima_c` (scala non nota: Kelvin o gradi, il programma accetta entrambe), usura (1 - mWear), pressione in kPa, carico in N.
+9. **FFB / G29**: `ffb_gioco` (-1..1) e `coppia_volante_nm`; `ffb_saturo` = valore >= 0,95. Guardare in una curva veloce se arriva a +-1.
+10. **Meteo**: `ora_del_giorno` e `aderenza_pista` sono grezzi (scala non nota); vento in m/s (modulo).
+11. **Classifica**: `controllo` (0 giocatore, 1 IA, 2 remoto), `stato` e `sosta_stato`; con 30-60 auto veloce per tutti? Misurare il tempo di una lettura piena in gara con molte auto.

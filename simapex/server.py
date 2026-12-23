@@ -77,7 +77,7 @@ def lmu_verifica():
                 return
             invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"],
                               "pc/lmu/verifica_%s.json" % time.strftime("%Y%m%d_%H%M%S"),
-                              json.dumps({"versione": VERSIONE, "diag": _lmu.diag(), "ultimo": ultimo, "campioni": campioni},
+                              json.dumps({"versione": VERSIONE, "diag": _lmu.diag(), "ultimo": {k: v for k, v in ultimo.items() if k != "classifica"}, "campioni": campioni},
                                          ensure_ascii=False),
                               "verifica Le Mans Ultimate")
             if _lmu_reg["stato"] == "in corso":
@@ -1158,6 +1158,13 @@ def lmu_dati():
         return {"gioco": "Le Mans Ultimate", "aperto": False, "collegato": False}
     d = dict(_lmu.stato())
     d["aperto"] = True
+    return d
+
+
+def _senza_classifica(d):
+    """b01: la classifica completa (nomi di tutti i piloti) resta nel programma: non va online con le risposte."""
+    if isinstance(d, dict) and "classifica" in d:
+        d = {k: v for k, v in d.items() if k != "classifica"}
     return d
 
 
@@ -2786,6 +2793,9 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"prova": _lmu_reg, "dati": lmu_dati()}), "application/json")
             elif self.path.startswith("/api/stato"):
                 d = _lettore.stato()
+                if "classifica" in d:            # b01: la classifica completa resta nel programma; alla finestra e al telefono ne arriva il numero
+                    d = dict(d)
+                    d["classifica_n"] = len(d.pop("classifica") or [])
                 d["versione"] = VERSIONE
                 d["invio_configurato"] = bool(carica_impostazioni().get("gh_token"))
                 d["claude_configurato"] = bool(chiave_ai())
@@ -3786,8 +3796,8 @@ class Gestore(BaseHTTPRequestHandler):
                     elif any(r["id"] == rid for r in d["lista"]):
                         d["risposte"][rid] = {"esito": x["esito"], "testo": str(x.get("testo") or "").strip()[:200],
                                               "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "da": "telefono" if not self.locale else "pc",
-                                              "inviata": False, "versione": VERSIONE, "dati": _lettore.stato(),
-                                              "lmu": lmu_dati(), "lmu_diag": _lmu.diag()}
+                                              "inviata": False, "versione": VERSIONE, "dati": _senza_classifica(_lettore.stato()),
+                                              "lmu": _senza_classifica(lmu_dati()), "lmu_diag": _lmu.diag()}
                         salva_richieste(d)
                 if not gia:
                     aggiorna_richieste_dopo()         # va online subito, in sottofondo

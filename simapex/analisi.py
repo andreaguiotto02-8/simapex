@@ -5,7 +5,7 @@ import json
 import os
 import time
 
-from . import consigli_live
+from . import consigli_live, lmu_estesi
 from .stile import ruota_bloccata
 
 TENUTI = 300
@@ -187,6 +187,9 @@ class Analisi:
         self.chiave = (d.get("auto"), d.get("pista"), d.get("sessione"))
         self.giro = d.get("giri_completati")
         self.camp, self.sporco, self.prec, self.temp, self.nt = [], False, 0.0, [0.0] * 4, 0
+        # b01: motivi di «sporco» raccolti durante il giro (solo confronti di numeri gia' letti)
+        self.fuori4, self.limiti, self.urto, self.annullato = False, False, False, False
+        self.lim0, self.urto0 = d.get("limiti_pista_passi"), d.get("impatto_et")
 
     def _salva(self):
         try:
@@ -268,6 +271,7 @@ class Analisi:
             self._azzera(d)
             return
         pos = d.get("pos_norm")
+        self._motivi(d)
         if d.get("in_box"):
             self.sporco = True
             if self.sessione and (self.fine or {}).get("id") != self.sessione[-1]["ts"]:
@@ -285,6 +289,43 @@ class Analisi:
         if len(t) == 4 and (d.get("velocita") or 0) > 60 and all(x and x > 0 for x in t):
             self.temp = [a + b for a, b in zip(self.temp, t)]
             self.nt += 1
+
+    def _motivi(self, d):
+        """b01: 4 ruote fuori (erba/terra/ghiaia) = limiti pista «leggeri»; passi dei limiti pista del gioco che salgono; urto forte nel giro."""
+        if d.get("giro_valido") is False:
+            self.annullato = True       # il gioco azzera il segno col giro nuovo: lo ricordo durante il giro
+        if d.get("ruote_fuori_n") == 4:
+            self.fuori4 = True
+        p = d.get("limiti_pista_passi")
+        if isinstance(p, int) and isinstance(self.lim0, int) and p > self.lim0:
+            self.limiti = True
+        et, forza = d.get("impatto_et"), d.get("impatto_forza")
+        if et and forza and forza >= lmu_estesi.SOGLIA_IMPATTO and (self.urto0 is None or et > self.urto0):
+            self.urto = True
+
+    def _extra_giro(self, d, g, prima):
+        """b01: settori, motivo dello sporco e giro veloce. Campi IN PIU': come si salvano e si contano i giri non cambia."""
+        sett = d.get("ultimi_settori_ms")
+        if isinstance(sett, (list, tuple)) and len(sett) == 3 and None not in sett:
+            g["settori"] = [int(x) for x in sett]
+        motivi = []
+        if g["valido"] is False or self.annullato:
+            motivi.append("annullato")
+        if self.urto:
+            motivi.append("incidente")
+        if self.fuori4 or self.limiti:
+            motivi.append("limiti_pista")
+        g["sporco"] = bool(motivi)
+        g["sporco_motivo"] = motivi[0] if motivi else None
+        g["sporco_motivi"] = motivi
+        if not motivi:
+            stessa = [x for x in self.sessione if x.get("auto") == g["auto"] and x.get("pista") == g["pista"]
+                      and x.get("valido", True) and not x.get("sporco")]
+            sempre = [x for x in prima if not x.get("sporco")]
+            g["veloce_sessione"] = all(g["tempo_ms"] < x["tempo_ms"] for x in stessa)
+            g["veloce_sempre"] = all(g["tempo_ms"] < x["tempo_ms"] for x in sempre)
+        else:
+            g["veloce_sessione"] = g["veloce_sempre"] = False
 
     def _consiglio_live(self, g, rif):
         """Una frase brevissima legata all'esercizio scelto, mai la stessa due giri di fila. None se non c'è un esercizio; {} se c'è ma oggi tace (niente consigli generici)."""
@@ -316,6 +357,7 @@ class Analisi:
              "usura": d.get("usura_gomme"), "energia": d.get("energia_virtuale"), "serbatoio": d.get("serbatoio"),
              "frenate": frenate(self.camp), "sovr": _sovrapposizione(self.camp)}
         prima = [x for x in self.giri if x.get("auto") == g["auto"] and x.get("pista") == g["pista"] and x.get("valido", True)]
+        self._extra_giro(d, g, prima)
         rif = min(prima, key=lambda x: x["tempo_ms"]) if prima else None
         self.giri = (self.giri + [g])[-TENUTI:]
         self.sessione.append(g)

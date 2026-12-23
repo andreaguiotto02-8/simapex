@@ -20,7 +20,8 @@ def _ts(g):
 
 
 TOLLERANZA_TS = 5      # i due registri scrivono lo stesso giro a pochi istanti di distanza
-CAMPI_ANALISI = ("valido", "nome_auto", "nome_pista", "usura", "energia", "serbatoio", "classe")
+CAMPI_ANALISI = ("valido", "nome_auto", "nome_pista", "usura", "energia", "serbatoio", "classe",
+                 "settori", "sporco", "sporco_motivo", "sporco_motivi", "veloce_sessione", "veloce_sempre")
 
 
 def arricchisci(giri_stile, giri_analisi, aggiungi_mancanti=False):
@@ -101,6 +102,7 @@ def _usura(g):
 
 def _giro(g, rif, settori=None):
     """Un giro in forma corta (serve anche al telefono): ts, ms, sp = sporco (il gioco l'ha annullato), ln = lento, c = benzina, u = usura media gomme, s = settori."""
+    settori = g.get("settori") or settori       # b01: settori veri del gioco (LMU) al posto delle 3 parti uguali
     r = {"ts": _ts(g), "ms": g["tempo_ms"], "sp": g.get("valido", True) is False, "ln": g["tempo_ms"] > rif * SOGLIA_LENTO}
     if isinstance(g.get("carburante"), (int, float)):
         r["c"] = round(g["carburante"], 1)

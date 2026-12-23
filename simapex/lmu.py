@@ -18,10 +18,14 @@ import sys
 import threading
 import time
 
+from . import lmu_estesi
+
 NOME_MEMORIA = "LMU_Data"
 PROCESSI = ("le mans ultimate.exe", "lemansultimate.exe")
 MAX_AUTO = 104
 MAX_PERCORSO = 260
+INTERVALLO_PESANTE = 0.3      # b01: gomme/freni/ibrido/danni... circa 3 volte al secondo (i dati veloci restano a ogni lettura)
+INTERVALLO_CLASSIFICA = 1.0   # b01: tutta la classifica (tempi di tutte le auto) al massimo 1 volta al secondo
 INTERVALLO = 0.1          # secondi minimi tra due letture vere (il resto e' copia in cache)
 
 c_d, c_f, c_i, c_u8, c_b, c_ch = ctypes.c_double, ctypes.c_float, ctypes.c_int, ctypes.c_ubyte, ctypes.c_bool, ctypes.c_char
@@ -173,10 +177,12 @@ def _tempo(x):
     return v if v is not None and 0 < v < 3600 else None
 
 
-def decodifica(leggi, riga_nota=None):
+def decodifica(leggi, riga_nota=None, classifica_piena=False, pesante_vecchio=None):
     """Trasforma i byte in dati semplici. `leggi(posizione, quanti)` restituisce bytes.
     Separata dalla lettura vera per poterla provare senza il gioco.
-    `riga_nota`: riga della classifica del giocatore trovata la volta prima (si legge solo quella)."""
+    `riga_nota`: riga della classifica del giocatore trovata la volta prima (si legge solo quella).
+    `classifica_piena`: b01, leggere TUTTE le righe della classifica (tempi e distacchi di tutte le auto): lo fa il lettore al massimo 1 volta al secondo.
+    `pesante_vecchio`: parte lenta dei dati dell'auto (gomme, freni, ibrido...) letta pochi decimi fa: si riusa (vedi LettoreLMU)."""
     gen = Generale.from_buffer_copy(leggi(OFF_GEN, ctypes.sizeof(Generale)))
     ses = InfoSessione.from_buffer_copy(leggi(OFF_SESS, ctypes.sizeof(InfoSessione)))
     tel_testa = leggi(OFF_TEL, 3)
@@ -185,7 +191,8 @@ def decodifica(leggi, riga_nota=None):
          "in_pista": False, "pista": _txt(ses.mTrackName), "sessione": SESSIONI.get(ses.mSession, ""),
          "fase": ses.mGamePhase, "auto_in_pista": max(0, min(ses.mNumVehicles, MAX_AUTO)),
          "pioggia": _num(ses.mRaining, 2), "temp_aria": _num(ses.mAmbientTemp, 1), "temp_pista": _num(ses.mTrackTemp, 1),
-         "tempo_rimasto": _num(ses.mSessionTimeRemaining, 0), "tempo_sessione": _num(ses.mCurrentET, 0)}
+         "tempo_rimasto": _num(ses.mSessionTimeRemaining, 0), "tempo_sessione": _num(ses.mCurrentET, 0),
+         "sess_estesa": lmu_estesi.sessione(ses)}
     if not ha_auto or idx >= MAX_AUTO:
         d["collegato"] = bool(d["pista"]) or gen.gameVersion > 0
         return d
@@ -217,17 +224,30 @@ def decodifica(leggi, riga_nota=None):
         "pos": [_num(t.mPos.x, 1), _num(t.mPos.y, 1), _num(t.mPos.z, 1)],
         "tempo_giro_s": _num(t.mElapsedTime - t.mLapStartET, 3), "lunghezza_pista": _num(ses.mLapDist, 1),
         "in_tempo_reale": bool(ses.mInRealtime), "sessione_n": ses.mSession,
-        "giri_sessione": ses.mMaxLaps if 0 < ses.mMaxLaps < 500 else None})
+        "giri_sessione": ses.mMaxLaps if 0 < ses.mMaxLaps < 500 else None,
+        "estesi": lmu_estesi.auto(t, gen, pesante_vecchio), "tempo_et": _num(t.mElapsedTime, 2)})
     # classifica: cerca la riga del giocatore (stesso mID; in riserva quella con mIsPlayer)
     dim = ctypes.sizeof(AutoClassifica)
     n = d["auto_in_pista"]
     if n:
         mia, riga = None, None
-        if riga_nota is not None and 0 <= riga_nota < n:       # di solito basta rileggere la stessa riga
+        if classifica_piena:
+            # b01: tutte le righe in una sola copia (al massimo una volta al secondo); la riga del giocatore si trova qui
+            righe = leggi(OFF_AUTO, dim * n)
+            tutte = []
+            for i in range(n):
+                a = AutoClassifica.from_buffer_copy(righe, i * dim)
+                tutte.append(lmu_estesi.riga_classifica(a))
+                if a.mID == t.mID or (mia is None and a.mIsPlayer):
+                    if mia is None or a.mID == t.mID:
+                        mia, riga = a, i
+            tutte.sort(key=lambda r: (r["posizione"] is None, r["posizione"] or 0))
+            d["classifica"] = tutte
+        elif riga_nota is not None and 0 <= riga_nota < n:    # di solito basta rileggere la stessa riga
             a = AutoClassifica.from_buffer_copy(leggi(OFF_AUTO + riga_nota * dim, dim))
             if a.mID == t.mID:
                 mia, riga = a, riga_nota
-        if mia is None:
+        if mia is None and not classifica_piena:
             righe = leggi(OFF_AUTO, dim * n)
             for i in range(n):
                 a = AutoClassifica.from_buffer_copy(righe, i * dim)
@@ -239,7 +259,8 @@ def decodifica(leggi, riga_nota=None):
             d.update({"posizione": mia.mPlace, "giri_fatti": mia.mTotalLaps, "ultimo_giro": _tempo(mia.mLastLapTime),
                       "miglior_giro": _tempo(mia.mBestLapTime), "ai_box": bool(mia.mInPits), "soste": mia.mNumPitstops,
                       "pilota": _txt(mia.mDriverName), "classe": _txt(mia.mVehicleClass),
-                      "dist_giro": _num(mia.mLapDist, 1), "_riga": riga})
+                      "dist_giro": _num(mia.mLapDist, 1), "_riga": riga,
+                      "giocatore": lmu_estesi.giocatore(mia)})
     return d
 
 
@@ -327,6 +348,7 @@ def comune(d):
         out["giri_totali"] = d["giri_sessione"]
     out["regolazioni"] = regolazioni_auto(d.get("reg"), d.get("ripartizione_freno"))
     out["fase"] = d.get("fase")
+    out.update(lmu_estesi.comune_esteso(d))     # b01: tutti gli altri campi (vedi CAMPI-COMUNI.md)
     ts = d.get("tempo_sessione")
     if ts is not None and 0 <= ts < 86400:
         out["tempo_sessione_s"] = int(ts)
@@ -363,6 +385,9 @@ class LettoreLMU:
         self.ultimo = 0.0
         self._cache = None
         self._riga = None
+        self._classifica = None          # b01: ultima classifica completa (si rilegge al massimo 1 volta al secondo)
+        self._t_classifica = 0.0
+        self._pesante, self._t_pesante = None, 0.0
         self._lucchetto = threading.RLock()   # mai leggere mentre un altro thread chiude la memoria
 
     # --- apertura in sola lettura (mai creare la memoria: se il gioco e' chiuso non esiste) ---
@@ -426,6 +451,8 @@ class LettoreLMU:
         self._h = self._ind = None
         self._dim = 0
         self._cache = None
+        self._classifica, self._t_classifica = None, 0.0
+        self._pesante = None
 
     def _leggi(self, pos, quanti):
         if self._dim and pos + quanti > self._dim:
@@ -458,8 +485,16 @@ class LettoreLMU:
             self._cache, self.ultimo = base, ora
             return base
         try:
-            d = decodifica(self._leggi, self._riga)
+            piena = ora - self._t_classifica >= INTERVALLO_CLASSIFICA
+            vecchio = self._pesante if self._pesante is not None and ora - self._t_pesante < INTERVALLO_PESANTE else None
+            d = decodifica(self._leggi, self._riga, piena, vecchio)
+            if "estesi" in d and vecchio is None:
+                self._pesante, self._t_pesante = d["estesi"], ora
             self._riga = d.pop("_riga", None)
+            if "classifica" in d:
+                self._classifica, self._t_classifica = d["classifica"], ora
+            elif self._classifica is not None and d.get("in_pista"):
+                d["classifica"] = self._classifica
             d["mappa_trovata"] = True
             d["dubbi"] = controlla(d)
         except Exception as e:
