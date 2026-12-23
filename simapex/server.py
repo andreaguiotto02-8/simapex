@@ -845,6 +845,28 @@ def _calendario_dal_telefono(imp):
         invio.elimina_file(repo, tok, CARTELLA_CALENDARIO_TELEFONO + "/" + n)
 
 
+CARTELLA_LETTURE_TELEFONO = "pc/telefono-letture"      # y01: segni piccoli del telefono fuori casa («ho letto il Dopo»): solo ora e fuori_casa
+
+
+def _letture_dal_telefono(imp):
+    """y01 (prova 9): legge i segni di lettura lasciati dal telefono, li cancella e avvisa il controllo delle prove. Mai a guida in corso (chi chiama lo garantisce)."""
+    repo, tok = imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp.get("gh_token")
+    if not tok:
+        return
+    try:
+        nomi = [n for n in invio.elenco_cartella(repo, tok, CARTELLA_LETTURE_TELEFONO) if n.endswith(".json")]
+    except Exception:
+        return
+    for n in nomi[:10]:
+        try:
+            c = json.loads(invio.leggi_file(repo, tok, CARTELLA_LETTURE_TELEFONO + "/" + n) or "{}")
+            if isinstance(c, dict) and c.get("fuori_casa") is True and c.get("cosa") == "dopo_letto":
+                verifica_prove.RACCOLTA.evento_telefono("dopo_letto")
+        except Exception:
+            scrivi_log("lettura dal telefono: file non letto")
+        invio.elimina_file(repo, tok, CARTELLA_LETTURE_TELEFONO + "/" + n)
+
+
 def giorni_giocati(gq=""):
     """u01: i giorni (AAAA-MM-GG) con almeno un giro, per il piano: un giorno senza giri e' un giorno saltato."""
     out = set()
@@ -4398,6 +4420,7 @@ def _invio_telefono():
             _invio_rete(imp, rete_stato)
             if not in_pista_ora():
                 _calendario_dal_telefono(imp)      # u01: lezioni e gare scritte a mano sul telefono fuori casa
+                _letture_dal_telefono(imp)      # y01: il telefono ha letto il Dopo fuori casa (prova 9)
                 _gare_dal_telefono(imp)      # q22: gare condivise dal telefono (menu Condividi) e controllo leggero degli orari
             _invio_consulta(imp, ultima_consulta)
             _invio_giri(imp, giri_mandati)

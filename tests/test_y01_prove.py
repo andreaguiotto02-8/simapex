@@ -570,5 +570,75 @@ class TestCollegamenti(unittest.TestCase):
         self.assertIn("while in_pista_ora()", s[i:i + 600])
 
 
+class FintoArchivioLetture:
+    DEPOSITO_PREDEFINITO = "a/b"
+
+    def __init__(self, files):
+        self.files, self.cancellati = dict(files), []
+
+    def elenco_cartella(self, repo, tok, perc):
+        return [k.rsplit("/", 1)[1] for k in self.files if k.startswith(perc + "/")]
+
+    def leggi_file(self, repo, tok, perc):
+        return self.files.get(perc)
+
+    def elimina_file(self, repo, tok, perc):
+        self.cancellati.append(perc)
+        self.files.pop(perc, None)
+        return True
+
+
+class TestLetturaDalTelefono(unittest.TestCase):
+    """Prova 9: il telefono (FINTO) lascia un segno in pc/telefono-letture, il PC lo legge, lo cancella e avvisa il controllo."""
+
+    def giro(self, files, imp=None):
+        from unittest import mock
+        from simapex import server
+        arch = FintoArchivioLetture(files)
+        r = vp.Raccolta(ora=Orologio())
+        with mock.patch.object(server, "invio", arch), mock.patch.object(server, "verifica_prove", mock.Mock(RACCOLTA=r)),                 mock.patch.object(server, "scrivi_log", lambda t: None):
+            server._letture_dal_telefono(imp or {"gh_token": "x", "gh_repo": "a/b"})
+        return r, arch
+
+    SEGNO = json.dumps({"ora": "2026-12-23-101500", "fuori_casa": True, "cosa": "dopo_letto"})
+
+    def test_il_segno_diventa_evento_e_il_file_si_cancella(self):
+        r, a = self.giro({"pc/telefono-letture/2026-12-23-101500.json": self.SEGNO})
+        self.assertEqual(r.telefono, ["dopo_letto"])
+        self.assertEqual(a.cancellati, ["pc/telefono-letture/2026-12-23-101500.json"])
+
+    def test_con_la_lezione_la_prova_9_e_superata(self):
+        r, _ = self.giro({"pc/telefono-letture/a.json": self.SEGNO})
+        r.evento_telefono("lezione_arrivata")
+        self.assertEqual(vp.controlla_telefono({"telefono": r.telefono})[0], "superata")
+
+    def test_a_casa_o_segno_strano_non_conta_ma_si_cancella(self):
+        r, a = self.giro({"pc/telefono-letture/a.json": json.dumps({"ora": "x", "fuori_casa": False, "cosa": "dopo_letto"}),
+                          "pc/telefono-letture/b.json": "non json", "pc/telefono-letture/c.json": json.dumps(["x"]),
+                          "pc/telefono-letture/d.txt": self.SEGNO})
+        self.assertEqual(r.telefono, [])
+        self.assertEqual(len(a.cancellati), 3)      # il .txt non e' un segno: resta dov'e'
+
+    def test_senza_chiave_o_senza_cartella_non_succede_niente(self):
+        r, a = self.giro({"pc/telefono-letture/a.json": self.SEGNO}, imp={"gh_repo": "a/b"})
+        self.assertEqual((r.telefono, a.cancellati), ([], []))
+        r, a = self.giro({})
+        self.assertEqual((r.telefono, a.cancellati), ([], []))
+
+    def test_il_segno_non_ha_dati_personali_e_il_ciclo_lo_chiama(self):
+        def leggi(*p):
+            with open(os.path.join(RADICE, *p), encoding="utf-8") as f:
+                return f.read()
+        s, h = leggi("simapex", "server.py"), leggi("telefono", "index.html")
+        i = s.index("_letture_dal_telefono(imp)      # y01")
+        self.assertIn("in_pista_ora()", s[i - 200:i])      # solo a PC fermo, accanto alle altre letture dal telefono
+        j = h.index("async function segnoDopoLetto")
+        corpo = h[j:j + 900]
+        self.assertIn("{ora:o,fuori_casa:true,cosa:'dopo_letto'}", corpo)
+        self.assertIn("pc/telefono-letture/", corpo)
+        self.assertIn("if(SUL_PC", corpo)      # a casa il segno non serve
+        self.assertGreaterEqual(h.count("segnoDopoLetto()"), 2)      # pagina Prima e dopo + Dopo della sessione
+
+
 if __name__ == "__main__":
     unittest.main()

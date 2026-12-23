@@ -922,11 +922,18 @@ function ppHtmlT(d){const gg=d.giri_guidati||[];if(!PPT.p||!gg.some(x=>x.pista==
    <ol style="margin:8px 0 8px 18px;padding:0">${g.passi.map(p=>`<li style="margin:8px 0">${esc(p.testo)}</li>`).join('')}</ol><p class="mu" style="font-size:13px">${esc(g.avviso)}</p>`
    :'<p class="mu" style="margin:0">Appena il PC ha il disegno di una pista che hai guidato, qui trovi il giro guidato.</p>'}</div>`;
  return h}
+/* y01: fuori casa, quando il telefono ha LETTO il Dopo scrive un segno piccolo (solo ora e fuori_casa) in pc/telefono-letture; il PC lo cancella. Al massimo uno ogni 10 minuti. */
+let ULTIMO_SEGNO=0;
+async function segnoDopoLetto(){
+ if(SUL_PC||!leggo('sx_k','')||Date.now()-ULTIMO_SEGNO<600000)return;ULTIMO_SEGNO=Date.now();
+ try{const d=new Date(),p=n=>String(n).padStart(2,'0'),o=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds());
+  await fetch(GH+'pc/telefono-letture/'+o+'.json',{method:'PUT',headers:{Authorization:'Bearer '+leggo('sx_k',''),Accept:'application/vnd.github+json','Content-Type':'application/json'},
+   body:JSON.stringify({message:'lettura dal telefono',content:b64(JSON.stringify({ora:o,fuori_casa:true,cosa:'dopo_letto'}))})})}catch(e){}}
 async function disegnaPrepostT(){const el=$('s-prepost');if(!el)return;
  if(!PPT.d){try{const c=JSON.parse(leggo('sx_prepost','null'));if(c){PPT.d=c;metti(el,ppHtmlT(c))}}catch(e){}}
  if(!PPT.d)metti(el,'<p class="mu">Cerco i dati…</p>');
  try{const n=SUL_PC?await api('/api/m/prepost'):(leggo('sx_k','')?await scarica('pc/prepost.json'):null);
-  if(n){PPT.d=n;if(!SUL_PC)scrivo('sx_prepost',JSON.stringify(n));metti(el,ppHtmlT(n));return}
+  if(n){PPT.d=n;if(!SUL_PC)scrivo('sx_prepost',JSON.stringify(n));metti(el,ppHtmlT(n));if(!SUL_PC)segnoDopoLetto();return}
   if(!PPT.d)metti(el,vuoto('gare','Non è ancora arrivato niente.',leggo('sx_k','')||SUL_PC?'Il PC lo manda da solo quando Simapex è aperto e il gioco non è in pista.':'Incolla prima la chiave di Simapex in Impostazioni.','Riprova','data-az="riprova"'))}
  catch(e){if(!PPT.d)metti(el,vuoto('pc','Non riesco a leggere i dati.','Controlla la rete e riprova. Dopo la prima volta li trovi anche senza rete.','Riprova','data-az="riprova"'))}}
 function cambiaPrepostT(e){if(e.target.id==='pp-p'&&PPT.d){PPT.p=e.target.value;$('s-prepost').dataset.h='';metti($('s-prepost'),ppHtmlT(PPT.d))}}
@@ -1066,7 +1073,7 @@ function sessioneHtmlT(){
 async function debriefCaricaT(){
  const el=$('s-sessione');let d=null;
  try{if(SUL_PC){const j=await api('/api/m/debriefing');d=j&&j.ok?j.debrief:null}
-  else if(leggo('sx_k','')){const n=await scarica('pc/prepost.json');d=n&&n.riassunto&&n.riassunto.debrief||null}
+  else if(leggo('sx_k','')){const n=await scarica('pc/prepost.json');d=n&&n.riassunto&&n.riassunto.debrief||null;if(d)segnoDopoLetto()}
   if(d)scrivo('sx_debrief',JSON.stringify(d));else d=JSON.parse(leggo('sx_debrief','null'))}
  catch(e){try{d=JSON.parse(leggo('sx_debrief','null'))}catch(x){d=null}}
  if(SESS.fase!=='dopo')return;SESS.db=d;metti(el,sessioneHtmlT())}
