@@ -22,17 +22,16 @@ SOGLIA_IMPATTO = 3000.0         # forza minima di un urto per dire «incidente»
 TOLLERANZA_SOMMA_S = 0.05       # somma dei settori contro il tempo del giro
 
 
-def num(x, cifre=3, lo=None, hi=None):
-    """Numero arrotondato, oppure None se non e' un numero vero o sta fuori dai limiti fisici."""
-    try:
-        x = float(x)
-    except (TypeError, ValueError):
-        return None
-    if x != x or x in (float("inf"), float("-inf")):
-        return None
-    if (lo is not None and x < lo) or (hi is not None and x > hi):
-        return None
-    return round(x, cifre)
+def num(x, cifre=3, lo=-1e300, hi=1e300):
+    """Numero arrotondato, oppure None se non e' un numero vero o sta fuori dai limiti fisici (NaN e infinito falliscono il confronto)."""
+    if x.__class__ is not float:
+        try:
+            x = float(x)
+        except (TypeError, ValueError):
+            return None
+    if lo <= x <= hi:
+        return round(x, cifre)
+    return None
 
 
 def txt(b):
@@ -53,11 +52,11 @@ def i8(c):
 
 def gradi(kelvin, lo=-10.0, hi=160.0):
     """Kelvin -> gradi C; letture impossibili (gomma non letta = -273) -> None."""
-    c = num(kelvin, 1)
-    if c is None:
+    try:
+        c = float(kelvin) - KELVIN
+    except (TypeError, ValueError):
         return None
-    c = round(c - KELVIN, 1)
-    return c if lo < c < hi else None
+    return round(c, 1) if lo < c < hi else None
 
 
 def _lista(v, f):
@@ -198,17 +197,32 @@ def riga_classifica(a):
         "sosta_stato": SOSTA.get(int(a.mPitState))}
 
 
+_SETTORI_CACHE = [None, None]      # [valori grezzi, risultato]: i settori cambiano solo quando se ne finisce uno
+
+
+def _settori_giocatore(a):
+    chiave = (a.mCurSector1, a.mCurSector2, a.mLastSector1, a.mLastSector2, a.mLastLapTime, a.mBestLapSector1,
+              a.mBestLapSector2, a.mBestLapTime, a.mBestSector1, a.mBestSector2)
+    if _SETTORI_CACHE[0] == chiave:
+        return _SETTORI_CACHE[1]
+    giro_ultimo = a.mLastLapTime if a.mLastLapTime > 0 else None
+    r = ([_ms(num(a.mCurSector1, 3, 0.001, 3600)),
+          _ms(num(a.mCurSector2 - a.mCurSector1, 3, 0.001, 3600)) if a.mCurSector1 > 0 and a.mCurSector2 > a.mCurSector1 else None,
+          None],
+         settori_ms(a.mLastSector1, a.mLastSector2, giro_ultimo),
+         settori_ms(a.mBestLapSector1, a.mBestLapSector2, a.mBestLapTime if a.mBestLapTime > 0 else None),
+         _ms(num(a.mBestSector1, 3, 0.001, 3600)), _ms(num(a.mBestSector2, 3, 0.001, 3600)))
+    _SETTORI_CACHE[0], _SETTORI_CACHE[1] = chiave, r
+    return r
+
+
 def giocatore(a):
     """Cosa dice la classifica del giocatore (settori, penalita', bandiere); il resto sta gia' in decodifica."""
-    giro_ultimo = a.mLastLapTime if a.mLastLapTime > 0 else None
+    corr, ult, mig, b1, b12 = _settori_giocatore(a)
     return {
         "settore_attuale": sezione(a.mSector),
-        "settori_corrente_ms": [_ms(num(a.mCurSector1, 3, 0.001, 3600)),
-                                _ms(num(a.mCurSector2 - a.mCurSector1, 3, 0.001, 3600)) if a.mCurSector1 > 0 and a.mCurSector2 > a.mCurSector1 else None,
-                                None],
-        "settori_ultimo_ms": settori_ms(a.mLastSector1, a.mLastSector2, giro_ultimo),
-        "settori_miglior_giro_ms": settori_ms(a.mBestLapSector1, a.mBestLapSector2, a.mBestLapTime if a.mBestLapTime > 0 else None),
-        "migliore_s1_ms": _ms(num(a.mBestSector1, 3, 0.001, 3600)), "migliore_s1s2_ms": _ms(num(a.mBestSector2, 3, 0.001, 3600)),
+        "settori_corrente_ms": list(corr), "settori_ultimo_ms": list(ult), "settori_miglior_giro_ms": list(mig),
+        "migliore_s1_ms": b1, "migliore_s1s2_ms": b12,
         "penalita": int(a.mNumPenalties), "stato_fine": FINE.get(int(a.mFinishStatus)), "sotto_gialla": bool(a.mUnderYellow),
         "bandiera_blu": a.mFlag == 1, "in_garage": bool(a.mInGarageStall), "sosta_stato": SOSTA.get(int(a.mPitState)),
         "dietro_leader_s": num(a.mTimeBehindLeader, 2, 0, 1e5), "dietro_davanti_s": num(a.mTimeBehindNext, 2, 0, 1e5),
@@ -237,19 +251,60 @@ def sessione(s):
         "pilota": txt(s.mPlayerName)}
 
 
+CHIAVI_LENTE = ("ruote", "angolo_volante_gradi", "motore", "aero", "sospensioni", "ibrido", "danni", "luci", "tergicristalli",
+                "soste_programmate", "abs_attivo", "tc_attivo", "g_laterale", "g_longitudinale")
+CHIAVI_VELOCI = ("ruote_fuori", "ruote_fuori_n", "superfici_ruote", "limiti_pista_passi", "pedali", "coppia_volante_nm", "ffb_gioco",
+                 "impatto_et", "impatto_forza")
+_LENTA_CACHE = [None, None]
+
+
+_E_CACHE = [None, None]      # [dati auto usati, campi pronti]
+_S_CACHE = [None, None, None, None]      # [dati sessione usati, campi pronti]
+
+
+def _campi_auto(e):
+    out = {}
+    lenta = e.get("ruote")
+    if _LENTA_CACHE[0] is not lenta or lenta is None:
+        _LENTA_CACHE[0] = lenta
+        _LENTA_CACHE[1] = {k: e[k] for k in CHIAVI_LENTE if k in e}
+    out.update(_LENTA_CACHE[1])
+    out.update({k: e[k] for k in CHIAVI_VELOCI if k in e})
+    ffb = e.get("ffb_gioco")
+    out["ffb_saturo"] = None if ffb is None else abs(ffb) >= 0.95
+    return out
+
+
+def _campi_sessione(s, g):
+    return {"bandiere": {"gialla_sessione": s.get("bandiera_gialla"), "gialle_settore": s.get("gialle_settore"),
+                         "blu": g.get("bandiera_blu"), "sotto_gialla": g.get("sotto_gialla"), "semaforo": s.get("semaforo"),
+                         "semafori_rossi": s.get("semafori_rossi")},
+            "meteo": {k: s.get(k) for k in ("nuvole", "pioggia", "temp_aria_c", "temp_pista_c", "vento_ms", "umidita_pista",
+                                            "copertura_nuvole", "ora_del_giorno", "aderenza_pista")},
+            "sessione_info": {k: s.get(k) for k in ("fase_nome", "giri_massimi", "fine_sessione_s", "setup_fisso",
+                                                    "limiti_passi_per_penalita", "limiti_passi_per_punto", "pilota")}}
+
+
+_C_CACHE = [None, None, None, None, None]
+
+
 def comune_esteso(d):
-    """I campi nuovi nel formato comune (nomi chiari, unita' nel nome). Aggiunge soltanto: i campi di prima non cambiano."""
+    """I campi nuovi nel formato comune (nomi chiari, unita' nel nome). Aggiunge soltanto: i campi di prima non cambiano.
+    b04: la parte che non cambia tra due letture (stessi dati dell'auto o della sessione) si prepara una volta e si riusa."""
     e = d.get("estesi") or {}
     g = d.get("giocatore") or {}
     s = d.get("sess_estesa") or {}
+    cl = d.get("classifica")
+    c = _C_CACHE
+    if c[0] is e and c[1] is g and c[2] is s and c[3] is cl and e and g and s:    # niente di nuovo dall'ultima volta: stesso risultato
+        out = dict(c[4])
+        out["tempo_et_s"] = d.get("tempo_et")
+        return out
     out = {}
     if e:
-        out.update({k: e[k] for k in ("ruote", "ruote_fuori", "ruote_fuori_n", "superfici_ruote", "limiti_pista_passi", "pedali",
-                                      "coppia_volante_nm", "ffb_gioco", "angolo_volante_gradi", "motore", "aero", "sospensioni",
-                                      "ibrido", "danni", "luci", "tergicristalli", "soste_programmate", "abs_attivo", "tc_attivo",
-                                      "g_laterale", "g_longitudinale", "impatto_et", "impatto_forza") if k in e})
-        ffb = e.get("ffb_gioco")
-        out["ffb_saturo"] = None if ffb is None else abs(ffb) >= 0.95
+        if _E_CACHE[0] is not e:
+            _E_CACHE[0], _E_CACHE[1] = e, _campi_auto(e)
+        out.update(_E_CACHE[1])
         out["tempo_et_s"] = d.get("tempo_et")
     if g:
         out.update({"settore": g.get("settore_attuale"), "settori_corrente_ms": g.get("settori_corrente_ms"),
@@ -260,13 +315,10 @@ def comune_esteso(d):
                     "dietro_leader_s": g.get("dietro_leader_s"), "dietro_davanti_s": g.get("dietro_davanti_s"),
                     "stima_giro_s": g.get("stima_giro_s")})
     if s:
-        out["bandiere"] = {"gialla_sessione": s.get("bandiera_gialla"), "gialle_settore": s.get("gialle_settore"),
-                           "blu": g.get("bandiera_blu"), "sotto_gialla": g.get("sotto_gialla"), "semaforo": s.get("semaforo"),
-                           "semafori_rossi": s.get("semafori_rossi")}
-        out["meteo"] = {k: s.get(k) for k in ("nuvole", "pioggia", "temp_aria_c", "temp_pista_c", "vento_ms", "umidita_pista",
-                                              "copertura_nuvole", "ora_del_giorno", "aderenza_pista")}
-        out["sessione_info"] = {k: s.get(k) for k in ("fase_nome", "giri_massimi", "fine_sessione_s", "setup_fisso",
-                                                      "limiti_passi_per_penalita", "limiti_passi_per_punto", "pilota")}
-    if d.get("classifica") is not None:
-        out["classifica"] = d["classifica"]
+        if _S_CACHE[0] is not s or _S_CACHE[2:] != [g.get("bandiera_blu"), g.get("sotto_gialla")]:
+            _S_CACHE[:] = [s, _campi_sessione(s, g), g.get("bandiera_blu"), g.get("sotto_gialla")]
+        out.update(_S_CACHE[1])
+    if cl is not None:
+        out["classifica"] = cl
+    c[:] = [e, g, s, cl, out]
     return out

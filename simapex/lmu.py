@@ -14,6 +14,7 @@ Regole per non disturbare il gioco:
 - nessun blocco/lucchetto del gioco viene toccato.
 """
 import ctypes
+import functools
 import sys
 import threading
 import time
@@ -24,8 +25,9 @@ NOME_MEMORIA = "LMU_Data"
 PROCESSI = ("le mans ultimate.exe", "lemansultimate.exe")
 MAX_AUTO = 104
 MAX_PERCORSO = 260
-INTERVALLO_PESANTE = 0.3      # b01: gomme/freni/ibrido/danni... circa 3 volte al secondo (i dati veloci restano a ogni lettura)
-INTERVALLO_CLASSIFICA = 1.0   # b01: tutta la classifica (tempi di tutte le auto) al massimo 1 volta al secondo
+INTERVALLO_PESANTE = 2.0      # b01: gomme/freni/ibrido/danni e meteo/bandiere di sessione... 1 volta ogni 2 secondi (i dati veloci restano a ogni lettura)
+INTERVALLO_VELOCI = 0.2       # b04: pedali, ruote fuori, urti... 5 volte al secondo (lettura intera 10 volte: il resto si riusa)
+INTERVALLO_CLASSIFICA = 2.0   # b01: tutta la classifica (tempi di tutte le auto) al massimo 1 volta al secondo
 INTERVALLO = 0.1          # secondi minimi tra due letture vere (il resto e' copia in cache)
 
 c_d, c_f, c_i, c_u8, c_b, c_ch = ctypes.c_double, ctypes.c_float, ctypes.c_int, ctypes.c_ubyte, ctypes.c_bool, ctypes.c_char
@@ -177,7 +179,7 @@ def _tempo(x):
     return v if v is not None and 0 < v < 3600 else None
 
 
-def decodifica(leggi, riga_nota=None, classifica_piena=False, pesante_vecchio=None):
+def decodifica(leggi, riga_nota=None, classifica_piena=False, pesante_vecchio=None, sess_vecchia=None, estesi_pronti=None, giocatore_pronto=None):
     """Trasforma i byte in dati semplici. `leggi(posizione, quanti)` restituisce bytes.
     Separata dalla lettura vera per poterla provare senza il gioco.
     `riga_nota`: riga della classifica del giocatore trovata la volta prima (si legge solo quella).
@@ -192,7 +194,7 @@ def decodifica(leggi, riga_nota=None, classifica_piena=False, pesante_vecchio=No
          "fase": ses.mGamePhase, "auto_in_pista": max(0, min(ses.mNumVehicles, MAX_AUTO)),
          "pioggia": _num(ses.mRaining, 2), "temp_aria": _num(ses.mAmbientTemp, 1), "temp_pista": _num(ses.mTrackTemp, 1),
          "tempo_rimasto": _num(ses.mSessionTimeRemaining, 0), "tempo_sessione": _num(ses.mCurrentET, 0),
-         "sess_estesa": lmu_estesi.sessione(ses)}
+         "sess_estesa": sess_vecchia if sess_vecchia is not None else lmu_estesi.sessione(ses)}
     if not ha_auto or idx >= MAX_AUTO:
         d["collegato"] = bool(d["pista"]) or gen.gameVersion > 0
         return d
@@ -225,7 +227,7 @@ def decodifica(leggi, riga_nota=None, classifica_piena=False, pesante_vecchio=No
         "tempo_giro_s": _num(t.mElapsedTime - t.mLapStartET, 3), "lunghezza_pista": _num(ses.mLapDist, 1),
         "in_tempo_reale": bool(ses.mInRealtime), "sessione_n": ses.mSession,
         "giri_sessione": ses.mMaxLaps if 0 < ses.mMaxLaps < 500 else None,
-        "estesi": lmu_estesi.auto(t, gen, pesante_vecchio), "tempo_et": _num(t.mElapsedTime, 2)})
+        "estesi": estesi_pronti if estesi_pronti is not None else lmu_estesi.auto(t, gen, pesante_vecchio), "tempo_et": _num(t.mElapsedTime, 2)})
     # classifica: cerca la riga del giocatore (stesso mID; in riserva quella con mIsPlayer)
     dim = ctypes.sizeof(AutoClassifica)
     n = d["auto_in_pista"]
@@ -260,13 +262,16 @@ def decodifica(leggi, riga_nota=None, classifica_piena=False, pesante_vecchio=No
                       "miglior_giro": _tempo(mia.mBestLapTime), "ai_box": bool(mia.mInPits), "soste": mia.mNumPitstops,
                       "pilota": _txt(mia.mDriverName), "classe": _txt(mia.mVehicleClass),
                       "dist_giro": _num(mia.mLapDist, 1), "_riga": riga,
-                      "giocatore": lmu_estesi.giocatore(mia)})
+                      "giocatore": giocatore_pronto[1] if giocatore_pronto is not None and giocatore_pronto[0] == (mia.mTotalLaps, mia.mSector)
+                      else lmu_estesi.giocatore(mia),
+                      "_gk": (mia.mTotalLaps, mia.mSector)})
     return d
 
 
 KPA_PSI = 0.1450377
 
 
+@functools.lru_cache(maxsize=256)       # b04: si chiama a ogni lettura con gli stessi nomi: il risultato non cambia
 def nome_chiave(testo):
     """'Ferrari 499P' -> 'ferrari_499p' (per nomi di file e confronti)."""
     s = "".join(ch.lower() if ch.isalnum() else "_" for ch in (testo or ""))
@@ -388,6 +393,9 @@ class LettoreLMU:
         self._classifica = None          # b01: ultima classifica completa (si rilegge al massimo 1 volta al secondo)
         self._t_classifica = 0.0
         self._pesante, self._t_pesante = None, 0.0
+        self._sess_estesa = None
+        self._gk, self._g = None, None
+        self._estesi, self._t_estesi = None, 0.0     # b04: dati dell'auto riusati per 0,2 s
         self._lucchetto = threading.RLock()   # mai leggere mentre un altro thread chiude la memoria
 
     # --- apertura in sola lettura (mai creare la memoria: se il gioco e' chiuso non esiste) ---
@@ -487,7 +495,18 @@ class LettoreLMU:
         try:
             piena = ora - self._t_classifica >= INTERVALLO_CLASSIFICA
             vecchio = self._pesante if self._pesante is not None and ora - self._t_pesante < INTERVALLO_PESANTE else None
-            d = decodifica(self._leggi, self._riga, piena, vecchio)
+            sess_v = self._sess_estesa if self._sess_estesa is not None and ora - self._t_pesante < INTERVALLO_PESANTE else None
+            pronti = self._estesi if vecchio is not None and self._estesi is not None and ora - self._t_estesi < INTERVALLO_VELOCI else None
+            d = decodifica(self._leggi, self._riga, piena, vecchio, sess_v, pronti, (self._gk, self._g) if pronti is not None else None)
+            gk = d.pop("_gk", None)
+            if gk is not None:
+                self._gk, self._g = gk, d.get("giocatore")      # b04: la classifica del giocatore si riusa finche' non cambia giro o settore
+            if "estesi" in d and pronti is None:
+                self._estesi, self._t_estesi = d["estesi"], ora
+            if sess_v is None:
+                self._sess_estesa = d["sess_estesa"]
+                if "estesi" not in d:
+                    self._t_pesante = ora
             if "estesi" in d and vecchio is None:
                 self._pesante, self._t_pesante = d["estesi"], ora
             self._riga = d.pop("_riga", None)
