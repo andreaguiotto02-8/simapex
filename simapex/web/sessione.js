@@ -4,7 +4,7 @@
 const SF={min:60,fase:"prima",d:null,t:0,data:null};      /* data = allenamento del calendario (u01) di cui si apre il foglio */
 try{SF.min=+localStorage.getItem("simapex_sess_min")||60}catch(e){}      /* la fase NON si ricorda: aprendo Simapex si parte sempre da «Prima» */
 if(![30,60,90].includes(SF.min))SF.min=60;
-if(!["prima","pista","dopo"].includes(SF.fase))SF.fase="prima";
+if(!["prima","pista","dopo","run"].includes(SF.fase))SF.fase="prima";
 const sfE=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function sfFoglioHtml(f){
  if(!f||!f.ok)return '<div class="card"><h2>Foglio di lavoro</h2><p>Non riesco a prepararlo adesso. Apri il gioco su una pista, poi riprova.</p></div>';
@@ -42,8 +42,10 @@ async function dbCarica(){
 function sfFase(f,salva){
  SF.fase=f;
  document.querySelectorAll("#s-sessione .fase").forEach(b=>{const on=b.dataset.fase===f;b.classList.toggle("on",on);b.setAttribute("aria-selected",on?"true":"false")});
- $("sessPrima").hidden=f!=="prima";$("sessPista").hidden=f!=="pista";$("sessDopo").hidden=f!=="dopo";
- if(f==="prima"){sfDisegna();sfCarica(true)}else if(f==="pista")ipCarica();else if(f==="dopo")dbCarica()}
+ $("sessPrima").hidden=f!=="prima";$("sessPista").hidden=f!=="pista";$("sessDopo").hidden=f!=="dopo";$("sessRun").hidden=f!=="run";
+ if(f!=="pista")P3M.menu=false;      /* c01: ogni volta che si entra In pista, il menu parte nascosto */
+ if(f==="prima"){sfDisegna();sfCarica(true)}else if(f==="pista"){P3.disegna();P3.tick()}else if(f==="run")ipCarica();else if(f==="dopo")dbCarica();
+ p3Modo()}
 function disegnaSessione(){sfFase(SF.fase,false)}
 async function sfBriefing(){
  const t=$("fBriefTxt");if(t)t.textContent="";
@@ -57,7 +59,15 @@ $("s-sessione").addEventListener("click",e=>{
  const v=e.target.closest("button[data-vai]");if(v){vai(v.dataset.vai);return}
  const dv=e.target.closest("button[data-dbvoce]");if(dv){if(DB.d&&DB.d.debrief){try{parla(null,DB.d.debrief.voce,0,true)}catch(x){}}return}
  if(e.target.closest("#fBrief"))sfBriefing()});
-/* s02: In pista = vista unica scura. Solo numeri gia' letti dal PC: una richiesta al secondo, e solo se la schermata e' aperta. */
+/* c01: In pista = tre schermate (Guida, Tempi, Telemetria), disegnate da pista3.js (lo stesso file del telefono).
+   Col gioco collegato si vede SOLO questa vista (niente menu): un tocco sulla barra in alto (pista e sessione) mostra o nasconde il menu.
+   La sezione cambia solo con un gesto di Otto (tocco, tasti 1-2-3, voce): nessun timer la cambia. La vista vecchia (run, obiettivo, gomme) e' la fase «Run». */
+const P3M={menu:false};
+function p3Aperta(){return schermo==="sessione"&&SF.fase==="pista"}
+function p3Modo(){const on=p3Aperta()&&P3.collegato()&&!P3M.menu;document.body.classList.toggle("p3on",on);return on}
+P3.monta($("p3Vista"),{ogni:1000,attivo:p3Aperta,carica:sez=>api("/api/m/inpista?minuti="+SF.min+"&sez="+sez),menu:()=>{P3M.menu=!P3M.menu;p3Modo()}});
+setInterval(p3Modo,500);
+/* s02: la vista scura di prima (fase «Run»). Solo numeri gia' letti dal PC: una richiesta al secondo, e solo se la schermata e' aperta. */
 const IP={t:0,occ:false};
 function ipHtml(v){
  if(!v||!v.ok)return '<p class="ipVuoto">Non riesco a leggere la pista adesso.</p>';
@@ -77,7 +87,7 @@ async function ipCarica(){
  try{const j=await api("/api/m/inpista?minuti="+SF.min);IP.t=Date.now();const e=$("ipVista");if(e)e.innerHTML=ipHtml(j)}
  catch(x){const e=$("ipVista");if(e)e.innerHTML=ipHtml(null)}
  IP.occ=false}
-setInterval(()=>{if(schermo==="sessione"&&SF.fase==="pista"&&!document.hidden)ipCarica()},1000);
+setInterval(()=>{if(schermo==="sessione"&&SF.fase==="run"&&!document.hidden)ipCarica()},1000);
 setInterval(()=>{if(schermo==="sessione"&&SF.fase==="dopo"&&!document.hidden)dbCarica()},10000);
 setInterval(()=>{if(schermo==="sessione"&&SF.fase==="prima"&&!document.hidden)sfCarica(false)},15000);
 if(schermo==="sessione")disegnaSessione();      /* il primo vai("sessione") parte prima che questo file sia caricato */

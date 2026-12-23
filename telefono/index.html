@@ -135,6 +135,11 @@ nav.barra .tab .badge{position:absolute;top:4px;left:calc(50% + 6px)}.badge.n::a
 .sgsp{background:var(--ko-bg);border-color:var(--ko-line);color:var(--ko-tx)}.sgln{background:var(--pill);border-color:var(--line);color:var(--mu)}
 .sgg{border-top:1px solid var(--line);padding:2px 0}.sgg:first-of-type{border-top:0}.sgx{font-size:13px;margin:-2px 0 4px;font-variant-numeric:tabular-nums}
 .gtR{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gtR label{display:flex;flex-direction:column;font-size:.85em;min-width:0}.gtR input,.gtR select{width:100%;min-width:0;box-sizing:border-box;font-size:16px}.gtT{display:grid;grid-template-columns:auto 1fr;gap:4px 10px}.gtB{display:flex;gap:8px}.gtB button{flex:1}.gtL{padding-left:1.1em}
+/* c01: In pista a schermo pieno (Guida, Tempi, Telemetria) quando il gioco e' collegato; telefono girato = stessa vista, disposta in orizzontale */
+body.p3on header.top,body.p3on nav.barra,body.p3on #msg,body.p3on #sub,body.p3on .fasiT{display:none!important}
+body.p3on main{max-width:none;padding:0}
+body.p3on #p3Vista{height:100dvh}
+#p3Vista .p3{min-height:70dvh}body.p3on #p3Vista .p3{height:100dvh;min-height:0}
 </style></head><body>
 <header class="top"><div class="testa"><button class="ind" id="indietro" aria-label="Indietro" hidden>←</button><h1 id="titolo">Home</h1><span class="pill" id="col" hidden></span></div>
 <div class="gsel" id="gsel" role="group" aria-label="Gioco: tutto quello che vedi è di questo gioco"><button data-g="Le Mans Ultimate" aria-pressed="false">LMU</button><button data-g="ACC" aria-pressed="false">ACC</button><button data-g="F1 25" aria-pressed="false">F1 25</button></div></header>
@@ -145,6 +150,7 @@ nav.barra .tab .badge{position:absolute;top:4px;left:calc(50% + 6px)}.badge.n::a
  <button class="pri" id="t-avanti">Avanti</button><button id="t-salta">Salta</button></div></div>
 <div id="toast" role="status" hidden><span id="toast-t"></span><button id="toast-annulla">Annulla</button></div>
 <script src="confronto.js"></script>
+<script src="pista3.js"></script>
 <script>
 /* uso.js v1 (d03, copia del modulo comune): misura minima e anonima, solo nomi fissi di schermate/tasti/azioni. */
 (function (g) {
@@ -1015,13 +1021,20 @@ async function rcTasto(c){
  catch(e){rcConferma('Il PC non risponde: serve essere a casa, con Simapex aperto.',false);rcVibra([80,60,80])}}
 function rcMostraLivello(){document.querySelectorAll('#s-sessione .rcL button').forEach(b=>b.classList.toggle('sel',b.dataset.rc===RC.livello))}
 async function rcStato(){
- if(!SUL_PC||TAB!=='sessione'||SESS.fase!=='pista'||document.hidden)return;
+ if(!SUL_PC||TAB!=='sessione'||SESS.fase!=='run'||document.hidden)return;
  const e=$('rcSt');if(!e)return;
  try{const j=await api('/api/m/inpista?minuti='+SESS.min);if(!j||!j.ok)throw 0;
   e.innerHTML=esc(j.etichetta)+'<small>'+(j.delta!=null?'Delta '+esc(j.delta)+' · ':'')+(j.benzina&&j.benzina.litri!=null?esc(j.benzina.litri)+' '+esc(j.benzina.unita)+(j.benzina.giri!=null?' ('+esc(String(j.benzina.giri).replace('.',','))+' giri)':''):'')+'</small>';
   if(j.livello&&j.livello!==RC.livello){RC.livello=j.livello;rcMostraLivello()}}
  catch(x){e.innerHTML='Telecomando<small>Il PC non risponde: controlla che Simapex sia aperto.</small>'}}
 setInterval(rcStato,2000);
+/* c01: In pista = Guida, Tempi, Telemetria (pista3.js, lo stesso file del PC). Girando il telefono cambia solo la disposizione, mai la sezione.
+   Col gioco collegato si vede SOLO questa vista: un tocco sulla barra in alto (pista e sessione) mostra o nasconde il menu. Nessun timer cambia la sezione. */
+const P3M={menu:false};
+function p3Aperta(){return TAB==='sessione'&&SESS.fase==='pista'&&SUL_PC}
+function p3Modo(){const on=p3Aperta()&&P3.collegato()&&!P3M.menu;document.body.classList.toggle('p3on',on);return on}
+function p3Monta(){const el=$('p3Vista');if(!el)return;P3.monta(el,{ogni:2000,attivo:p3Aperta,carica:sez=>api('/api/m/inpista?minuti='+SESS.min+'&sez='+sez),menu:()=>{P3M.menu=!P3M.menu;p3Modo()}});p3Modo()}
+setInterval(p3Modo,500);
 /* s03: Debriefing in 3 punti (Dopo). A casa dal PC, fuori casa la copia dentro pc/prepost.json. Si legge soltanto. */
 function dbSetupT(u){if(!u)return'';
  const m=u.modifiche||[],h=u.storico||[];
@@ -1038,13 +1051,15 @@ function debriefHtmlT(d){
  <div class="dbPT"><span class="dbKT">Le tue segnalazioni</span>${seg.length?'<ul>'+seg.map(x=>'<li>'+sE(x.testo)+'</li>').join('')+'</ul>':'<p class="mu">Nessuna segnalazione in questa sessione.</p>'}</div>
  <p class="mu" style="margin:6px 0 0">Sessione segnata come fatta.</p></div>`}
 function sessioneHtmlT(){
- const fasi=['prima','pista','dopo'],nomi={prima:'Prima',pista:'In pista',dopo:'Dopo'};
+ const fasi=['prima','pista','dopo','run'],nomi={prima:'Prima',pista:'In pista',dopo:'Dopo',run:'Run'};
  let h='<div class="fasiT" role="tablist" aria-label="Fase della sessione">'+fasi.map(k=>`<button data-sfase="${k}" role="tab" aria-selected="${SESS.fase===k}" class="${SESS.fase===k?'sel':''}">${nomi[k]}</button>`).join('')+'</div>';
  if(SESS.fase==='prima'){
   if(SESS.data)h+=`<div class="card">Allenamento del calendario: <b>${sE(SESS.data)}</b> <button class="bg" data-pfoggi="1">Foglio di oggi</button></div>`;
   h+='<div class="card"><b>Quanto tempo hai?</b><div class="tre">'+[30,60,90].map(m=>`<button data-smin="${m}" aria-pressed="${SESS.min===m}" class="${SESS.min===m?'sel':''}">${m} minuti</button>`).join('')+'</div></div>';
   h+=SESS.d?foglioHtmlT(SESS.d):'<p class="mu">Preparo il foglio…</p>'}
  else if(SESS.fase==='pista'){
+  h+=SUL_PC?'<div id="p3Vista"></div>':'<div class="card"><b>In pista</b><p class="mu">Guida, Tempi e Telemetria in diretta funzionano a casa, con il Wi-Fi di casa e Simapex aperto sul PC.</p></div>'}
+ else if(SESS.fase==='run'){
   h+=telecomandoHtml()}
  else h+=debriefHtmlT(SESS.db)+`<div class="card"><b>Dopo</b><p class="mu">Com'è andata, cosa cambiare e i progressi.</p></div><button class="vriga" data-go="comeandata">Com'è andata<span>›</span></button><button class="vriga" data-go="prepost">Prima e dopo la gara<span>›</span></button><button class="vriga" data-go="sessg">Sessioni di gioco<span>›</span></button><button class="vriga" data-go="setupbox">Setup ai box (Garage)<span>›</span></button><button class="vriga" data-go="giri">Confronta i giri<span>›</span></button>`;
  return h}
@@ -1055,7 +1070,7 @@ async function debriefCaricaT(){
   if(d)scrivo('sx_debrief',JSON.stringify(d));else d=JSON.parse(leggo('sx_debrief','null'))}
  catch(e){try{d=JSON.parse(leggo('sx_debrief','null'))}catch(x){d=null}}
  if(SESS.fase!=='dopo')return;SESS.db=d;metti(el,sessioneHtmlT())}
-async function disegnaSessioneT(){const el=$('s-sessione');if(!el)return;metti(el,sessioneHtmlT());
+async function disegnaSessioneT(){const el=$('s-sessione');if(!el)return;metti(el,sessioneHtmlT());if(SESS.fase==='pista')p3Monta();
  if(SESS.fase==='dopo'){debriefCaricaT();return}
  if(SESS.fase!=='prima')return;const gen=++SESS.n,m=SESS.min,G=giocoOra();
  try{let f=null;
@@ -1066,7 +1081,7 @@ async function disegnaSessioneT(){const el=$('s-sessione');if(!el)return;metti(e
  catch(e){if(gen!==SESS.n)return;try{SESS.d=JSON.parse(leggo('sx_foglio_'+m,'null'))}catch(x){SESS.d=null}metti(el,sessioneHtmlT())}}
 document.addEventListener('click',e=>{const el=$('s-sessione');if(!el||!el.contains(e.target))return;const b=e.target.closest('button');if(!b)return;
  if(b.dataset.rc){rcTasto(b.dataset.rc);return}
- if(b.dataset.sfase){SESS.fase=b.dataset.sfase;SESS.d=null;disegnaSessioneT();if(SESS.fase==='pista')setTimeout(rcStato,50)}
+ if(b.dataset.sfase){SESS.fase=b.dataset.sfase;SESS.d=null;P3M.menu=false;disegnaSessioneT();if(SESS.fase==='run')setTimeout(rcStato,50);p3Monta()}
  else if(b.dataset.smin){SESS.min=+b.dataset.smin;scrivo('sx_sess_min',String(SESS.min));SESS.d=null;disegnaSessioneT()}});
 /* =================== q30: GUIDA NEI MENU (a casa, con il PC acceso) ===================
    Prima di collegarti = dove cliccare; «Cosa devo fare?» = il PC guarda lo schermo UNA volta (mai in guida) e dice dove cliccare. Non clicca niente. */

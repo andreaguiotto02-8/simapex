@@ -189,6 +189,7 @@ class Analisi:
         self.camp, self.sporco, self.prec, self.temp, self.nt = [], False, 0.0, [0.0] * 4, 0
         # b01: motivi di «sporco» raccolti durante il giro (solo confronti di numeri gia' letti)
         self.fuori4, self.limiti, self.urto, self.annullato = False, False, False, False
+        self.dove = {}            # c01: dove (0..1 sul giro) e' successo il primo problema di ogni tipo: «Track limits, curva 9»
         self.lim0, self.urto0 = d.get("limiti_pista_passi"), d.get("impatto_et")
 
     def _salva(self):
@@ -291,17 +292,27 @@ class Analisi:
             self.nt += 1
 
     def _motivi(self, d):
-        """b01: 4 ruote fuori (erba/terra/ghiaia) = limiti pista «leggeri»; passi dei limiti pista del gioco che salgono; urto forte nel giro."""
+        """b01: 4 ruote fuori (erba/terra/ghiaia) = limiti pista «leggeri»; passi dei limiti pista del gioco che salgono; urto forte nel giro.
+        c01: si ricorda anche DOVE e' successo (posizione sul giro), per dire «curva 9» nella lista dei tempi."""
+        pos = d.get("pos_norm")
+
+        def ricorda(k):
+            if isinstance(pos, (int, float)) and k not in self.dove:
+                self.dove[k] = round(float(pos), 4)
         if d.get("giro_valido") is False:
             self.annullato = True       # il gioco azzera il segno col giro nuovo: lo ricordo durante il giro
+            ricorda("annullato")
         if d.get("ruote_fuori_n") == 4:
             self.fuori4 = True
+            ricorda("fuori")
         p = d.get("limiti_pista_passi")
         if isinstance(p, int) and isinstance(self.lim0, int) and p > self.lim0:
             self.limiti = True
+            ricorda("limiti")
         et, forza = d.get("impatto_et"), d.get("impatto_forza")
         if et and forza and forza >= lmu_estesi.SOGLIA_IMPATTO and (self.urto0 is None or et > self.urto0):
             self.urto = True
+            ricorda("incidente")
 
     def _extra_giro(self, d, g, prima):
         """b01: settori, motivo dello sporco e giro veloce. Campi IN PIU': come si salvano e si contano i giri non cambia."""
@@ -318,6 +329,8 @@ class Analisi:
         g["sporco"] = bool(motivi)
         g["sporco_motivo"] = motivi[0] if motivi else None
         g["sporco_motivi"] = motivi
+        if motivi and self.dove:
+            g["sporco_dove"] = dict(self.dove)
         if not motivi:
             stessa = [x for x in self.sessione if x.get("auto") == g["auto"] and x.get("pista") == g["pista"]
                       and x.get("valido", True) and not x.get("sporco")]
@@ -350,7 +363,7 @@ class Analisi:
         tempo = d.get("ultimo_giro_ms") or 0
         if len(self.camp) < 200 or tempo <= 0:
             return
-        g = {"ts": int(time.time()), "auto": d.get("auto"), "pista": d.get("pista"), "sess": d.get("sessione"),
+        g = {"ts": int(time.time()), "giro": d.get("giri_completati"), "auto": d.get("auto"), "pista": d.get("pista"), "sess": d.get("sessione"),
              "gioco": d.get("gioco") or "ACC", "classe": d.get("classe"), "tempo_ms": tempo, "lung": lung,
              "nome_auto": d.get("nome_auto"), "nome_pista": d.get("nome_pista"), "valido": d.get("giro_valido") is not False, "carburante": d.get("carburante"),
              "temp": [round(x / self.nt) for x in self.temp] if self.nt >= 20 else None,

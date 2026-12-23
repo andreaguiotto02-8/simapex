@@ -134,7 +134,7 @@ class Tracce:
         d = dict(self.carica(auto, pista))
         d["giri"] = (d.get("giri") or [])[-(TENUTI - 1):] + [giro]
         m = d.get("migliore")
-        if not m or giro["tempo_ms"] < m["tempo_ms"]:
+        if not giro.get("sp") and (not m or giro["tempo_ms"] < m["tempo_ms"]):      # c01: un giro sporco non diventa mai il migliore
             d["migliore"] = giro
         try:
             os.makedirs(self.cartella, exist_ok=True)
@@ -150,6 +150,7 @@ class Tracce:
         self.camp, self.t0, self.sporco, self.prec = [], time.time(), False, 0.0
 
     consiglio = None
+    sporco_fn = None      # c01: funzione (tempo_ms) -> True se l'analisi ha segnato quel giro come sporco (limiti pista, incidente, annullato)
 
     def trascorso_ms(self):
         return (time.time() - self.t0) * 1000.0 if self.t0 else 0.0
@@ -168,10 +169,18 @@ class Tracce:
                     g["ts"], g["giro"] = int(time.time()), self.giro + 1
                     if d.get("mescola"):      # la gomma montata (F1 e Le Mans Ultimate la mandano; ACC no): serve alla classifica dei tempi
                         g["mc"] = str(d["mescola"])[:24]
+                    try:
+                        sp = bool(self.sporco_fn and self.sporco_fn(g["tempo_ms"]))
+                    except Exception:
+                        sp = False
+                    if sp:
+                        g["sp"] = 1
                     prima = self.carica(self.auto, self.pista).get("migliore")
                     self._salva(self.auto, self.pista, g)
                     try:
-                        if prima and g["tempo_ms"] >= prima["tempo_ms"]:
+                        if sp:
+                            self.consiglio = None
+                        elif prima and g["tempo_ms"] >= prima["tempo_ms"]:
                             c = consiglio_giro(g, prima)
                             self.consiglio = dict(c, giro=g["giro"], ts=g["ts"]) if c else None
                         elif prima:

@@ -74,9 +74,11 @@
    <button class="fase on" data-fase="prima" role="tab" aria-selected="true">Prima</button>
    <button class="fase" data-fase="pista" role="tab" aria-selected="false">In pista</button>
    <button class="fase" data-fase="dopo" role="tab" aria-selected="false">Dopo</button>
+   <button class="fase" data-fase="run" role="tab" aria-selected="false">Run</button>
   </div>
   <div id="sessPrima"><div class="card">Un attimo...</div></div>
-  <div id="sessPista" hidden>
+  <div id="sessPista" hidden><div id="p3Vista"></div></div>
+  <div id="sessRun" hidden>
    <div id="ipVista" class="ip" aria-live="polite"><p class="ipVuoto">Preparo la vista...</p></div>
   </div>
   <div id="sessDopo" hidden>
@@ -483,6 +485,7 @@
 <script src="/migliora.js"></script>
 <script src="/prepost.js"></script>
 <script src="/sessgioco.js"></script>
+<script src="/pista3.js"></script>
 <script src="/sessione.js"></script>
 <script src="/scuola.js"></script>
 <script src="/piano.js"></script>

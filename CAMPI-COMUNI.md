@@ -83,3 +83,5 @@ Riga di `classifica`: posizione, id, pilota, auto, classe, giri, ultimo_ms, migl
 ## Giro salvato (registro `giri_coach.json`, b01)
 Campi **in piu'**, il resto non cambia: `settori` ([s1,s2,s3] ms, solo se il gioco li da' tutti e tre), `sporco` (si/no), `sporco_motivo` (`annullato` = il gioco ha annullato il giro; `incidente` = urto forte nel giro; `limiti_pista` = 4 ruote fuori o passi dei limiti pista in aumento; null = pulito), `sporco_motivi` (tutti i motivi), `veloce_sessione` e `veloce_sempre` (giro pulito piu' veloce di tutti i giri puliti di quella sessione / di sempre, stessa auto e pista).
 `valido` resta come prima (letto dal gioco al momento del giro nuovo).
+
+c01: nei giri salvati anche `giro` (numero del giro appena finito) e `sporco_dove` (dove sul giro, 0..1, e' successo il primo problema: `limiti`, `fuori`, `incidente`, `annullato`). Nelle tracce un giro sporco ha `sp: 1` e non diventa mai il `migliore`.

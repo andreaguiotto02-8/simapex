@@ -774,6 +774,7 @@ function comandiVoce(testo,stretto){let cm=VOCE.normalizza(testo).replace(/^(puo
  if(/\b(personalizz\w*|modific\w*|cambi\w*)\b.*\b(dashboard|cruscotto)\b/.test(cm))cm="apri crusc";
  else if(/\bmodalita guida$|^(apri|mostra|vai)\b.*\b(dashboard|cruscotto)$/.test(cm))cm="apri guida";
  if(window.daFareVoce&&window.daFareVoce(cm))return true;
+ if(window.ipVoce&&window.ipVoce(cm))return true;      /* c01: «tempi», «telemetria», «guida» quando In pista e' aperta */
  if(LIM.att){if(/\b(si|ok|autorizzo|va bene|certo|procedi)\b/.test(cm)){LIM.att(true);return true}if(/\b(no|non|annulla|stop|basta)\b/.test(cm)){LIM.att(false);return true}}
  if(window.tutorVoce&&window.tutorVoce(cm,stretto))return true;
  if(!stretto&&window.guidaVoce&&window.guidaVoce(cm))return true;      /* q30: «come mi collego», «cosa devo fare» (nei menu), «che sessione è» */

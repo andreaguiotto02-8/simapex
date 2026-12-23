@@ -20,7 +20,7 @@ from .telemetria import Lettore
 from . import debriefing
 from . import punteggi, gradini
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google, piano
-from . import inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win
+from . import vista_pista, inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -555,6 +555,7 @@ def _perdita_tratto(auto, pista):
 def tracce_giri():
     if _tr[0] is None:
         _tr[0] = tracce.Tracce(os.path.join(cartella_dati(), "tracce"))
+        _tr[0].sporco_fn = lambda ms: any(x.get("tempo_ms") == ms and x.get("sporco") for x in misure().sessione[-2:])
     return _tr[0]
 
 
@@ -1199,15 +1200,15 @@ def _campionatore():
             registro_stile().alimenta(d)
             registratore().alimenta(d)
             box_corsia().alimenta(d)
+            try:      # c01: l'analisi prima delle tracce, cosi' un giro sporco non diventa il «migliore» del delta
+                misure().alimenta(d, lunghezza_pista(d.get("pista")) if tick % 50 == 0 or d.get("pista") in _lunghezze else None)
+            except Exception:
+                pass
             tracce_giri().alimenta(d)
             try:
                 box_squadra().alimenta(d)
             except Exception:
                 scrivi_log(traceback.format_exc())
-            try:
-                misure().alimenta(d, lunghezza_pista(d.get("pista")) if tick % 50 == 0 or d.get("pista") in _lunghezze else None)
-            except Exception:
-                pass
             if _avvisi.attivi and tick % 5 == 0:
                 try:
                     _avvisi.alimenta(d, _giri_di(d), tracce_giri().consiglio, consumo_per_giro(d.get("auto"), d.get("pista")))
@@ -2039,15 +2040,48 @@ def _avanza_percorso(st):
         _regia.proponi({"tipo": "run", "priorita": 3, "chiave": "run", "testo": ev["testo"], "valore": ev["testo"]})
 
 
-def inpista_dati(minuti=None):
-    """s02: i numeri della vista «In pista» (PC e telefono). Solo lo stato gia' letto: nessuna lettura in piu' dal gioco."""
+_curve_cache = {}
+
+
+def _curve_pista(pista):
+    """Posizioni (0..1) delle curve numerate della pista, lette una volta sola (c01: «Track limits, curva 9»)."""
+    if not pista:
+        return []
+    if pista not in _curve_cache:
+        try:
+            tr = circuito.carica_tracciato(pista, os.path.join(cartella_dati(), "piste"))
+            _curve_cache[pista] = list((tr or {}).get("curve") or [])
+        except Exception:
+            _curve_cache[pista] = []
+    return _curve_cache[pista]
+
+
+def vista_tre(st, sez):
+    """c01: Guida / Tempi / Telemetria (una alla volta, quella che Otto sta guardando). Solo numeri gia' letti."""
+    if sez not in ("guida", "tempi", "telemetria"):
+        sez = "guida"
+    try:
+        traccia = tracce_giri().carica(st.get("auto"), st.get("pista")) if st.get("collegato") and sez != "tempi" else None
+        a = misure()
+        return vista_pista.costruisci(st, a.giri, a.sessione, _curve_pista(st.get("pista")), traccia, sez)
+    except Exception:
+        scrivi_log(traceback.format_exc())
+        return {"ok": False}
+
+
+def inpista_dati(minuti=None, sez=None):
+    """s02: i numeri della vista «In pista» (PC e telefono). Solo lo stato gia' letto: nessuna lettura in piu' dal gioco.
+    c01: con `sez` (guida | tempi | telemetria) c'e' in piu' «v» = le tre schermate nuove."""
     try:
         if minuti:
             _percorso.imposta_minuti(minuti, foglio_dati)
         st = _dati_radio()
         _avanza_percorso(st)
         st["radio_livello"] = _regia.livello
-        return inpista.vista(st, _percorso)
+        out = inpista.vista(st, _percorso)
+        if sez:
+            out["v"] = vista_tre(st, sez)
+        return out
     except Exception:
         scrivi_log(traceback.format_exc())
         return {"ok": False}
@@ -2623,6 +2657,8 @@ class Gestore(BaseHTTPRequestHandler):
             self._file_telefono(p[3:], "image/png")
         elif p in ("/confronto.js", "/m/confronto.js"):
             self._file_telefono("confronto.js", "application/javascript")
+        elif p in ("/pista3.js", "/m/pista3.js"):       # c01: lo stesso disegno «In pista» per PC e telefono
+            self._file_telefono("pista3.js", "application/javascript")
         elif p == "/api/m/ping":
             self._invia(200, json.dumps({"simapex": True, "versione": VERSIONE, "nome": rete.nome_pc()}), "application/json")
         elif p == "/api/m/vista":
@@ -2662,7 +2698,7 @@ class Gestore(BaseHTTPRequestHandler):
         elif p == "/api/m/debriefing":       # s03: i 3 punti dell'ultima sessione per il telefono (a casa)
             self._invia(200, json.dumps(debriefing_dati(), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/inpista":       # s02: stato in pista per il telefono (a casa)
-            self._invia(200, json.dumps(inpista_dati((q.get("minuti") or [""])[0]), ensure_ascii=False, separators=(",", ":")), "application/json")
+            self._invia(200, json.dumps(inpista_dati((q.get("minuti") or [""])[0], (q.get("sez") or [""])[0] or None), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/prepost":       # q29b: giro guidato, obiettivi di tempo e riassunto per il telefono (a casa)
             self._invia(200, json.dumps(prepost_telefono(), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/livelli":       # q17: tempi della community (copia locale; senza rete va bene l'ultima)
@@ -3834,7 +3870,7 @@ class GestoreRete(Gestore):
     """La porta del telefono: stessa logica di quella del PC, ma solo da indirizzi di casa, con la chiave,
     e solo per le richieste che servono al telefono (niente chiusura, chiavi, copie dei comandi)."""
     locale = False
-    LIBERI = ("/m", "/m/", "/m/manifest.json", "/m/icona-192.png", "/m/icona-512.png", "/api/m/ping", "/confronto.js", "/m/confronto.js", "/favicon.ico")
+    LIBERI = ("/m", "/m/", "/m/manifest.json", "/m/icona-192.png", "/m/icona-512.png", "/api/m/ping", "/confronto.js", "/m/confronto.js", "/pista3.js", "/m/pista3.js", "/favicon.ico")
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
               "/api/coach", "/api/garage", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",

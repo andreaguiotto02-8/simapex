@@ -420,3 +420,10 @@ nav#nav .arch{opacity:.9}nav#nav button.arch{font-size:.95em}
 /* a01: avviso piccolo in un angolo (in basso a destra), non copre i dati */
 #avvisoApri{position:fixed;right:8px;bottom:8px;z-index:70;display:flex;align-items:center;gap:.5em;background:#000;border:1px solid var(--ac);border-radius:.6em;padding:.35em .6em;max-width:min(26em,60vw);font-size:.85em;box-shadow:0 2px 8px #0008}
 #avvisoApri[hidden]{display:none}#avvisoApri button{padding:.25em .7em}
+
+/* c01: In pista a schermo pieno (solo Guida/Tempi/Telemetria) quando il gioco e' collegato */
+body.p3on #top,body.p3on #barra,body.p3on #titoloSes,body.p3on #agg{display:none!important}
+body.p3on #s-sessione{padding:0}body.p3on #s-sessione .imp{max-width:none;height:100%}body.p3on #s-sessione .fasi{display:none}
+body.p3on #sessPista,body.p3on #p3Vista{height:100%}
+#s-sessione #p3Vista .p3{height:auto;min-height:calc(100dvh - 12em)}
+body.p3on #s-sessione #p3Vista .p3{height:100%;min-height:0;border-radius:0}

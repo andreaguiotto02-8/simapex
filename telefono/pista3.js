@@ -1,0 +1,152 @@
+"use strict";
+/* c01 (23/12/2026): «In pista» in tre schermate - Guida, Tempi, Telemetria. UN solo file per PC e telefono (stesso disegno, stessi numeri).
+   Una schermata alla volta; cambia SOLO con un tocco, un tasto (1, 2, 3) o la voce di Otto: mai da sola, nemmeno ai box e nemmeno girando il telefono.
+   Aggiornamento leggero: una richiesta per volta, e il disegno si rifa solo se i numeri sono cambiati. Nessun numero finto: la casella che manca non c'e'. */
+(function(){
+const SEZ=[["guida","Guida"],["tempi","Tempi"],["telemetria","Telemetria"]];
+const E=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+/* icone discrete: 16 px, linea sottile (approvate da Otto) */
+const IC={
+ veloce:'<svg class="p3-ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Giro veloce"><circle cx="8" cy="9.3" r="5.4"/><path d="M8 9.3V6.4"/><path d="M6.3 1.4H9.7M8 1.4V3.6"/><path d="M12.4 4.2L13.3 3.3"/></svg>',
+ pulito:'<svg class="p3-ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="#8a93a3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Giro pulito"><path d="M4 8.6L7 11.4L12.2 5.4"/></svg>',
+ sporco:'<svg class="p3-ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="#e5484d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Giro sporco o nullo"><path d="M5 5L11 11M11 5L5 11"/></svg>'};
+const icona=k=>IC[k]||"";
+const CSS=`
+.p3{display:flex;flex-direction:column;height:100%;background:#05070a;color:#f2f5f8;font-variant-numeric:tabular-nums;font-family:inherit;box-sizing:border-box;overflow:hidden}
+body:not(.p3on) .p3{height:auto;min-height:78dvh;border-radius:12px}
+.p3 *{box-sizing:border-box}
+.p3-bar{display:flex;justify-content:space-between;align-items:center;gap:.6em;padding:max(.5em,env(safe-area-inset-top)) max(.9em,env(safe-area-inset-right)) .5em max(.9em,env(safe-area-inset-left));min-height:44px;border-bottom:1px solid #1b2230;font-size:1.15em;font-weight:700}
+.p3-sx{all:unset;cursor:pointer;color:#f2f5f8;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;padding:.2em .1em}
+.p3-sx:focus-visible{outline:2px solid #9aa6b6;outline-offset:2px}
+.p3-dx{color:#f2f5f8;white-space:nowrap}
+.p3-corpo{flex:1;min-height:0;overflow:auto;padding:.7em max(.9em,env(safe-area-inset-right)) .7em max(.9em,env(safe-area-inset-left));display:flex;flex-direction:column}
+.p3-tasti{padding-bottom:env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid #1b2230;flex:none}
+.p3-tasti button{all:unset;cursor:pointer;min-height:56px;display:flex;align-items:center;justify-content:center;font-size:1.1em;font-weight:700;color:#9aa6b6;text-align:center;border-right:1px solid #1b2230;touch-action:manipulation}
+.p3-tasti button:last-child{border-right:0}
+.p3-tasti button[aria-selected=true]{color:#f2f5f8;background:#0d121a;box-shadow:inset 0 3px 0 var(--ac,#ff5a1f)}
+.p3-tasti button:focus-visible{outline:2px solid #9aa6b6;outline-offset:-4px}
+.p3-vuoto{margin:auto;color:#9aa6b6;font-size:1.3em;text-align:center;padding:1em}
+.p3-k{display:block;color:#9aa6b6;font-size:.8em;text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.p3-meglio{color:#3ddc84}.p3-peggio{color:#ff5a5a}.p3-pari{color:#f2f5f8}
+/* GUIDA */
+.p3-delta{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;text-align:center}
+.p3-delta b{display:block;font-size:60px;line-height:1.05;font-weight:800;letter-spacing:.01em}
+.p3-delta .p3-k{margin-bottom:.2em}
+.p3-riga{display:grid;grid-template-columns:repeat(2,1fr);gap:.6em;flex:none}
+.p3-box{background:#0d121a;border:1px solid #1b2230;border-radius:10px;padding:.5em .7em;min-width:0}
+.p3-box b{display:flex;align-items:center;gap:.4em;font-size:1.5em;font-weight:800;line-height:1.2;white-space:nowrap}
+.p3-box small{font-size:.55em;font-weight:600;color:#9aa6b6}
+.p3-gomma b{color:#ffa940}
+@media (min-width:900px) and (min-height:560px){.p3-delta b{font-size:88px}.p3-riga{grid-template-columns:repeat(4,1fr)}.p3-box b{font-size:1.8em}}
+@media (orientation:landscape) and (max-height:520px){.p3-riga{grid-template-columns:repeat(4,1fr)}.p3-delta b{font-size:60px}.p3-bar{min-height:36px;padding:.25em .9em}.p3-corpo{padding:.4em .9em}.p3-tasti button{min-height:48px}}
+/* TEMPI */
+.p3-tab{width:100%;border-collapse:collapse}
+.p3-tab th{text-align:left;color:#9aa6b6;font-size:.75em;text-transform:uppercase;letter-spacing:.08em;font-weight:700;padding:.2em .4em;position:sticky;top:0;background:#05070a}
+.p3-tab td{padding:.4em .4em;border-top:1px solid #131a26;vertical-align:middle}
+.p3-tab .p3-g{white-space:nowrap}.p3-tab .p3-g .p3-n{display:inline-flex;align-items:center;gap:.5em;color:#f2f5f8}
+.p3-tab .p3-m{display:block;color:#7d8798;font-size:.72em;font-weight:500;margin-left:1.55em}
+.p3-tab .p3-t{font-weight:800;font-size:1.15em;white-space:nowrap}
+.p3-tab .p3-s{color:#c3cbd8;white-space:nowrap}.p3-tab .p3-s.p3-viola{color:#c084fc;font-weight:700}
+.p3-tab tr.p3-sp .p3-t{color:#9aa6b6;font-weight:600}
+.p3-ic{flex:none;display:inline-block;vertical-align:middle}
+.p3-leg{flex:none;display:flex;flex-wrap:wrap;gap:.4em 1.2em;padding:.5em 0 0;color:#9aa6b6;font-size:.8em;border-top:1px solid #1b2230;margin-top:.4em}
+.p3-leg span{display:inline-flex;align-items:center;gap:.4em}
+@media (max-width:600px) and (orientation:portrait){.p3-tab .p3-s,.p3-tab th.p3-s{display:none}}
+/* TELEMETRIA */
+.p3-gr{flex:1;min-height:120px;position:relative;background:#0a0e14;border:1px solid #1b2230;border-radius:10px;overflow:hidden}
+.p3-gr svg{position:absolute;inset:0;width:100%;height:100%}
+.p3-gl{flex:none;display:flex;flex-wrap:wrap;gap:.3em 1.2em;color:#c3cbd8;font-size:.85em;padding:.4em 0}
+.p3-gl i{display:inline-block;width:1.4em;height:3px;border-radius:2px;vertical-align:middle;margin-right:.4em}
+.p3-df{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5em,1fr));gap:.5em}
+.p3-df .p3-box b{font-size:1.4em}
+`;
+let st=document.getElementById("p3css");if(!st){st=document.createElement("style");st.id="p3css";st.textContent=CSS;document.head.appendChild(st)}
+
+function guida(v){
+ const g=v.guida;if(!g)return"";
+ const d=g.delta||{};
+ let h='<div class="p3-delta"><span class="p3-k">Distacco dal tuo migliore</span><b class="p3-'+(d.segno||"pari")+'">'+(d.txt?E(d.txt):"–.–––")+'</b></div><div class="p3-riga">';
+ if(g.ultimo)h+='<div class="p3-box"><span class="p3-k">Ultimo giro</span><b>'+icona(g.ultimo.icona)+E(g.ultimo.txt)+'</b></div>';
+ if(g.migliore)h+='<div class="p3-box"><span class="p3-k">Migliore</span><b>'+icona("veloce")+E(g.migliore.txt)+'</b></div>';
+ if(g.benzina)h+='<div class="p3-box"><span class="p3-k">Carburante</span><b>'+E(g.benzina.txt)+'<small>giri</small></b></div>';
+ if(g.gomma)h+='<div class="p3-box p3-gomma"><span class="p3-k">Gomme</span><b>'+E(g.gomma.txt)+'</b></div>';
+ return h+'</div>'}
+function tempi(v){
+ const t=v.tempi;if(!t)return"";
+ const leg='<div class="p3-leg"><span>'+icona("veloce")+'Giro veloce</span><span>'+icona("pulito")+'Pulito</span><span>'+icona("sporco")+'Sporco o nullo</span></div>';
+ if(!t.giri.length)return'<div class="p3-vuoto">Nessun giro ancora.<br><small>Compaiono dopo il primo giro completo.</small></div>'+leg;
+ const s=t.ha_settori;
+ let h='<table class="p3-tab"><thead><tr><th>Giro</th><th>Tempo</th>'+(s?'<th class="p3-s">S1</th><th class="p3-s">S2</th><th class="p3-s">S3</th>':'')+'</tr></thead><tbody>';
+ t.giri.forEach(r=>{
+  h+='<tr class="'+(r.icona==="sporco"?"p3-sp":"")+'"><td class="p3-g"><span class="p3-n">'+icona(r.icona)+E(r.n)+'</span>'+(r.motivo?'<span class="p3-m">'+E(r.motivo)+'</span>':'')+'</td><td class="p3-t">'+E(r.txt)+'</td>';
+  if(s)for(let k=0;k<3;k++)h+='<td class="p3-s'+(r.s_viola&&r.s_viola[k]?' p3-viola':'')+'">'+(r.s&&r.s[k]?E(r.s[k]):"")+'</td>';
+  h+='</tr>'});
+ return'<div style="flex:1;min-height:0;overflow:auto">'+h+'</tbody></table></div>'+leg}
+function grafico(tel){
+ const W=1000,H=300,u=tel.ultimo.v,r=tel.rif&&tel.rif.v;
+ const vm=Math.max(60,...u,...(r||[0])),top=Math.ceil(vm/50)*50;
+ const X=(i,n)=>(i/(n-1)*W).toFixed(1),Y=x=>(H-6-(x/top)*(H-12)).toFixed(1);
+ const linea=(a,c,w)=>'<polyline fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="'+a.map((x,i)=>X(i,a.length)+","+Y(x)).join(" ")+'"/>';
+ let s='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="Velocità dell\'ultimo giro sul migliore">';
+ for(let y=50;y<top;y+=50)s+='<line x1="0" x2="'+W+'" y1="'+Y(y)+'" y2="'+Y(y)+'" stroke="#161d29" stroke-width="1" vector-effect="non-scaling-stroke"/>';
+ if(tel.div)tel.div.forEach(p=>{s+='<line x1="'+(p*W).toFixed(1)+'" x2="'+(p*W).toFixed(1)+'" y1="0" y2="'+H+'" stroke="#3a4558" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>'});
+ if(r)s+=linea(r,"#7d8798",2);
+ s+=linea(u,"var(--ac,#ff5a1f)",2.4)+'</svg>';
+ let lab="";
+ if(tel.div){const pp=[0].concat(tel.div,[1]);for(let k=0;k<3;k++)lab+='<span style="position:absolute;top:4px;left:calc('+(((pp[k]+pp[k+1])/2)*100).toFixed(1)+'% - 1em);color:#9aa6b6;font-size:.75em;font-weight:700">S'+(k+1)+'</span>'}
+ return'<div class="p3-gr">'+s+lab+'</div>'}
+function telemetria(v){
+ const t=v.tel;if(!t||!t.ok)return'<div class="p3-vuoto">La telemetria compare dopo il primo giro pulito.</div>';
+ let h=grafico(t)+'<div class="p3-gl"><span><i style="background:var(--ac,#ff5a1f)"></i>Ultimo giro'+(t.ultimo.tempo?" "+E(t.ultimo.tempo):"")+'</span>'+(t.rif?'<span><i style="background:#7d8798"></i>'+E(t.nome_rif)+(t.rif.tempo?" "+E(t.rif.tempo):"")+'</span>':'<span>Nessun migliore da confrontare.</span>')+'</div>';
+ if(t.diff&&t.diff.length)h+='<div class="p3-df">'+t.diff.map(d=>'<div class="p3-box"><span class="p3-k">'+E(d.k)+'</span><b class="p3-'+(d.segno||"pari")+'">'+(d.txt?E(d.txt):"–")+'</b></div>').join("")+'</div>';
+ return h}
+function pagina(v,sez){
+ const b=(v&&v.barra)||{};
+ let corpo;
+ if(!v||!v.ok)corpo='<div class="p3-vuoto">Non riesco a leggere la pista adesso.</div>';
+ else if(!v.collegato)corpo='<div class="p3-vuoto">Il gioco non è collegato.<br><small>Apri il gioco su una pista.</small></div>';
+ else corpo=sez==="tempi"?tempi(v):sez==="telemetria"?telemetria(v):guida(v);
+ return'<div class="p3 p3-s-'+sez+'"><div class="p3-bar"><button class="p3-sx" data-p3menu="1" aria-label="Menu">'+E(b.sx||"In pista")+'</button><span class="p3-dx">'+E(b.dx||"")+'</span></div><div class="p3-corpo" id="p3corpo">'+corpo+
+  '</div><div class="p3-tasti" role="tablist" aria-label="Schermata in pista">'+SEZ.map(([k,n])=>'<button role="tab" data-p3="'+k+'" aria-selected="'+(k===sez)+'">'+n+'</button>').join("")+'</div></div>'}
+
+const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,
+ pagina,icona,
+ /* cfg: {carica(sez)->Promise<json>, attivo()->bool (la schermata e' aperta), menu()->void (Otto tocca la barra in alto)} */
+ monta(el,cfg){
+  P3.cfg=cfg;
+  if(P3.el!==el){P3.el=el;P3.ultimo="";
+   el.addEventListener("click",e=>{
+    const t=e.target.closest("[data-p3]");if(t){P3.imposta(t.dataset.p3);return}
+    if(e.target.closest("[data-p3menu]")&&P3.cfg.menu)P3.cfg.menu()})}
+  P3.disegna();P3.tick();
+  if(!P3.timer)P3.timer=setInterval(P3.tick,cfg.ogni||1000)},
+ imposta(sez){
+  if(!SEZ.some(x=>x[0]===sez))return false;
+  if(sez!==P3.sez){P3.sez=sez;P3.disegna();P3.tick()}
+  return true},
+ disegna(){
+  if(!P3.el)return;
+  const h=pagina(P3.cache[P3.sez]||null,P3.sez)+"";
+  if(h===P3.ultimo)return;
+  P3.ultimo=h;P3.el.innerHTML=h},
+ async tick(){
+  if(P3.occ||!P3.cfg||!P3.cfg.attivo()||document.hidden)return;
+  P3.occ=true;const sez=P3.sez;
+  try{const j=await P3.cfg.carica(sez);const v=j&&j.v?j.v:j;if(v&&v.ok!==undefined)P3.cache[sez]=v;else P3.cache[sez]={ok:false}}
+  catch(e){P3.cache[sez]={ok:false}}
+  P3.occ=false;P3.disegna()},
+ collegato(){const v=P3.cache[P3.sez];return !!(v&&v.ok&&v.collegato)},
+ /* voce: «guida», «mostra i tempi», «apri telemetria» (solo se la schermata e' aperta) */
+ voce(cm){
+  if(!P3.cfg||!P3.cfg.attivo())return false;
+  const m=/^(?:(?:apri|mostra|vai|portami|schermata)\s+(?:a\s+|alla\s+|ai\s+|al\s+)?)?(?:la\s+|i\s+|il\s+)?(guida|tempi|telemetria)$/.exec(String(cm||"").trim());
+  return m?P3.imposta(m[1]):false},
+ /* tasti 1, 2, 3 (PC) */
+ tasto(e){
+  if(!P3.cfg||!P3.cfg.attivo()||e.ctrlKey||e.altKey||e.metaKey)return false;
+  const t=e.target&&e.target.tagName;if(t==="INPUT"||t==="TEXTAREA"||t==="SELECT"||(e.target&&e.target.isContentEditable))return false;
+  const k={1:"guida",2:"tempi",3:"telemetria"}[e.key];return k?P3.imposta(k):false}};
+window.P3=P3;
+document.addEventListener("keydown",e=>{if(P3.tasto(e))e.preventDefault()});
+window.ipVoce=P3.voce;
+})();
