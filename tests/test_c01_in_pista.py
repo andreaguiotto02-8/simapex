@@ -238,13 +238,12 @@ class TestCodice(unittest.TestCase):
         self.assertIn("./pista3.js", leggi("telefono", "sw.js"))
         srv = leggi("simapex", "server.py")
         self.assertIn('"/pista3.js", "/m/pista3.js"', srv)
-        self.assertIn("sez=", leggi("simapex", "web", "sessione.js"))
+        self.assertIn("sez=", leggi("simapex", "web", "pistapc.js"))
         self.assertIn("sez=", leggi("telefono", "index.html"))
 
     def test_le_funzioni_di_prima_restano(self):
-        # vista scura di prima = fase «Run»; telecomando del telefono = fase «Run»
-        self.assertIn('data-fase="run"', leggi("simapex", "web", "index.html"))
-        self.assertIn('id="ipVista"', leggi("simapex", "web", "index.html"))
+        # e02: sul PC la fase «Run» non e' piu' un tasto: il run plan e' una riga dentro Pista > Guida
+        self.assertNotIn('data-fase=', leggi("simapex", "web", "index.html"))
         t = leggi("telefono", "index.html")
         # e1: sul telefono le fasi non sono piu' tasti: il telecomando sta dentro Sessione
         self.assertIn("telecomandoHtml()", t)

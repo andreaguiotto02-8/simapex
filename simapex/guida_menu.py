@@ -141,7 +141,7 @@ def prima_di_collegarti(voce, setup_nome=None, setup_spiega="", gioco=LMU, ora=N
 # (parole che devono esserci tutte in una variante, risposta PC, risposta telefono). Si prova in ordine.
 FAQ = [
     ((("dove", "tempi"), ("vedo", "tempi"), ("miei", "tempi"), ("tempi", "giri")),
-     "I tempi dei giri: menu «Confronto giri» (lista delle sessioni) o «Dati della sessione» per l'ultima. Il giro migliore di ogni pista è anche in «Livelli».",
+     "I tempi dei giri: menu «Confronto giri» (lista delle sessioni) o «Dati della sessione» per l'ultima. Il giro migliore di ogni pista è anche in «Progressi».",
      "I tempi: Altro › «Sessioni passate», oppure il tasto «Tempi» in basso. La classifica per pista è nei «Tempi»."),
     ((("aggiung", "gara"), ("nuova", "gara"), ("inserisc", "gara"), ("segn", "gara"), ("metto", "gara"), ("mettere", "gara")),
      "Per aggiungere una gara: menu «Gare e calendario», poi «Aggiungi gara» (nome, giorno e ora). Oppure condividi il link della gara di SimGrid con Simapex dal telefono.",
@@ -162,8 +162,8 @@ FAQ = [
      "Le lezioni col coach: menu «Lezioni col coach» (accendi «Registra lezione» prima di cominciare). La registrazione resta sul PC.",
      "Cosa ha detto il coach: Altro › «Lezioni col coach». La registrazione si accende dal PC."),
     ((("obiettiv",), ("traguard",), ("migliorare", "tempo")),
-     "L'obiettivo di tempo è in «Prima e dopo la gara»; i livelli e i traguardi sono in «Livelli». Salgono solo dopo i successi.",
-     "L'obiettivo di tempo: Altro › «Prima e dopo la gara». I livelli sono nel tasto «Livelli»."),
+     "L'obiettivo di tempo è in «Prima e dopo la gara»; i livelli e i traguardi sono in «Progressi». Salgono solo dopo i successi.",
+     "L'obiettivo di tempo: Altro › «Prima e dopo la gara». I livelli sono in Sessione › «Progressi»."),
     ((("pista", "nuova"), ("giro", "guidato"), ("impar", "pista"), ("conosco", "pista")),
      "Su una pista nuova c'è il «giro guidato»: menu «Prima e dopo la gara», oppure a voce «giro guidato».",
      "Il giro guidato di ogni pista: Altro › «Prima e dopo la gara». Si legge a voce dal PC."),

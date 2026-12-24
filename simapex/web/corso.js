@@ -13,7 +13,6 @@ async function disegnaAdesso(forza){if(!forza&&(inPista()||Date.now()-adT<4000))
 async function muoviCorso(verso){if(!AD)return;try{const j=await api("/api/corso",{verso,lezione:AD.corso.indice,g:GSEL});if(j.ok){AD=j;disegnaCorsoDati();if(window.dopoAdesso)window.dopoAdesso()}}catch(e){}}
 function scegliLMU(){impostaGioco("Le Mans Ultimate","mano")}
 ["s-corso"].forEach(i=>$(i).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.corso)muoviCorso(b.dataset.corso);else if(b.dataset.lmu)scegliLMU();else if(b.dataset.vai)vai(b.dataset.vai)}));
-$("tabAltro").onclick=e=>{e.stopPropagation();menuAperto()?menuChiudi():menuApri()};
 setInterval(()=>disegnaAdesso(),5000);
 
 /* ---------- TITOLO DELLA SESSIONE e BOX: di quale setup e sessione si parla ---------- */
@@ -49,4 +48,4 @@ $("guidato").onclick=e=>{const b=e.target.closest("button[data-k]");if(!b)return
  disegnaGuidato()};
 disegnaGuidato();
 if(!GSEL){GSEL="Le Mans Ultimate";applicaGioco()}
-vai("sessione");
+vai("inpista");      /* e02: si apre su Pista, come il telefono */
