@@ -67,9 +67,52 @@ body:not(.p3on) .p3{height:auto;min-height:78dvh;border-radius:12px}
 .p3-alto .p3-tasti button{min-height:44px}
 .p3-run{flex:none;margin-top:.5em;background:#0d121a;border:1px solid #1b2230;border-radius:10px;padding:.45em .7em;color:#c3cbd8;font-size:.95em}.p3-run b{color:#f2f5f8}
 .p3-vuoto b{color:#f2f5f8}
+/* f01: la riga in alto apre l'elenco delle sessioni salvate; «Torna alla diretta» */
+.p3-sxv::after{content:" ▾";color:#9aa6b6;font-weight:400}
+.p3-sg{display:flex;align-items:center;gap:.7em;min-width:0;flex:1 1 auto}.p3-sxs{flex:none;color:#9aa6b6;min-height:36px;display:inline-flex;align-items:center}
+@media (max-width:440px){.p3-sg~.p3-dx .p3-grigia{display:none}}
+.p3-tit{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.p3-torna{all:unset;cursor:pointer;flex:none;display:block;box-sizing:border-box;width:100%;min-height:44px;line-height:44px;text-align:center;font-weight:700;color:#3ddc84;border:1px solid #1f6b43;background:#0b1f15;border-radius:10px;margin-bottom:.6em;touch-action:manipulation}
+.p3-torna:focus-visible,.p3-rs:focus-visible,.p3-ind:focus-visible{outline:2px solid #9aa6b6;outline-offset:2px}
+.p3-el{display:flex;flex-direction:column;height:100%;min-height:0}
+body:not(.p3on) .p3-el{height:auto;min-height:78dvh}
+.p3-ind{all:unset;cursor:pointer;color:#f2f5f8;font-weight:700;padding:.2em .1em;min-height:44px;display:inline-flex;align-items:center}
+.p3-rs{all:unset;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:.8em;box-sizing:border-box;width:100%;min-height:56px;padding:.5em .7em;margin-bottom:.45em;background:#0d121a;border:1px solid #1b2230;border-radius:10px;touch-action:manipulation}
+.p3-rs[aria-current=true]{border-color:var(--ac,#ff5a1f)}
+.p3-rs span{min-width:0}.p3-rs b{display:block;font-weight:700}
+.p3-rs small{display:block;color:#9aa6b6;font-size:.8em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p3-rs .p3-mg{flex:none;display:inline-flex;align-items:center;gap:.4em;font-weight:800;font-size:1.1em;color:#c084fc;white-space:nowrap}
+.p3-rs .p3-mg.p3-no{color:#9aa6b6;font-weight:600}
 `;
 let st=document.getElementById("p3css");if(!st){st=document.createElement("style");st.id="p3css";st.textContent=CSS;document.head.appendChild(st)}
 
+/* f01: sessioni salvate. Una sessione = i giri con lo stesso «s» nel file di quell'auto e pista. Stessi giri e stessi tempi di Tempi. */
+const tt=ms=>{ms=Math.round(ms);return Math.floor(ms/60000)+":"+String(Math.floor(ms%60000/1000)).padStart(2,"0")+"."+String(ms%1000).padStart(3,"0")};
+const GG=["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"];
+function giornoDi(ts){const d=new Date(ts*1000),o=new Date(),g=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(),n=Math.round((g(o)-g(d))/864e5);
+ return n<=0?"oggi":n===1?"ieri":n<7?GG[d.getDay()]:d.getDate()+"/"+(d.getMonth()+1)}
+const oraDi=ts=>{const d=new Date(ts*1000);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+const tipoBreve=t=>t==="prove libere"?"prove":String(t||"");
+const nomeAuto=(a,bello)=>{const n=bello?bello(a):String(a||"");return/^\d+$/.test(n)?"F1 "+n:n};
+function sessioni(d,riga,bello){
+ const per={};((d&&d.giri)||[]).forEach(g=>{(per[g.s]=per[g.s]||[]).push(g)});
+ return Object.keys(per).map(Number).map(s=>{const l=per[s].slice().sort((a,b)=>a.ts-b.ts),ok=l.filter(g=>!g.sp),m=ok.reduce((a,g)=>!a||g.tempo_ms<a.tempo_ms?g:a,null),ty=(l.find(g=>g.ty)||{}).ty||"";
+  return{file:riga.file,auto:riga.auto,pista:riga.pista,s,ts:l[l.length-1].ts,n:l.length,mig:m?m.tempo_ms:null,tipo:tipoBreve(ty),
+   t_pista:bello?bello(riga.pista):riga.pista,t_auto:nomeAuto(riga.auto,bello)}})}
+function elencoHtml(L,scelta,vivo){
+ let h='<div class="p3 p3-el"><div class="p3-bar"><button class="p3-ind" data-p3x="1" aria-label="Chiudi elenco">‹ Indietro</button><span class="p3-dx">Scegli la sessione</span></div><div class="p3-corpo" role="list">';
+ if(!L||L.stato==="carico")h+='<div class="p3-vuoto">Un attimo: cerco le sessioni…</div>';
+ else if(L.stato==="occupato")h+='<div class="p3-vuoto">Sei in pista.<br><small>Le sessioni si leggono ai box, per non pesare sul gioco.</small></div>';
+ else if(L.stato!=="ok")h+='<div class="p3-vuoto">Non riesco a leggere le sessioni.<br><small>Controlla la rete e riprova.</small></div>';
+ else{
+  if(vivo)h+='<button class="p3-rs" data-p3d="1"><span><b>In diretta</b><small>Il gioco è acceso</small></span></button>';
+  if(!L.righe.length)h+='<div class="p3-vuoto">Ancora nessuna sessione salvata.<br><small>Compare dopo la prima sessione.</small></div>';
+  L.righe.forEach((r,i)=>{
+   const sel=scelta&&scelta.file===r.file&&scelta.s===r.s;
+   h+='<button class="p3-rs" role="listitem" data-p3r="'+i+'" aria-current="'+(!!sel)+'"><span><b>'+E(r.t_pista)+' · '+E(giornoDi(r.ts))+' '+E(oraDi(r.ts))+(r.tipo?', '+E(r.tipo):'')+'</b><small>'+E(r.t_auto)+' · '+r.n+(r.n===1?' giro':' giri')+'</small></span>'+
+    (r.mig!=null?'<span class="p3-mg">'+icona("veloce")+E(tt(r.mig))+'</span>':'<span class="p3-mg p3-no">nessun giro pulito</span>')+'</button>'});
+  }
+ return h+'</div></div>'}
 function guida(v){
  const g=v.guida;if(!g)return"";
  const d=g.delta||{};
@@ -114,7 +157,7 @@ function telemetria(v){
  let h=grafico(t)+'<div class="p3-gl"><span><i style="background:var(--ac,#ff5a1f)"></i>Ultimo giro'+(t.ultimo.tempo?" "+E(t.ultimo.tempo):"")+'</span>'+(t.rif?'<span><i style="background:#7d8798"></i>'+E(t.nome_rif)+(t.rif.tempo?" "+E(t.rif.tempo):"")+'</span>':'<span>Nessun migliore da confrontare.</span>')+'</div>';
  if(t.diff&&t.diff.length)h+='<div class="p3-df">'+t.diff.map(d=>'<div class="p3-box"><span class="p3-k">'+E(d.k)+'</span><b class="p3-'+(d.segno||"pari")+'">'+(d.txt?E(d.txt):"–")+'</b></div>').join("")+'</div>';
  return h}
-function pagina(v,sez,alto){
+function pagina(v,sez,alto,torna){
  const b=(v&&v.barra)||{};
  let corpo;
  const et=v&&v.ok&&v.salvato?'<span class="p3-et p3-grigia">non in gioco</span>':v&&v.ok&&v.collegato?'<span class="p3-et p3-verde">in diretta'+(b.tempo?" "+E(b.tempo):"")+'</span>':"";
@@ -123,18 +166,34 @@ function pagina(v,sez,alto){
  else if(!v||!v.ok)corpo='<div class="p3-vuoto">Non riesco a leggere la pista adesso.</div>';
  else if(!v.collegato)corpo='<div class="p3-vuoto">Il gioco non è collegato.<br><small>Apri il gioco su una pista.</small></div>';
  else corpo=sez==="tempi"?tempi(v):sez==="telemetria"?telemetria(v):guida(v);
- return'<div class="p3 p3-s-'+sez+(alto?' p3-alto':'')+'"><div class="p3-bar"><button class="p3-sx" data-p3menu="1" aria-label="Menu">'+E(b.sx||"In pista")+'</button><span class="p3-dx">'+et+E(String(b.dx||"").split(" · ").filter(x=>!b.tempo||x!==b.tempo).join(" · "))+'</span></div><div class="p3-corpo" id="p3corpo">'+corpo+
+ return'<div class="p3 p3-s-'+sez+(alto?' p3-alto':'')+'"><div class="p3-bar">'+(v&&v.ok&&v.salvato&&!v.vuoto?'<span class="p3-sg"><button class="p3-sx p3-sxs" data-p3menu="1" aria-label="Torna all’elenco delle sessioni">‹ Sessioni</button><b class="p3-tit">'+E(b.sx||"Pista")+'</b></span>':'<button class="p3-sx p3-sxv" data-p3menu="1" aria-label="Scegli la sessione"><span class="p3-tit">'+E(b.sx||"In pista")+'</span></button>')+'<span class="p3-dx">'+et+E(String(b.dx||"").split(" · ").filter(x=>!b.tempo||x!==b.tempo).join(" · "))+'</span></div><div class="p3-corpo" id="p3corpo">'+(torna?'<button class="p3-torna" data-p3d="1">Torna alla diretta</button>':'')+corpo+
   '</div><div class="p3-tasti" role="tablist" aria-label="Schermata in pista">'+SEZ.map(([k,n])=>'<button role="tab" data-p3="'+k+'" aria-selected="'+(k===sez)+'">'+n+'</button>').join("")+'</div></div>'}
 
-const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,
- pagina,icona,
+const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,scelta:null,elenco:false,lista:null,nl:0,avvio:true,
+ pagina,icona,sessioni,
+ /* f01: la sessione scelta resta finche' non ne scegli un'altra; riaprendo l'app si riparte dall'ultima (sta solo in memoria) */
+ azzera(){P3.cache={};P3.scelta=null;P3.elenco=false;P3.nl++;P3.lista=null;P3.ultimo="";P3.avvio=true;P3.disegna()},
+ apriElenco(){
+  if(!P3.cfg||!P3.cfg.elenco)return;
+  P3.elenco=true;P3.lista={stato:"carico"};P3.disegna();
+  const k=++P3.nl;
+  Promise.resolve().then(()=>P3.cfg.elenco()).then(r=>{if(k===P3.nl){P3.lista=r&&r.stato?r:{stato:"errore"};P3.disegna()}}).catch(()=>{if(k===P3.nl){P3.lista={stato:"errore"};P3.disegna()}})},
+ chiudiElenco(){P3.elenco=false;P3.nl++;P3.disegna()},
+ vaiA(i){const r=P3.lista&&P3.lista.righe&&P3.lista.righe[i];if(!r)return;
+  P3.scelta={file:r.file,auto:r.auto,pista:r.pista,s:r.s};P3.elenco=false;P3.nl++;P3.cache={};P3.ultimo="";P3.disegna();P3.tick()},
+ torna(){P3.scelta=null;P3.elenco=false;P3.nl++;P3.cache={};P3.ultimo="";P3.disegna();P3.tick()},
+ vivo(){return !!(P3.cfg&&P3.cfg.vivo&&P3.cfg.vivo())},
  /* cfg: {carica(sez)->Promise<json>, attivo()->bool (la schermata e' aperta), menu()->void (Otto tocca la barra in alto)} */
  monta(el,cfg){
   P3.cfg=cfg;
   if(P3.el!==el){P3.el=el;P3.ultimo="";
    el.addEventListener("click",e=>{
     const t=e.target.closest("[data-p3]");if(t){P3.imposta(t.dataset.p3);return}
-    if(e.target.closest("[data-p3menu]")&&P3.cfg.menu)P3.cfg.menu()})}
+    P3.avvio=false;
+    if(e.target.closest("[data-p3d]")){P3.torna();return}
+    if(e.target.closest("[data-p3x]")){P3.chiudiElenco();return}
+    const r=e.target.closest("[data-p3r]");if(r){P3.vaiA(+r.dataset.p3r);return}
+    if(e.target.closest("[data-p3menu]"))P3.apriElenco()})}
   P3.disegna();P3.tick();
   if(!P3.timer)P3.timer=setInterval(P3.tick,cfg.ogni||1000)},
  imposta(sez){
@@ -143,15 +202,18 @@ const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,
   return true},
  disegna(){
   if(!P3.el)return;
-  const h=pagina(P3.cache[P3.sez]||null,P3.sez,P3.cfg&&P3.cfg.alto)+"";
+  const h=P3.elenco?elencoHtml(P3.lista,P3.scelta,P3.vivo()):pagina(P3.cache[P3.sez]||null,P3.sez,P3.cfg&&P3.cfg.alto,!!P3.scelta&&P3.vivo())+"";
   if(h===P3.ultimo)return;
   P3.ultimo=h;P3.el.innerHTML=h},
  async tick(){
   if(P3.occ||!P3.cfg||!P3.cfg.attivo()||document.hidden)return;
-  P3.occ=true;const sez=P3.sez;
-  try{const j=await P3.cfg.carica(sez);const v=j&&j.v?j.v:j;if(v&&v.ok!==undefined)P3.cache[sez]=v;else P3.cache[sez]={ok:false}}
+  P3.occ=true;const sez=P3.sez,k=P3.scelta;
+  try{const j=await P3.cfg.carica(sez,P3.scelta);const v=j&&j.v?j.v:j;if(v&&v.ok!==undefined){if(k===P3.scelta)P3.cache[sez]=v}else P3.cache[sez]={ok:false}}
   catch(e){P3.cache[sez]={ok:false}}
-  P3.occ=false;P3.disegna()},
+  P3.occ=false;
+  const w=P3.cache[sez];
+  if(P3.avvio&&w&&w.ok&&!(P3.cfg.attesa&&P3.cfg.attesa())){P3.avvio=false;if(w.salvato&&!w.vuoto&&!P3.scelta&&!P3.elenco&&P3.cfg.elenco)P3.apriElenco()}
+  P3.disegna()},
  collegato(){const v=P3.cache[P3.sez];return !!(v&&v.ok&&v.collegato&&!v.salvato)},
  /* voce: «guida», «mostra i tempi», «apri telemetria» (solo se la schermata e' aperta) */
  voce(cm){

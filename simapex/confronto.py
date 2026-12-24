@@ -88,6 +88,9 @@ def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto=
         # e1: giro sporco e perche' (dal registro), cosi' anche il telefono fuori casa sa quali giri non contano
         for r in registro or []:
             if r.get("auto") == auto and r.get("pista") == pista and r.get("tempo_ms") == out[-1]["tempo_ms"] and abs((r.get("ts") or 0) - ts) <= 20:
+                ty = report.TIPI.get(r.get("sess"))
+                if ty:
+                    out[-1]["ty"] = ty
                 if not vista_pista.pulito(r):
                     out[-1]["sp"] = 1
                     mo = vista_pista.motivo(r, (pista_c or {}).get("curve"))

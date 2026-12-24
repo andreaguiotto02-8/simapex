@@ -9,10 +9,10 @@ const ppDP=ms=>(ms>=0?"+":"-")+(Math.abs(ms)/1000).toFixed(3);
 function ppGiorno(ts){const d=new Date(ts*1000),o=new Date(),g=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(),n=Math.round((g(o)-g(d))/864e5);
  return n<=0?"oggi":n===1?"ieri":n<7?["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"][d.getDay()]:d.getDate()+"/"+(d.getMonth()+1)}
 const ppBello=s=>(typeof ConfrontoSX!=="undefined"?ConfrontoSX.bello(s):String(s||""));
-function ppCalcola(dati,riga,sez){
- const tutti=(dati.giri||[]).slice().sort((a,b)=>a.ts-b.ts),ult=tutti[tutti.length-1];if(!ult)return null;
- const sess=tutti.filter(g=>g.s===ult.s),pul=g=>!g.sp,ok=sess.filter(pul),min=a=>a.length?a.reduce((m,g)=>g.tempo_ms<m.tempo_ms?g:m):null,mig=min(ok);
- const bar={sx:ppBello(riga.pista)+" · "+ppGiorno(ult.ts),dx:"",tempo:""},base={ok:true,collegato:false,salvato:true,barra:bar};
+function ppCalcola(dati,riga,sez,sel){
+ const tutti=(dati.giri||[]).slice().sort((a,b)=>a.ts-b.ts),ult0=tutti[tutti.length-1];if(!ult0)return null;
+ const sS=sel!=null&&tutti.some(g=>g.s===sel)?sel:ult0.s,sess=tutti.filter(g=>g.s===sS),ult=sess[sess.length-1],pul=g=>!g.sp,ok=sess.filter(pul),min=a=>a.length?a.reduce((m,g)=>g.tempo_ms<m.tempo_ms?g:m):null,mig=min(ok);
+ const tyP=(sess.find(g=>g.ty)||{}).ty||"",bar={sx:ppBello(riga.pista)+" · "+ppGiorno(ult.ts)+(tyP?", "+(tyP==="prove libere"?"prove":tyP):""),dx:"",tempo:""},base={ok:true,collegato:false,salvato:true,barra:bar};
  const ic=(g,v)=>g.sp?"sporco":v?"veloce":"pulito";
  if(sez==="tempi"){
   const mS=[0,1,2].map(k=>{const v=ok.filter(g=>g.sx).map(g=>g.sx[k]);return v.length?Math.min(...v):null});let haS=false;
@@ -20,9 +20,9 @@ function ppCalcola(dati,riga,sez){
    if(g.sx){haS=true;r.s=g.sx.map(ppTS);r.s_viola=g.sx.map((x,k)=>!!(pul(g)&&mS[k]!=null&&x===mS[k]))}return r}).reverse().slice(0,40);
   return Object.assign(base,{tempi:{giri,ha_settori:haS}})}
  if(sez==="telemetria"){
-  const tr=g=>g&&g.v&&g.v.length?g:null,u=tr(ult);if(!u)return Object.assign(base,{tel:{ok:false}});
-  const rif=tr(tutti.filter(pul).filter(g=>g!==ult&&g.k!==ult.k).reduce((m,g)=>!m||g.tempo_ms<m.tempo_ms?g:m,null));
-  const div=ult.sx&&ult.t&&ult.t.length>3?[ult.sx[0],ult.sx[0]+ult.sx[1]].map(c=>{const i=ult.t.findIndex(x=>x>=c);return i<0?null:i/(ult.t.length-1)}):null;
+  const tr=g=>g&&g.v&&g.v.length?g:null,u=tr(sess.slice().reverse().find(g=>g.v&&g.v.length));if(!u)return Object.assign(base,{tel:{ok:false}});
+  const rif=tr(tutti.filter(pul).filter(g=>g!==u&&g.k!==u.k).reduce((m,g)=>!m||g.tempo_ms<m.tempo_ms?g:m,null));
+  const div=u.sx&&u.t&&u.t.length>3?[u.sx[0],u.sx[0]+u.sx[1]].map(c=>{const i=u.t.findIndex(x=>x>=c);return i<0?null:i/(u.t.length-1)}):null;
   const tel={ok:true,ultimo:{v:u.v,tempo:ppTP(u.tempo_ms)},rif:rif?{v:rif.v,tempo:ppTP(rif.tempo_ms)}:null,nome_rif:"Il tuo migliore",div:div&&div[0]!=null&&div[1]!=null?div:null,diff:[]};
   if(rif)tel.diff.push({k:"Differenza",txt:ppDP(u.tempo_ms-rif.tempo_ms),segno:u.tempo_ms<rif.tempo_ms?"meglio":u.tempo_ms>rif.tempo_ms?"peggio":"pari"});
   return Object.assign(base,{tel})}
@@ -31,25 +31,42 @@ function ppCalcola(dati,riga,sez){
 async function ppObiettivo(){
  if(Date.now()-PIPC.obiT<60000)return;PIPC.obiT=Date.now();
  try{const j=await api("/api/debriefing");PIPC.obi=j&&j.debrief&&j.debrief.obiettivo&&j.debrief.obiettivo.testo?String(j.debrief.obiettivo.testo):""}catch(e){}}
-async function ppSalvata(sez){
- const G=GSEL||(ST&&ST.gioco)||"Le Mans Ultimate",vuoto=t=>({ok:true,salvato:true,vuoto:t,barra:{sx:"Pista"}});
- if(!PIPC.idx||Date.now()-PIPC.idxT>30000){
+const ppVuoto=t=>({ok:true,salvato:true,vuoto:t,barra:{sx:"Pista"}});
+/* indice delle piste del gioco scelto: occupato (gioco acceso) = si tiene l'ultimo letto */
+async function ppIndice(){
+ const G=GSEL||(ST&&ST.gioco)||"Le Mans Ultimate";
+ if(!PIPC.idx||PIPC.g!==G||Date.now()-PIPC.idxT>30000){
   const j=await api("/api/confronto/indice?g="+encodeURIComponent(G));
-  if(j&&j.occupato){if(!PIPC.idx)return{ok:false}}else{PIPC.idx=j&&Array.isArray(j.piste)?j.piste:[];PIPC.idxT=Date.now()}}
- const riga=PIPC.idx.slice().sort((a,b)=>(b.ultimo_ts||0)-(a.ultimo_ts||0))[0];
- if(!riga)return vuoto("Ancora nessuna sessione salvata di "+G+".<br><small>Compare dopo la prima sessione.</small>");
+  if(j&&j.occupato){if(!PIPC.idx||PIPC.g!==G)return null}else{PIPC.idx=j&&Array.isArray(j.piste)?j.piste:[];PIPC.idxT=Date.now();PIPC.g=G}}
+ return PIPC.idx}
+async function ppDati(riga){
  let c=PIPC.gc[riga.file];
  if(!c||c.ts!==riga.ultimo_ts){
   const d=await api("/api/confronto/giri?auto="+encodeURIComponent(riga.auto)+"&pista="+encodeURIComponent(riga.pista));
-  if(d&&d.occupato)return c?ppCalcola(c.d,riga,sez)||vuoto("Ancora nessun giro salvato."):{ok:false};
-  if(!d||!Array.isArray(d.giri)||!d.giri.length)return vuoto("Ancora nessun giro salvato.");
+  if(d&&d.occupato)return c?c.d:null;
+  if(!d||!Array.isArray(d.giri)||!d.giri.length)return null;
   c=PIPC.gc[riga.file]={d,ts:riga.ultimo_ts}}
+ return c.d}
+async function ppSalvata(sez,sc){
+ const G=GSEL||(ST&&ST.gioco)||"Le Mans Ultimate",idx=await ppIndice();
+ if(!idx)return{ok:false};
+ const riga=sc?idx.find(x=>x.file===sc.file):idx.slice().sort((a,b)=>(b.ultimo_ts||0)-(a.ultimo_ts||0))[0];
+ if(sc&&!riga)return ppVuoto("Questa sessione non c’è più.<br><small>Toccala in alto e scegline un’altra.</small>");
+ if(!riga)return ppVuoto("Ancora nessuna sessione salvata di "+G+".<br><small>Compare dopo la prima sessione.</small>");
+ const d=await ppDati(riga);
+ if(!d)return PIPC.gc[riga.file]?{ok:false}:ppVuoto("Ancora nessun giro salvato.");
  await ppObiettivo();
- return ppCalcola(c.d,riga,sez)||vuoto("Ancora nessun giro salvato.")}
-async function ppCarica(sez){
- try{const j=await api("/api/m/inpista?minuti="+(typeof SF!=="undefined"?SF.min:60)+"&sez="+sez),v=j&&j.v;
+ return ppCalcola(d,riga,sez,sc&&sc.s)||ppVuoto("Ancora nessun giro salvato.")}
+async function ppCarica(sez,sc){
+ if(!sc){try{const j=await api("/api/m/inpista?minuti="+(typeof SF!=="undefined"?SF.min:60)+"&sez="+sez),v=j&&j.v;
   if(v&&v.ok&&v.collegato){const m=/(\d+:\d\d(?::\d\d)?)\s*$/.exec((v.barra&&v.barra.dx)||"");if(v.barra&&m)v.barra.tempo=m[1];
-   if(v.guida&&j.etichetta&&j.in_pista)v.guida.run=j.etichetta+(j.prossimo?" · "+String(j.prossimo).replace(/^Run \d+:\s*/,""):"");return v}}catch(e){}
- try{return await ppSalvata(sez)}catch(e){return{ok:false}}}
-P3.monta($("p3Vista"),{ogni:1000,alto:true,attivo:()=>schermo==="inpista",carica:ppCarica,menu:()=>{}});
+   if(v.guida&&j.etichetta&&j.in_pista)v.guida.run=j.etichetta+(j.prossimo?" · "+String(j.prossimo).replace(/^Run \d+:\s*/,""):"");return v}}catch(e){}}
+ try{return await ppSalvata(sez,sc)}catch(e){return{ok:false}}}
+/* f01: elenco delle sessioni salvate del gioco scelto, dalla piu' recente. Gioco acceso: si vede l'ultimo elenco letto, altrimenti «Sei in pista» (non pesa sul gioco). */
+async function ppElenco(){
+ try{const idx=await ppIndice();if(!idx)return{stato:"occupato"};
+  const A=await Promise.all(idx.map(async x=>{const d=await ppDati(x);return d?P3.sessioni(d,x,ppBello):[]}));
+  if(!A.some(a=>a.length)&&idx.length)return{stato:"occupato"};
+  return{stato:"ok",righe:[].concat(...A).sort((a,b)=>b.ts-a.ts).slice(0,60)}}catch(e){return{stato:"errore"}}}
+P3.monta($("p3Vista"),{ogni:1000,alto:true,attivo:()=>schermo==="inpista",carica:ppCarica,elenco:ppElenco,vivo:()=>!!(ST&&ST.collegato)});
 function disegnaPista(){P3.disegna();P3.tick()}
