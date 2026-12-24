@@ -136,12 +136,23 @@ nav.barra .tab .badge{position:absolute;top:4px;left:calc(50% + 6px)}.badge.n::a
 .sgg{border-top:1px solid var(--line);padding:2px 0}.sgg:first-of-type{border-top:0}.sgx{font-size:13px;margin:-2px 0 4px;font-variant-numeric:tabular-nums}
 .gtR{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gtR label{display:flex;flex-direction:column;font-size:.85em;min-width:0}.gtR input,.gtR select{width:100%;min-width:0;box-sizing:border-box;font-size:16px}.gtT{display:grid;grid-template-columns:auto 1fr;gap:4px 10px}.gtB{display:flex;gap:8px}.gtB button{flex:1}.gtL{padding-left:1.1em}
 /* c01: In pista a schermo pieno (Guida, Tempi, Telemetria) quando il gioco e' collegato; telefono girato = stessa vista, disposta in orizzontale */
+/* e1: rotellina in alto a destra, Pista dentro il menu a 4 voci, uguale in verticale e in orizzontale */
+button.rot{position:relative;flex:none;min-width:48px;min-height:48px;padding:0;border:0;background:transparent;color:var(--mu);display:flex;align-items:center;justify-content:center;border-radius:12px;margin-right:-8px}
+button.rot svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+button.rot[aria-current="page"]{color:var(--ac)}button.rot .punto,button.rot .badge{position:absolute;top:8px;right:8px}
+#s-pista #p3Vista .p3{min-height:calc(100dvh - 230px)}
+@media (orientation:landscape) and (max-height:520px){
+ header.top{display:flex;align-items:center;gap:8px;padding-top:calc(2px + env(safe-area-inset-top));padding-bottom:2px}
+ .testa{display:contents}.testa h1,#sub{display:none}button.ind{order:1;min-height:40px}.gsel{order:2;flex:1;margin:0;max-width:none}.gsel button{min-height:36px}.pill{order:3}button.rot{order:4;min-height:40px}
+ nav.barra .tab{min-height:44px;flex-direction:row;gap:8px;max-width:none}
+ main{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+ #s-pista #p3Vista .p3{min-height:calc(100dvh - 110px)}}
 body.p3on header.top,body.p3on nav.barra,body.p3on #msg,body.p3on #sub,body.p3on .fasiT{display:none!important}
 body.p3on main{max-width:none;padding:0}
 body.p3on #p3Vista{height:100dvh}
 #p3Vista .p3{min-height:70dvh}body.p3on #p3Vista .p3{height:100dvh;min-height:0}
 </style></head><body>
-<header class="top"><div class="testa"><button class="ind" id="indietro" aria-label="Indietro" hidden>←</button><h1 id="titolo">Home</h1><span class="pill" id="col" hidden></span></div>
+<header class="top"><div class="testa"><button class="ind" id="indietro" aria-label="Indietro" hidden>←</button><h1 id="titolo">Pista</h1><span class="pill" id="col" hidden></span><button class="rot" id="rotellina" aria-label="Impostazioni" data-u="rotellina"></button></div>
 <div class="gsel" id="gsel" role="group" aria-label="Gioco: tutto quello che vedi è di questo gioco"><button data-g="Le Mans Ultimate" aria-pressed="false">LMU</button><button data-g="ACC" aria-pressed="false">ACC</button><button data-g="F1 25" aria-pressed="false">F1 25</button></div></header>
 <main id="corpo"><p class="sub" id="sub"></p><div id="msg"></div><div id="sezioni"></div></main>
 <nav class="barra" id="barra" aria-label="Sezioni"></nav>
@@ -187,9 +198,9 @@ body.p3on #p3Vista{height:100dvh}
 </script>
 <script>
 "use strict";
-const VER='1.1.0',PCV='__VERSIONE__';
+const VER='1.1.1',PCV='__VERSIONE__';
 /* Novità: si leggono da Altro › Novità (pallino sulla voce Altro), mai sopra la Home. */
-const NOVITA=['1.1.0: Mentre guidi Simapex non cambia più schermata da solo: la cambi solo tu.','1.1.0: In pista: tre schermate Guida, Tempi e Telemetria, anche sul telefono girato.','1.1.0: Le prove ora si controllano da sole mentre giochi; le poche domande arrivano nella Centrale.','1.1.0: Simapex ora legge tutti i dati dei giochi: settori, limiti della pista e molto altro.','1.1.0: Corretti gli avvisi della benzina e i Run sbagliati visti nella sessione del 22/12.','1.0.1: Richieste: ora la lista delle prove può avere fino a 10 voci (prima 5), in ordine di importanza.','1.0.0: Squadra nuova. L’ingegnere ora parla in fretta e non ti disturba: avvisi scelti da un solo posto, mai in frenata o in curva, risposte subito.','1.0.0: Sessione in 3 passi: Prima (foglio di lavoro), In pista (secondo schermo, il telefono fa da telecomando) e Dopo (3 punti: cosa è andato bene, l’errore, l’obiettivo).','1.0.0: Progressi a 5 gradini con 5 punteggi, un solo obiettivo per sessione e un ingegnere di setup che dopo la sessione propone 1-2 modifiche col perché.','1.0.0: Calendario che si adatta (lezioni e gare, allenamenti intorno) e Garage con campo visivo per LMU, ACC e F1 25, guida del volante G29 e storico dei setup.','Sessioni di gioco (Altro › Sessioni di gioco, o dai Tempi): ogni sessione, dall’apertura del gioco a una pausa lunga, è una riga; aprendola vedi i giri divisi per stint (dall’uscita dai box al rientro), con settori, benzina, gomme e il migliore dello stint. Accanto al tempo la scritta «sporco» dice che il gioco ha annullato il giro (limiti pista o altro). Non cambia come si contano i giri: i record restano gli stessi.','Guida nei menu (Altro › Guida nei menu, a casa con il PC acceso): dove cliccare per entrare nella gara del tuo campionato, con l’auto e il setup giusti; «Cosa devo fare?» fa guardare lo schermo al PC una volta e ti dice dove cliccare (non clicca niente, mai mentre guidi, l’immagine non si salva); risposte su come si usa Simapex. Dopo la gara il riassunto dice cosa cambiare la prossima volta.','L’ingegnere tutor (sul PC, a voce): «parla meno» / «parla di più», giudizi sulle sue frasi, tempi della sessione, regolazioni da dentro l’auto, memoria di cosa avevi detto l’altra volta e pagina «L’ingegnere migliora».','Prima e dopo la gara (Altro › Prima e dopo la gara): il giro guidato di ogni pista che hai guidato (curva per curva, dove frenare, che marcia, punti di riferimento), come è andata l’ultima sessione in 30 secondi e un obiettivo di tempo realistico per ogni pista e auto, con i progressi. Sul PC puoi anche ascoltarli a voce.','Benzina giusta per ogni gara: nel Calendario, aprendo una gara di Le Mans Ultimate, trovi «Benzina per la gara» (quanti giri, quanti litri, se serve una sosta) calcolata sui tuoi giri veri su quella pista. In Carriera «Oggi ti consiglio» prepara la pista della prossima gara in calendario. Nella scheda di un’auto «dove perdi» dice la curva col numero della mappa.','Prima di uscire dai box in Le Mans Ultimate (anche la prima volta su quell’auto e quella pista) «Setup ai box» ti dice quale setup caricare (uno tuo salvato per quella pista, altrimenti il setup di base del gioco) e da 3 a 6 modifiche per il tipo di circuito, nell’ordine del menu, con il motivo. Mette l’auto stabile e guidabile, non cerca il tempo. In Calendario ogni gara di Le Mans Ultimate ha il suo «Setup consigliato».',
+const NOVITA=['1.1.1: Il telefono ha un menu solo, con quattro voci: Pista, Sessione, Calendario e Garage. Le impostazioni sono nella rotellina in alto.','1.1.1: Pista mostra l’ultima sessione salvata anche a gioco spento; quando il gioco parte, la stessa schermata si riempie coi numeri in diretta.','1.1.0: Mentre guidi Simapex non cambia più schermata da solo: la cambi solo tu.','1.1.0: In pista: tre schermate Guida, Tempi e Telemetria, anche sul telefono girato.','1.1.0: Le prove ora si controllano da sole mentre giochi; le poche domande arrivano nella Centrale.','1.1.0: Simapex ora legge tutti i dati dei giochi: settori, limiti della pista e molto altro.','1.1.0: Corretti gli avvisi della benzina e i Run sbagliati visti nella sessione del 22/12.','1.0.1: Richieste: ora la lista delle prove può avere fino a 10 voci (prima 5), in ordine di importanza.','1.0.0: Squadra nuova. L’ingegnere ora parla in fretta e non ti disturba: avvisi scelti da un solo posto, mai in frenata o in curva, risposte subito.','1.0.0: Sessione in 3 passi: Prima (foglio di lavoro), In pista (secondo schermo, il telefono fa da telecomando) e Dopo (3 punti: cosa è andato bene, l’errore, l’obiettivo).','1.0.0: Progressi a 5 gradini con 5 punteggi, un solo obiettivo per sessione e un ingegnere di setup che dopo la sessione propone 1-2 modifiche col perché.','1.0.0: Calendario che si adatta (lezioni e gare, allenamenti intorno) e Garage con campo visivo per LMU, ACC e F1 25, guida del volante G29 e storico dei setup.','Sessioni di gioco (Altro › Sessioni di gioco, o dai Tempi): ogni sessione, dall’apertura del gioco a una pausa lunga, è una riga; aprendola vedi i giri divisi per stint (dall’uscita dai box al rientro), con settori, benzina, gomme e il migliore dello stint. Accanto al tempo la scritta «sporco» dice che il gioco ha annullato il giro (limiti pista o altro). Non cambia come si contano i giri: i record restano gli stessi.','Guida nei menu (Altro › Guida nei menu, a casa con il PC acceso): dove cliccare per entrare nella gara del tuo campionato, con l’auto e il setup giusti; «Cosa devo fare?» fa guardare lo schermo al PC una volta e ti dice dove cliccare (non clicca niente, mai mentre guidi, l’immagine non si salva); risposte su come si usa Simapex. Dopo la gara il riassunto dice cosa cambiare la prossima volta.','L’ingegnere tutor (sul PC, a voce): «parla meno» / «parla di più», giudizi sulle sue frasi, tempi della sessione, regolazioni da dentro l’auto, memoria di cosa avevi detto l’altra volta e pagina «L’ingegnere migliora».','Prima e dopo la gara (Altro › Prima e dopo la gara): il giro guidato di ogni pista che hai guidato (curva per curva, dove frenare, che marcia, punti di riferimento), come è andata l’ultima sessione in 30 secondi e un obiettivo di tempo realistico per ogni pista e auto, con i progressi. Sul PC puoi anche ascoltarli a voce.','Benzina giusta per ogni gara: nel Calendario, aprendo una gara di Le Mans Ultimate, trovi «Benzina per la gara» (quanti giri, quanti litri, se serve una sosta) calcolata sui tuoi giri veri su quella pista. In Carriera «Oggi ti consiglio» prepara la pista della prossima gara in calendario. Nella scheda di un’auto «dove perdi» dice la curva col numero della mappa.','Prima di uscire dai box in Le Mans Ultimate (anche la prima volta su quell’auto e quella pista) «Setup ai box» ti dice quale setup caricare (uno tuo salvato per quella pista, altrimenti il setup di base del gioco) e da 3 a 6 modifiche per il tipo di circuito, nell’ordine del menu, con il motivo. Mette l’auto stabile e guidabile, non cerca il tempo. In Calendario ogni gara di Le Mans Ultimate ha il suo «Setup consigliato».',
  'Le gare a cui sei iscritto vanno da sole nel tuo Google Calendar (ora italiana, pista, programma, link) e si aggiornano se SimGrid cambia orario. Si collega una volta sola dal PC, in Calendario › «Le mie gare nel Google Calendar». Il PC deve essere acceso a casa per aggiornarlo.','Gare condivise ancora più semplici: condividi una gara SimGrid da Condividi › Simapex anche fuori casa e arriva al PC subito, senza fare altro (non serve nessuna chiave nuova). Se il PC è spento la gara aspetta e parte quando lo accendi; qui vedi «✓ Aggiunta» appena il PC l’ha letta. Le gare già in attesa partono da sole.','Calendario rifatto: data in italiano, pista in grande, campionato sotto; tocca una gara per vedere auto, programma (prove, qualifica, gara) e il link SimGrid. Gare online più chiare: in alto «Le tue gare», poi «Ti consiglio» (al massimo 3, con il perché, solo gare a cui fai in tempo a iscriverti), le altre chiuse in «Tutte le altre gare». Niente più tasto «Aggiungi al mio calendario».','Lezioni col coach: dopo una lezione registrata dal PC («Registra lezione» accanto a Silenzioso), in Altro › Lezioni col coach trovi il riassunto: consigli per giro e curva, errori che tornano, esercizi. L’audio e la trascrizione restano sul PC. Avvisa il coach che registri.','Corretto: spegnendo «Silenzioso» il PC torna a Simapex (prima restava fermo sul cruscotto). Il tasto in alto a destra del cruscotto ora si vede bene e si chiama «✕ Torna a Simapex» (anche il tasto Esc). Condividere una gara non cambia più lo schermo del PC.','Condividi › Simapex più semplice: dopo la condivisione vedi subito se la gara è arrivata, senza campo da riempire. Non serve nessuna chiave: a casa la gara va dritta al PC; fuori casa aspetta e parte quando tocchi «Comanda il PC». Accettati anche i link di SimGrid con il nome dopo il numero.','Gare SimGrid dal tuo telefono: sulla pagina di una gara in SimGrid (sito o app) tocca Condividi › Simapex, oppure incolla il link in Calendario. Simapex legge tutte le gare del campionato (pista, giorno, ora italiana), le segna «Iscritto» e le mette in Calendario e Prossima gara. Ogni gara ha «Aggiungi al mio calendario» (Google Calendar). In Gare online ogni tanto compaiono 2-3 gare adatte a te. Il vecchio «Collega SimGrid» non c’è più: SimGrid non dà più quel link.','Cruscotto di guida personalizzabile: sul PC (Mentre guidi › Personalizza cruscotto) scegli cosa vedere e dove metterlo, con anteprima. Da qui, a casa, scegli la versione («Gara», «Prove», «Qualifica» o le tue), la grandezza dei numeri e i colori (Altro › Cruscotto di guida), oppure «Torna come prima». Un cruscotto per ogni gioco.','Collega SimGrid: incolli una volta il link del tuo calendario SimGrid (Altro › Impostazioni, con il PC acceso a casa) e tutte le gare a cui ti iscrivi, di tutti i giochi, compaiono da sole nel Calendario e in «Prossima gara». Niente password, il link resta solo sul PC.','Gare online anche per Le Mans Ultimate e F1 25: scegli il gioco e vedi le gare dei prossimi giorni, con pista, classe e ora italiana. Le prendo dal calendario pubblico di SimGrid; dove non c’è niente lo scrivo chiaro, senza inventare gare.','Le Mans Ultimate: accanto al giro migliore di ogni auto vedi a che livello sei rispetto ai tempi di una community di piloti (una percentuale e una parola, come «Alien» o «Competitive»). Nuova pagina «Tempi community» in Altro per consultare le fasce, anche senza rete.','Sul PC c’è il tasto «🔇 Silenzioso»: solo cruscotto e registrazione dei dati, niente voce né consigli.','Mappa della pista con i numeri delle curve (1, 2, 3... dalla partenza); «Dove perdi di più» dice vicino a quale curva. L’ingegnere usa gli stessi numeri.','Corretto «Comanda il PC»: il telefono ora trova il PC anche quando cambia indirizzo nella rete di casa.','Tempi: scegli una pista e vedi la classifica dei tuoi tempi, dal più veloce: tempo, auto, data, gomma (icona rotonda con la lettera, come in F1) e distacco; il cronometro viola segna il giro più veloce di quell’auto. Tocca un’auto per la sua scheda: giro veloce, passo gara stimato e, in poche parole, dove perdi tempo.','Tempi rifatti, a tre tocchi: Tempi › pista › auto. In alto il tuo migliore col cronometro viola, sotto le sessioni (data, miglior giro, media, giri puliti); tocca una sessione per vedere tutti i giri con la differenza dal migliore, tocca un giro per i settori. «Più recenti» e «Più veloci», ricerca della pista e «Confronta con il tuo migliore». Si legge anche senza rete.','Radio dell’ingegnere più affidabile e che capisce meglio (vedi la Novità sul PC): niente più «radio lenta», ritenta da solo.','Nuova sezione «Allenamento» (Altro › Allenamento): scegli un tema (passo gara, giro veloce, setup, frenata, punto di corda, trazione, freno e acceleratore) e vedi un esercizio di 5-10 minuti con un obiettivo misurabile. Dopo la sessione: cosa è migliorato, cosa lavorare e un solo consiglio. Schede brevi con disegno spiegano le parole della guida. Mentre guidi al PC, l’ingegnere dice una frase breve dopo il giro per aiutarti con l’obiettivo (mai in frenata, mai di fila); si spegne con «consigli spenti».','Gli obiettivi non si facilitano mai da soli: restano impegnativi ma realistici, salgono solo dopo 2 riusciti.','Obiettivi a gradini: partono da ciò che fai davvero (es. «3 giri su 5 con qualche pattinamento») e non chiedono mai zero errori. Se riesci due volte salgono; se non riesci restano uguali (niente sconti: riprova), e durano 5-10 minuti di simulatore.','Tutto dai dati online, anche fuori casa e a PC spento: Sessioni passate (tutte, di tutti i giochi), Gare online, Confronta i giri e Richieste. Nuovo: ruota i disegni dei circuiti (Impostazioni › Rotazione circuiti, o nella scheda della pista), uguale su PC e telefono.','Richieste anche sul telefono (Altro › Richieste, con il numerino): rispondi con un tocco Sì, No o Più tardi, anche fuori casa. In «Confronta i giri» scegli tu 2, 3 o 4 giri qualsiasi, anche di giorni diversi; il cronometro viola segna il giro migliore.',
  'Nuova schermata «Com’è andata»: alla fine di ogni sessione si apre da sola con i progressi, cosa abbiamo concluso, due righe dell’ingegnere e cosa fare la prossima volta. Le trovi tutte in Altro › Sessioni passate, per LMU, ACC e F1 25.',
  'Ingegnere più chiaro: capisce «ripeti» anche detto in altri modi, non taglia più le frasi lunghe, dice «non lo so» invece di inventare e ti dice subito in pista cosa cambiare dal volante (TC, freni).',
@@ -210,7 +221,7 @@ const SUL_PC=/^\/m\/?$/.test(location.pathname);        // servita da Simapex su
 const PUBBLICA='https://andreaguiotto02-8.github.io/simapex/telefono/';
 const PORTA=8766;
 const HASH=new URLSearchParams(location.hash.slice(1));
-const ICONE={home:'<path d="M3 11l9-8 9 8v10H3z"/><path d="M9 21v-6h6v6"/>',altro:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+const ICONE={pista:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5l3.6-3.6M10 2.8h4M12 2.8v3"/>',home:'<path d="M3 11l9-8 9 8v10H3z"/><path d="M9 21v-6h6v6"/>',altro:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
  pc:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
  carriera:'<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>',
  piste:'<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4"/><path d="M10 2h4"/>',
@@ -219,9 +230,9 @@ const ICONE={home:'<path d="M3 11l9-8 9 8v10H3z"/><path d="M9 21v-6h6v6"/>',altr
  giri:'<path d="M3 17c3 0 3-10 8-10s4 8 8 8c3 0 2-8-1-8"/>',crono:'<circle cx="12" cy="14" r="7.5"/><path d="M12 14V9.5M10 2.8h4M12 2.8v3.7M18.2 7.2l1.4-1.4"/>',sessione:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',setupbox:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',imp:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',richieste:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h6"/>',gare:'<path d="M5 21V4"/><path d="M5 4h14v9H5"/><path d="M12 4v9M5 8.5h14"/>'};
 /* MODELLO COMUNE (s01): 5 voci in basso (Sessione, Calendario, Progressi, Garage, Impostazioni); il resto sono schermate con «Indietro».
    Le schermate di prima (Oggi, Tempi, Altro...) stanno in «Archivio» (Impostazioni › Archivio) e funzionano come sempre. */
-const PRINC=['sessione','calendario','carriera','setupbox','imp'];
-const SEZ=PRINC.concat(['home','piste','altro','rot','comanda','collega','calendario','gare','setup','setupbox','setupv','giri','storico','imp','novita','profilo','comeandata','passate','richieste','allena','tcomm','cruscotto','lezioni','prepost','guidam','sessg']).filter((k,i,a)=>a.indexOf(k)===i);
-const TIT={sessione:'Sessione',home:'Oggi',piste:'Tempi',carriera:'Progressi',altro:'Archivio',comanda:'Comanda il PC',collega:'Collega il PC',calendario:'Calendario',gare:'Gare online',
+const PRINC=['pista','sessione','calendario','setupbox'];
+const SEZ=PRINC.concat(['carriera','imp','home','piste','altro','rot','comanda','collega','calendario','gare','setup','setupbox','setupv','giri','storico','imp','novita','profilo','comeandata','passate','richieste','allena','tcomm','cruscotto','lezioni','prepost','guidam','sessg']).filter((k,i,a)=>a.indexOf(k)===i);
+const TIT={pista:'Pista',sessione:'Sessione',home:'Oggi',piste:'Tempi',carriera:'Progressi',altro:'Archivio',comanda:'Comanda il PC',collega:'Collega il PC',calendario:'Calendario',gare:'Gare online',
  setup:'Modifiche al setup',setupbox:'Garage',setupv:'Setup provati',giri:'Confronta i giri',richieste:'Richieste',storico:'Traguardi e sessioni',imp:'Impostazioni',novita:'Novità',profilo:'Profilo pilota',comeandata:'Com’è andata',passate:'Sessioni passate',rot:'Rotazione circuiti',allena:'Allenamento',tcomm:'Tempi community',cruscotto:'Cruscotto di guida',lezioni:'Lezioni col coach',prepost:'Prima e dopo la gara',guidam:'Guida nei menu',sessg:'Sessioni di gioco'};
 const SUB={sessg:'Ogni sessione di gioco con i suoi stint: tocca per vedere i giri.',guidam:'Dove cliccare per entrare in una gara online, e cosa fare se ti perdi nei menu. A casa, con il PC acceso.',prepost:'Giro guidato di ogni pista, riassunto dell’ultima sessione e obiettivi di tempo. A voce usa il PC.',lezioni:'Cosa ha detto il coach, in breve. La registrazione si accende dal PC e resta sul PC.',cruscotto:'Scegli la versione, la grandezza dei numeri e i colori. Per spostare i riquadri usa il PC.',tcomm:'Tempi di riferimento di una community di piloti (Le Mans Ultimate), con le fasce di livello.',allena:'Un tema alla volta: 5-10 minuti di simulatore.',rot:'Gira i disegni come preferisci: vale su PC e telefono.',comeandata:'La sessione appena finita, in breve.',passate:'Tutte le tue sessioni, divise per gioco.',comanda:'Tocca una domanda: l’ingegnere risponde qui e in cuffia.',setupbox:'Tutte le modifiche, in ordine come nel gioco. Spunta quelle fatte.',setup:'«Avanti» legge la modifica dopo. Fatta nel gioco? Tocca «Fatto».',
  giri:'Scegli tu i giri: anche di sessioni e giorni diversi.',richieste:'Una risposta veloce, quando hai un momento.',piste:'Scegli la pista: il tuo migliore è già qui. Anche a PC spento.',
@@ -231,7 +242,7 @@ const SUB={sessg:'Ogni sessione di gioco con i suoi stint: tocca per vedere i gi
 const DAL_PC=s=>s==='comanda'||s==='cruscotto';          // q10: solo il comando parla con il PC; tutto il resto si legge dai dati online, anche fuori casa
 const VECCHIE={box:'comanda',oggi:'home',storico:SUL_PC?'storico':'carriera',cal:'calendario'};  // nomi delle versioni prima della 0.74
 const SUL_PC_SCHERMO={comanda:'setup',setup:'dafare',setupbox:'dafare',carriera:'adesso',giri:'sessioni'};
-let TAB='sessione',BASE='sessione',cfAperto=false,dopoCollega='';
+let TAB='pista',BASE='pista',cfAperto=false,dopoCollega='';
 /* IL GIOCO: uno solo alla volta, scelto dal tasto in alto. Tutto quello che si vede è di quel gioco. */
 const GIOCHI_T=[['Le Mans Ultimate','LMU'],['ACC','ACC'],['F1 25','F1 25']];
 let GIOCO=leggo('sx_gioco',''),ultimoLive='',spinto=false,ultimaMano=0;
@@ -241,7 +252,7 @@ const nomeGioco=g=>(GIOCHI_T.find(x=>x[0]===g)||[g,g])[1];
 function giocoOra(){if(GIOCO)return GIOCO;const c=typeof CONS!=='undefined'&&CONS,t=typeof TEL!=='undefined'&&TEL;
  return(c&&c.ultimo_gioco)||(t&&t.piste&&t.piste[0]&&giocoDi(t.piste[0]))||'Le Mans Ultimate'}
 function disegnaGsel(){const g=giocoOra();document.querySelectorAll('#gsel button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===g?'true':'false'))}
-function scegliGioco(g,da){if(!GIOCHI_T.some(x=>x[0]===g))return;const cambia=g!==giocoOra();GIOCO=g;scrivo('sx_gioco',g);if(cambia){GV.file='';GV.dati=null;GV.sel=[];GV.ris=false;IDX=null;if(TAB==='giri'&&!SUL_PC)setTimeout(()=>disegnaGiri(true),0)}if(da==='mano')ultimaMano=Date.now();disegnaGsel();if(!cambia)return;pvAzzera();
+function scegliGioco(g,da){if(!GIOCHI_T.some(x=>x[0]===g))return;const cambia=g!==giocoOra();GIOCO=g;scrivo('sx_gioco',g);if(cambia){GV.file='';GV.dati=null;GV.sel=[];GV.ris=false;IDX=null;if(TAB==='giri'&&!SUL_PC)setTimeout(()=>disegnaGiri(true),0)}if(da==='mano')ultimaMano=Date.now();disegnaGsel();if(!cambia)return;pvAzzera();if(typeof P3!=='undefined'){P3.cache={};if(TAB==='pista')P3.tick()}
  if(SUL_PC){AD=null;DF=null;dfK=null;VISTA.gioco=g;if(da!=='pc')comanda({gioco:g,aggiorna:1});mostraConsulta();apri(TAB)}else mostraConsulta();if(TAB==='cruscotto'&&typeof disegnaCruscotto==='function')disegnaCruscotto()}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#gsel button');if(b){Uso.tasto('gioco');scegliGioco(b.dataset.g,'mano')}});
 
@@ -251,14 +262,14 @@ function vuoto(ico,frase,cosa,tasto,attr,pieno){return`<div class="vuoto">${svg(
 function struttura(){$('sezioni').innerHTML=SEZ.map(k=>`<section id="s-${k}" hidden></section>`).join('');disegnaBarra();
  $('s-setupbox').addEventListener('change',clicSetupBox);$('s-setupbox').addEventListener('click',e=>{if(e.target.closest('button[data-sbazzera]'))clicSetupBox(e)});
  $('barra').onclick=e=>{const b=e.target.closest('.tab');if(b){Uso.tasto('barra-'+b.dataset.s);vai(b.dataset.s,true)}};
- $('indietro').onclick=()=>{Uso.tasto('indietro');indietro()};
+ $('indietro').onclick=()=>{Uso.tasto('indietro');indietro()};$('rotellina').onclick=()=>{Uso.tasto('rotellina');vai('imp',true)};
  $('s-richieste').addEventListener('click',clicRich);$('s-allena').addEventListener('click',clicAllena);$('s-giri').addEventListener('click',clicGiri);$('s-tcomm').addEventListener('click',clicTcomm);$('s-prepost').addEventListener('change',cambiaPrepostT);$('s-guidam').addEventListener('click',clicGuidaT);$('s-cruscotto').addEventListener('click',clicCru);$('s-tcomm').addEventListener('input',inputTcomm);
  $('corpo').addEventListener('click',clicComune);ConfrontoSX.legaRot($('sezioni'),ridisegnaRot)}
 const novitaNota=()=>typeof CONS!=='undefined'&&CONS&&CONS.nota_giochi&&leggo('sx_nota_g','')!==CONS.nota_giochi?CONS.nota_giochi:'';
 const novitaNuova=()=>leggo('sx_nov','')!==VER||!!novitaNota();
-function disegnaBarra(){const nuova=novitaNuova();
- $('barra').innerHTML=PRINC.map(k=>`<button class="tab" data-s="${k}"${k===BASE?' aria-current="page"':''}>${svg(k)}${TIT[k]}${k==='imp'&&nRich()?'<i class="badge n" data-n="'+nRich()+'" title="Richieste da rispondere"></i>':k==='imp'&&nuova?'<i class="punto" title="Novità da leggere"></i>':''}</button>`).join('')}
-function vai(s,mio){s=VECCHIE[s]||s;if(!SEZ.includes(s))s='sessione';
+function disegnaBarra(){const nuova=novitaNuova();const ro=$('rotellina');if(ro){ro.innerHTML=svg('imp')+(nRich()?'<i class="badge n" data-n="'+nRich()+'" title="Richieste da rispondere"></i>':nuova?'<i class="punto" title="Novità da leggere"></i>':'');if(TAB==='imp')ro.setAttribute('aria-current','page');else ro.removeAttribute('aria-current')}
+ $('barra').innerHTML=PRINC.map(k=>`<button class="tab" data-s="${k}"${k===BASE?' aria-current="page"':''}>${svg(k)}${TIT[k]}</button>`).join('')}
+function vai(s,mio){s=VECCHIE[s]||s;if(!SEZ.includes(s))s='pista';
  if(!SUL_PC&&s==='setup')s='setupbox';            // da internet la lista delle modifiche è «Setup ai box» (stessi dati, anche a PC spento)
  if(!SUL_PC&&DAL_PC(s)){if(fuoriCasa()){informa((s==='cruscotto'?'Il cruscotto di guida':'«Comanda il PC»')+' funziona solo a casa, con il Wi-Fi e Simapex aperto. Tutto il resto lo vedi da qui.');return}if(apriPc(''))return;dopoCollega=s;s='collega'}
  if(SUL_PC&&s==='collega')s='comanda';
@@ -266,13 +277,13 @@ function vai(s,mio){s=VECCHIE[s]||s;if(!SEZ.includes(s))s='sessione';
  if(cfAperto||s==='piste'){cfAperto=false;TAB=s;disegnaPiste()}
  TAB=s;if(PRINC.includes(s))BASE=s;
  SEZ.forEach(k=>$('s-'+k).hidden=k!==s);testa();if(mio)avviso('');disegnaBarra();window.scrollTo(0,0);Uso.schermata(s);
- if(s==='sessione')disegnaSessioneT();else if(s==='altro')disegnaAltro();else if(s==='profilo')disegnaProfilo();else if(s==='novita')disegnaNovita();else if(s==='imp')disegnaImp();else if(s==='collega')disegnaCollega();else if(s==='home')disegnaHome();else if(s==='setupbox')disegnaSetupBox();else if(s==='comeandata')disegnaComeAndata();else if(s==='passate')disegnaPassate();else if(s==='lezioni')caricaLezioni();else if(s==='allena')disegnaAllena();else if(s==='tcomm')disegnaTcomm();else if(s==='prepost')disegnaPrepostT();else if(s==='guidam')disegnaGuidaT();else if(s==='sessg')disegnaSessG();else if(s==='cruscotto')disegnaCruscotto();else if(s==='richieste'){disegnaRichieste();if(!SUL_PC)caricaRichieste()}else if(s==='giri'&&!SUL_PC)disegnaGiri(true);else if(s==='gare'&&!SUL_PC)caricaGare();else if(s==='rot')disegnaRot();
+ if(s==='pista')disegnaPista();else if(s==='sessione')disegnaSessioneT();else if(s==='altro')disegnaAltro();else if(s==='profilo')disegnaProfilo();else if(s==='novita')disegnaNovita();else if(s==='imp')disegnaImp();else if(s==='collega')disegnaCollega();else if(s==='home')disegnaHome();else if(s==='setupbox')disegnaSetupBox();else if(s==='comeandata')disegnaComeAndata();else if(s==='passate')disegnaPassate();else if(s==='lezioni')caricaLezioni();else if(s==='allena')disegnaAllena();else if(s==='tcomm')disegnaTcomm();else if(s==='prepost')disegnaPrepostT();else if(s==='guidam')disegnaGuidaT();else if(s==='sessg')disegnaSessG();else if(s==='cruscotto')disegnaCruscotto();else if(s==='richieste'){disegnaRichieste();if(!SUL_PC)caricaRichieste()}else if(s==='giri'&&!SUL_PC)disegnaGiri(true);else if(s==='gare'&&!SUL_PC)caricaGare();else if(s==='rot')disegnaRot();
  if(SUL_PC){apri(s);if(s==='comanda'&&CHIAVE)Uso.inizia('chiedi-ingegnere')}
  if(mio&&SUL_PC&&leggo('sx_segui','')==='1'&&SUL_PC_SCHERMO[s])comanda({schermo:SUL_PC_SCHERMO[s],cruscotto:false})}
 function testa(){const pv=TAB==='piste'&&!cfAperto,sub=cfAperto?'':pv?dovePiste():TAB==='giri'&&GV.file?bello(GV.pista)+(GV.auto?' · '+bello(GV.auto):''):(SUB[TAB]||'');$('titolo').textContent=cfAperto?'Confronto':pv?titoloPiste():TIT[TAB];$('indietro').hidden=!cfAperto&&PRINC.includes(TAB)&&!(TAB==='piste'&&PV.p);$('sub').textContent=sub}
 function indietro(){if(TAB==='sessg'&&SG.id){SG.id=0;disegnaSessG();window.scrollTo(0,0);return}if(TAB==='giri'&&(GV.ris||GV.file)){if(GV.ris)GV.ris=false;else{GV.file='';GV.dati=null;GV.sel=[]}disegnaGiri();testa();window.scrollTo(0,0);return}
  if(cfAperto&&TAB==='piste'){cfAperto=false;disegnaPiste();testa();window.scrollTo(0,0);return}
- if(TAB==='piste'&&PV.p){if(PV.s){PV.s=0;PV.l=''}else if(PV.det)PV.det=false;else if(PV.sv)PV.sv=0;else if(PV.a)PV.a='';else PV.p='';PV.tutte=false;PV.auto='';disegnaPiste();testa();window.scrollTo(0,0);return}vai(BASE===TAB?'sessione':BASE,true)}
+ if(TAB==='piste'&&PV.p){if(PV.s){PV.s=0;PV.l=''}else if(PV.det)PV.det=false;else if(PV.sv)PV.sv=0;else if(PV.a)PV.a='';else PV.p='';PV.tutte=false;PV.auto='';disegnaPiste();testa();window.scrollTo(0,0);return}vai(BASE===TAB?'pista':BASE,true)}
 function metti(el,h){if(el&&el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}
 /* un solo avviso alla volta, sempre con il tasto per risolvere */
 function avviso(t,errore,tasto,attr){$('msg').innerHTML=t?'<div class="'+(errore?'esito':'card')+'">'+t+(tasto?'<button '+attr+'>'+tasto+'</button>':'')+'</div>':''}
@@ -633,14 +644,15 @@ function clicCarriera(e){const x=e.target.closest('button'),C=AD&&AD.carriera;if
 /* --- IMPOSTAZIONI --- */
 let cambiaChiave=false;
 function disegnaImp(){const el=$('s-imp');if(!el)return;
+ const nuovaI=novitaNuova(),rI=`<button class="vriga" data-go="richieste">Richieste<span>${nRich()?'<i class="badge">'+nRich()+'</i> ':''}›</span></button><button class="vriga" data-go="novita">Novità<span>${nuovaI?'<i class="punto"></i> nuove ':''}›</span></button><button class="vriga" data-az="tutorial" data-u="come-funziona">Come funziona<span>›</span></button>${SUL_PC?'<button class="vriga" data-go="comanda">Comanda il PC<span>›</span></button>':''}`;
  if(!SUL_PC){const ha=!!leggo('sx_k','');
-  metti(el,`<button class="vriga" data-go="altro">Archivio<span>le schermate di prima ›</span></button><div class="cg">Chiave dei tuoi dati</div>${ha&&!cambiaChiave?'<div class="card">La chiave è salvata su questo telefono.<button class="largo" style="margin-top:10px" data-az="cambiachiave">Cambia la chiave</button></div>'
+  metti(el,rI+`<button class="vriga" data-go="altro">Archivio<span>le schermate di prima ›</span></button><div class="cg">Chiave dei tuoi dati</div>${ha&&!cambiaChiave?'<div class="card">La chiave è salvata su questo telefono.<button class="largo" style="margin-top:10px" data-az="cambiachiave">Cambia la chiave</button></div>'
    :'<p class="mu" style="margin:0 0 8px">Serve per leggere giri e carriera. Resta solo su questo telefono.</p><input id="k" type="password" placeholder="Incolla qui la chiave" autocomplete="off" aria-label="Chiave" style="margin-bottom:10px"><button id="salva" class="pri largo">Salva la chiave</button>'}
    <div class="cg">Disegni dei circuiti</div><button class="vriga" data-go="rot">Rotazione circuiti<span>›</span></button>
    <div class="cg">PC di casa</div><button class="vriga" data-go="collega">Collega il PC<span>${leggo('sx_pc_k','')?'collegato ':''}›</span></button>`);
   if(!ha)Uso.inizia('chiave');return}
  const segui=leggo('sx_segui','')==='1',su=(si,t,d)=>`<button class="${si?'sel':''}" aria-pressed="${si}" ${d}>${t}</button>`;
- metti(el,`<button class="vriga" data-go="altro">Archivio<span>le schermate di prima ›</span></button><div class="cg">Il PC mostra</div><div class="due">${su(!segui,'Solo il cruscotto','data-segui="0"')}${su(segui,'Quello che apro qui','data-segui="1"')}</div>
+ metti(el,rI+`<button class="vriga" data-go="altro">Archivio<span>le schermate di prima ›</span></button><div class="cg">Il PC mostra</div><div class="due">${su(!segui,'Solo il cruscotto','data-segui="0"')}${su(segui,'Quello che apro qui','data-segui="1"')}</div>
  <div class="cg">Voce dell’ingegnere in cuffia</div><div class="due">${su(VISTA.voce!==false,'Accesa','data-voce="1"')}${su(VISTA.voce===false,'Spenta','data-voce="0"')}</div>
  <p class="mu">Per tenere acceso lo schermo, allunga lo spegnimento automatico nelle impostazioni del telefono.</p>
  <div class="cg">Disegni dei circuiti</div><button class="vriga" data-go="rot">Rotazione circuiti<span>›</span></button>
@@ -711,7 +723,7 @@ function avviaComando(){CHIAVE=HASH.get('t')||leggo('sx_t','');const chiesta=HAS
  creaBox();$('s-setup').onclick=clicSetup;$('s-carriera').onclick=clicCarriera;$('s-imp').onclick=clicImp;
  $('s-carriera').addEventListener('toggle',e=>{const id=e.target.dataset&&e.target.dataset.apri;if(id)e.target.open?aperti.add(id):aperti.delete(id)},true);
   mostraConsulta();
- if(!CHIAVE){vai('sessione');stato(false);avviso('Questo telefono non è abbinato al PC. Sul PC apri Simapex › Impostazioni › Telefono e inquadra il codice.',true,'Riprova','data-az="ricarica"');return}
+ if(!CHIAVE){vai('pista');stato(false);avviso('Questo telefono non è abbinato al PC. Sul PC apri Simapex › Impostazioni › Telefono e inquadra il codice.',true,'Riprova','data-az="ricarica"');return}
  usoAvvia();collega();leggiRot();vai(chiesta||'sessione',!!chiesta);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){collega();apri(TAB)}})}
 
@@ -1028,7 +1040,7 @@ async function rcTasto(c){
  catch(e){rcConferma('Il PC non risponde: serve essere a casa, con Simapex aperto.',false);rcVibra([80,60,80])}}
 function rcMostraLivello(){document.querySelectorAll('#s-sessione .rcL button').forEach(b=>b.classList.toggle('sel',b.dataset.rc===RC.livello))}
 async function rcStato(){
- if(!SUL_PC||TAB!=='sessione'||SESS.fase!=='run'||document.hidden)return;
+ if(!SUL_PC||TAB!=='sessione'||document.hidden)return;
  const e=$('rcSt');if(!e)return;
  try{const j=await api('/api/m/inpista?minuti='+SESS.min);if(!j||!j.ok)throw 0;
   e.innerHTML=esc(j.etichetta)+'<small>'+(j.delta!=null?'Delta '+esc(j.delta)+' · ':'')+(j.benzina&&j.benzina.litri!=null?esc(j.benzina.litri)+' '+esc(j.benzina.unita)+(j.benzina.giri!=null?' ('+esc(String(j.benzina.giri).replace('.',','))+' giri)':''):'')+'</small>';
@@ -1037,11 +1049,55 @@ async function rcStato(){
 setInterval(rcStato,2000);
 /* c01: In pista = Guida, Tempi, Telemetria (pista3.js, lo stesso file del PC). Girando il telefono cambia solo la disposizione, mai la sezione.
    Col gioco collegato si vede SOLO questa vista: un tocco sulla barra in alto (pista e sessione) mostra o nasconde il menu. Nessun timer cambia la sezione. */
+/* e1: PISTA = prima voce del menu, schermata d'apertura, uguale in verticale e in orizzontale.
+   Gioco spento (o fuori casa): l'ultima sessione salvata (pc/giri, simapex-data). Gioco acceso (a casa): la STESSA schermata coi numeri in diretta.
+   Cambia solo con un tocco su Guida / Tempi / Telemetria: mai da sola, mai perché si naviga altrove (a01: il PC non cambia schermo). */
 const P3M={menu:false};
-function p3Aperta(){return TAB==='sessione'&&SESS.fase==='pista'&&SUL_PC}
-function p3Modo(){const on=p3Aperta()&&P3.collegato()&&!P3M.menu;document.body.classList.toggle('p3on',on);return on}
-function p3Monta(){const el=$('p3Vista');if(!el)return;P3.monta(el,{ogni:2000,attivo:p3Aperta,carica:sez=>api('/api/m/inpista?minuti='+SESS.min+'&sez='+sez),menu:()=>{P3M.menu=!P3M.menu;p3Modo()}});p3Modo()}
-setInterval(p3Modo,500);
+function p3Modo(){document.body.classList.remove('p3on');return false}
+const tP=ms=>{ms=Math.round(ms);return Math.floor(ms/60000)+':'+String(Math.floor(ms%60000/1000)).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')};
+const tS=ms=>{ms=Math.round(ms);return ms>=60000?tP(ms):Math.floor(ms/1000)+'.'+String(ms%1000).padStart(3,'0')};
+const dP=ms=>(ms>=0?'+':'-')+(Math.abs(ms)/1000).toFixed(3);
+function giornoP(ts){const d=new Date(ts*1000),o=new Date(),g=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(),n=Math.round((g(o)-g(d))/864e5);
+ return n<=0?'oggi':n===1?'ieri':n<7?['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'][d.getDay()]:d.getDate()+'/'+(d.getMonth()+1)}
+function obiettivoP(){try{const d=JSON.parse(leggo('sx_debrief','null'));return d&&d.obiettivo&&d.obiettivo.testo?String(d.obiettivo.testo):''}catch(e){return''}}
+function pistaCalcola(dati,riga,sez){
+ const tutti=(dati.giri||[]).slice().sort((a,b)=>a.ts-b.ts),ult=tutti[tutti.length-1];if(!ult)return null;
+ const sess=tutti.filter(g=>g.s===ult.s),pul=g=>!g.sp,ok=sess.filter(pul),min=a=>a.length?a.reduce((m,g)=>g.tempo_ms<m.tempo_ms?g:m):null,mig=min(ok);
+ const bar={sx:bello(riga.pista)+' · '+giornoP(ult.ts),dx:'',tempo:''},base={ok:true,collegato:false,salvato:true,barra:bar};
+ const ic=(g,v)=>g.sp?'sporco':v?'veloce':'pulito';
+ if(sez==='tempi'){
+  const mS=[0,1,2].map(k=>{const v=ok.filter(g=>g.sx).map(g=>g.sx[k]);return v.length?Math.min(...v):null});let haS=false;
+  const giri=sess.map((g,i)=>{const r={n:i+1,txt:tP(g.tempo_ms),icona:ic(g,mig&&g===mig),motivo:g.sp?(g.sm||'Giro sporco'):null};
+   if(g.sx){haS=true;r.s=g.sx.map(tS);r.s_viola=g.sx.map((x,k)=>!!(pul(g)&&mS[k]!=null&&x===mS[k]))}return r}).reverse().slice(0,40);
+  return Object.assign(base,{tempi:{giri,ha_settori:haS}})}
+ if(sez==='telemetria'){
+  const tr=g=>g&&g.v&&g.v.length?g:null,u=tr(ult);if(!u)return Object.assign(base,{tel:{ok:false}});
+  const rif=tr(tutti.filter(pul).filter(g=>g!==ult&&g.k!==ult.k).reduce((m,g)=>!m||g.tempo_ms<m.tempo_ms?g:m,null));
+  const div=ult.sx&&ult.t&&ult.t.length>3?[ult.sx[0],ult.sx[0]+ult.sx[1]].map(c=>{const i=ult.t.findIndex(x=>x>=c);return i<0?null:i/(ult.t.length-1)}):null;
+  const tel={ok:true,ultimo:{v:u.v,tempo:tP(u.tempo_ms)},rif:rif?{v:rif.v,tempo:tP(rif.tempo_ms)}:null,nome_rif:'Il tuo migliore',div:div&&div[0]!=null&&div[1]!=null?div:null,diff:[]};
+  if(rif)tel.diff.push({k:'Differenza',txt:dP(u.tempo_ms-rif.tempo_ms),segno:u.tempo_ms<rif.tempo_ms?'meglio':u.tempo_ms>rif.tempo_ms?'peggio':'pari'});
+  return Object.assign(base,{tel})}
+ const obi=obiettivoP();
+ return Object.assign(base,{guida:{migliore:mig?{txt:tP(mig.tempo_ms)}:null,ultimo:{txt:tP(ult.tempo_ms),icona:ic(ult,mig&&ult===mig)},
+  giri:{txt:sess.length+(ok.length!==sess.length?' ('+ok.length+' puliti)':'')},obiettivo:obi||'Dopo qualche giro pulito l’obiettivo compare qui.'}})}
+async function pistaSalvata(sez){
+ const G=giocoOra();
+ if(!SUL_PC&&!leggo('sx_k',''))return{ok:true,salvato:true,vuoto:'Inserisci la chiave in Impostazioni: poi qui vedi l’ultima sessione.',barra:{sx:'Pista'}};
+ if(!IDX)await caricaIndice();
+ if(!IDX)return{ok:false};
+ const riga=IDX.filter(x=>(x.gioco||giocoChiavi(x.auto,x.pista))===G).sort((a,b)=>(b.ultimo_ts||0)-(a.ultimo_ts||0))[0];
+ if(!riga)return{ok:true,salvato:true,vuoto:'Ancora nessuna sessione salvata di '+nomeGioco(G)+'.<br><small>Compare dopo la prima sessione.</small>',barra:{sx:'Pista'}};
+ let d=GCACHE[riga.file];
+ if(!d){try{d=SUL_PC?await api('/api/confronto/giri?auto='+encodeURIComponent(riga.auto)+'&pista='+encodeURIComponent(riga.pista)):await scarica('pc/giri/'+riga.file)}catch(e){return{ok:false}}
+  if(!d||!Array.isArray(d.giri)||!d.giri.length)return{ok:true,salvato:true,vuoto:'Ancora nessun giro salvato.',barra:{sx:'Pista'}};GCACHE[riga.file]=d}
+ return pistaCalcola(d,riga,sez)||{ok:true,salvato:true,vuoto:'Ancora nessun giro salvato.',barra:{sx:'Pista'}}}
+async function pistaCarica(sez){
+ if(SUL_PC){try{const j=await api('/api/m/inpista?minuti='+SESS.min+'&sez='+sez),v=j&&j.v;
+   if(v&&v.ok&&v.collegato){const m=/(\d+:\d\d(?::\d\d)?)\s*$/.exec((v.barra&&v.barra.dx)||'');if(v.barra&&m)v.barra.tempo=m[1];
+    if(v.guida&&j.etichetta&&j.in_pista)v.guida.run=j.etichetta+(j.prossimo?' · '+String(j.prossimo).replace(/^Run \d+:\s*/,''):'');return v}}catch(e){}}
+ return pistaSalvata(sez)}
+function disegnaPista(){const el=$('s-pista');if(!el)return;if(!$('p3Vista'))el.innerHTML='<div id="p3Vista"></div>';
+ P3.monta($('p3Vista'),{ogni:2000,alto:true,attivo:()=>TAB==='pista',carica:pistaCarica})}
 /* s03: Debriefing in 3 punti (Dopo). A casa dal PC, fuori casa la copia dentro pc/prepost.json. Si legge soltanto. */
 function dbSetupT(u){if(!u)return'';
  const m=u.modifiche||[],h=u.storico||[];
@@ -1058,17 +1114,15 @@ function debriefHtmlT(d){
  <div class="dbPT"><span class="dbKT">Le tue segnalazioni</span>${seg.length?'<ul>'+seg.map(x=>'<li>'+sE(x.testo)+'</li>').join('')+'</ul>':'<p class="mu">Nessuna segnalazione in questa sessione.</p>'}</div>
  <p class="mu" style="margin:6px 0 0">Sessione segnata come fatta.</p></div>`}
 function sessioneHtmlT(){
- const fasi=['prima','pista','dopo','run'],nomi={prima:'Prima',pista:'In pista',dopo:'Dopo',run:'Run'};
- let h='<div class="fasiT" role="tablist" aria-label="Fase della sessione">'+fasi.map(k=>`<button data-sfase="${k}" role="tab" aria-selected="${SESS.fase===k}" class="${SESS.fase===k?'sel':''}">${nomi[k]}</button>`).join('')+'</div>';
- if(SESS.fase==='prima'){
-  if(SESS.data)h+=`<div class="card">Allenamento del calendario: <b>${sE(SESS.data)}</b> <button class="bg" data-pfoggi="1">Foglio di oggi</button></div>`;
-  h+='<div class="card"><b>Quanto tempo hai?</b><div class="tre">'+[30,60,90].map(m=>`<button data-smin="${m}" aria-pressed="${SESS.min===m}" class="${SESS.min===m?'sel':''}">${m} minuti</button>`).join('')+'</div></div>';
-  h+=SESS.d?foglioHtmlT(SESS.d):'<p class="mu">Preparo il foglio…</p>'}
- else if(SESS.fase==='pista'){
-  h+=SUL_PC?'<div id="p3Vista"></div>':'<div class="card"><b>In pista</b><p class="mu">Guida, Tempi e Telemetria in diretta funzionano a casa, con il Wi-Fi di casa e Simapex aperto sul PC.</p></div>'}
- else if(SESS.fase==='run'){
-  h+=telecomandoHtml()}
- else h+=debriefHtmlT(SESS.db)+`<div class="card"><b>Dopo</b><p class="mu">Com'è andata, cosa cambiare e i progressi.</p></div><button class="vriga" data-go="comeandata">Com'è andata<span>›</span></button><button class="vriga" data-go="prepost">Prima e dopo la gara<span>›</span></button><button class="vriga" data-go="sessg">Sessioni di gioco<span>›</span></button><button class="vriga" data-go="setupbox">Setup ai box (Garage)<span>›</span></button><button class="vriga" data-go="giri">Confronta i giri<span>›</span></button>`;
+ /* e1: una pagina sola (niente tasti Prima / In pista / Dopo / Run): foglio, telecomando a casa, debriefing, poi le altre schermate */
+ let h='';
+ if(SESS.data)h+=`<div class="card">Allenamento del calendario: <b>${sE(SESS.data)}</b> <button class="bg" data-pfoggi="1">Foglio di oggi</button></div>`;
+ h+='<div class="card"><b>Prima · quanto tempo hai?</b><div class="tre">'+[30,60,90].map(m=>`<button data-smin="${m}" aria-pressed="${SESS.min===m}" class="${SESS.min===m?'sel':''}">${m} minuti</button>`).join('')+'</div></div>';
+ h+=SESS.d?foglioHtmlT(SESS.d):'<p class="mu">Preparo il foglio…</p>';
+ if(SUL_PC)h+='<div class="cg">Telecomando</div>'+telecomandoHtml();
+ h+='<div class="cg">Dopo</div>'+debriefHtmlT(SESS.db);
+ const r=(go,t,x)=>`<button class="vriga" data-go="${go}">${t}<span>${x||''}›</span></button>`;
+ h+='<div class="cg">Progressi e archivio</div>'+r('carriera','Progressi','livello, traguardi, ultime sessioni ')+r('comeandata','Com’è andata')+r('prepost','Prima e dopo la gara')+r('sessg','Sessioni di gioco','stint e giri ')+r('passate','Sessioni passate')+r('giri','Confronta i giri')+r('allena','Allenamento')+r('lezioni','Lezioni col coach')+r('piste','Tempi','piste e giri migliori ')+r('altro','Archivio','tutte le altre schermate ');
  return h}
 async function debriefCaricaT(){
  const el=$('s-sessione');let d=null;
@@ -1076,10 +1130,9 @@ async function debriefCaricaT(){
   else if(leggo('sx_k','')){const n=await scarica('pc/prepost.json');d=n&&n.riassunto&&n.riassunto.debrief||null;if(d)segnoDopoLetto()}
   if(d)scrivo('sx_debrief',JSON.stringify(d));else d=JSON.parse(leggo('sx_debrief','null'))}
  catch(e){try{d=JSON.parse(leggo('sx_debrief','null'))}catch(x){d=null}}
- if(SESS.fase!=='dopo')return;SESS.db=d;metti(el,sessioneHtmlT())}
-async function disegnaSessioneT(){const el=$('s-sessione');if(!el)return;metti(el,sessioneHtmlT());if(SESS.fase==='pista')p3Monta();
- if(SESS.fase==='dopo'){debriefCaricaT();return}
- if(SESS.fase!=='prima')return;const gen=++SESS.n,m=SESS.min,G=giocoOra();
+ if(TAB!=='sessione')return;SESS.db=d;metti(el,sessioneHtmlT())}
+async function disegnaSessioneT(){const el=$('s-sessione');if(!el)return;metti(el,sessioneHtmlT());debriefCaricaT();setTimeout(rcStato,50);
+ const gen=++SESS.n,m=SESS.min,G=giocoOra();
  try{let f=null;
   if(SUL_PC)f=await api('/api/m/foglio?minuti='+m+'&gioco='+encodeURIComponent(G)+(SESS.data?'&d='+encodeURIComponent(SESS.data):''));
   else if(leggo('sx_k','')){const n=await scarica('pc/prepost.json');f=SESS.data?(n&&n.piano&&n.piano.fogli&&n.piano.fogli[SESS.data]):(n&&n.foglio&&n.foglio[String(m)])}
@@ -1088,8 +1141,7 @@ async function disegnaSessioneT(){const el=$('s-sessione');if(!el)return;metti(e
  catch(e){if(gen!==SESS.n)return;try{SESS.d=JSON.parse(leggo('sx_foglio_'+m,'null'))}catch(x){SESS.d=null}metti(el,sessioneHtmlT())}}
 document.addEventListener('click',e=>{const el=$('s-sessione');if(!el||!el.contains(e.target))return;const b=e.target.closest('button');if(!b)return;
  if(b.dataset.rc){rcTasto(b.dataset.rc);return}
- if(b.dataset.sfase){SESS.fase=b.dataset.sfase;SESS.d=null;P3M.menu=false;disegnaSessioneT();if(SESS.fase==='run')setTimeout(rcStato,50);p3Monta()}
- else if(b.dataset.smin){SESS.min=+b.dataset.smin;scrivo('sx_sess_min',String(SESS.min));SESS.d=null;disegnaSessioneT()}});
+ if(b.dataset.smin){SESS.min=+b.dataset.smin;scrivo('sx_sess_min',String(SESS.min));SESS.d=null;disegnaSessioneT()}});
 /* =================== q30: GUIDA NEI MENU (a casa, con il PC acceso) ===================
    Prima di collegarti = dove cliccare; «Cosa devo fare?» = il PC guarda lo schermo UNA volta (mai in guida) e dice dove cliccare. Non clicca niente. */
 const GMT={p:null,f:null,q:null,occ:false,e:''};
@@ -1326,7 +1378,7 @@ function avviaConsulta(){
  const k=HASH.get('c'),ip=HASH.get('ip');
  if(k&&diCasa(ip)){scrivo('sx_pc_k',k);scrivo('sx_pc_ip',ip);scrivo('sx_pc_ts',String(Date.now()));history.replaceState(null,'',location.pathname)}
  struttura();$('sezioni').addEventListener('click',clicPiste);$('s-imp').onclick=clicImp;
- usoAvvia();mostraConsulta();vai('sessione');carica();
+ usoAvvia();mostraConsulta();vai('pista');carica();
  if(k&&diCasa(ip))apriPc();        // appena inquadrato il codice si va dritti al comando
  setInterval(()=>{if(!document.hidden&&Date.now()-ultimoCarico>110000)carica()},30000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-ultimoCarico>30000)carica()});

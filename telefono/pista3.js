@@ -59,13 +59,27 @@ body:not(.p3on) .p3{height:auto;min-height:78dvh;border-radius:12px}
 .p3-gl i{display:inline-block;width:1.4em;height:3px;border-radius:2px;vertical-align:middle;margin-right:.4em}
 .p3-df{flex:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5em,1fr));gap:.5em}
 .p3-df .p3-box b{font-size:1.4em}
+/* e1: etichetta «in diretta» / «non in gioco», obiettivo a gioco spento, schede in alto (telefono: sotto c'e' il menu a 4 voci) */
+.p3-et{font-size:.72em;font-weight:700;text-transform:uppercase;letter-spacing:.06em;border-radius:99px;padding:.15em .6em;margin-right:.5em;white-space:nowrap}
+.p3-verde{color:#3ddc84;border:1px solid #1f6b43;background:#0b1f15}.p3-grigia{color:#9aa6b6;border:1px solid #2a3342;background:#0d121a}
+.p3-ob{margin-top:.5em;color:#c3cbd8;font-size:1.05em;max-width:30em}.p3-ob b{display:inline;font-size:1em;color:#f2f5f8;font-weight:700}
+.p3-alto .p3-bar{order:1}.p3-alto .p3-tasti{order:2;border-top:0;border-bottom:1px solid #1b2230;padding-bottom:0}.p3-alto .p3-corpo{order:3}
+.p3-alto .p3-tasti button{min-height:44px}
+.p3-run{flex:none;margin-top:.5em;background:#0d121a;border:1px solid #1b2230;border-radius:10px;padding:.45em .7em;color:#c3cbd8;font-size:.95em}.p3-run b{color:#f2f5f8}
+.p3-vuoto b{color:#f2f5f8}
 `;
 let st=document.getElementById("p3css");if(!st){st=document.createElement("style");st.id="p3css";st.textContent=CSS;document.head.appendChild(st)}
 
 function guida(v){
  const g=v.guida;if(!g)return"";
  const d=g.delta||{};
- let h='<div class="p3-delta"><span class="p3-k">Distacco dal tuo migliore</span><b class="p3-'+(d.segno||"pari")+'">'+(d.txt?E(d.txt):"–.–––")+'</b></div><div class="p3-riga">';
+ let h;
+ if(v.salvato){
+  h='<div class="p3-delta"><span class="p3-k">Giro migliore</span><b class="p3-pari">'+(g.migliore&&g.migliore.txt?E(g.migliore.txt):"–:––.–––")+'</b>'+(g.obiettivo?'<div class="p3-ob"><span class="p3-k">Obiettivo prossima volta</span>'+E(g.obiettivo)+'</div>':'')+'</div><div class="p3-riga">';
+  if(g.ultimo)h+='<div class="p3-box"><span class="p3-k">Ultimo giro</span><b>'+icona(g.ultimo.icona)+E(g.ultimo.txt)+'</b></div>';
+  if(g.giri)h+='<div class="p3-box"><span class="p3-k">Giri</span><b>'+E(g.giri.txt)+'</b></div>';
+  return h+'<div class="p3-box"><span class="p3-k">Carburante</span><b>—</b></div><div class="p3-box p3-gomma"><span class="p3-k">Gomme</span><b>—</b></div></div>'}
+ h='<div class="p3-delta"><span class="p3-k">Distacco dal tuo migliore</span><b class="p3-'+(d.segno||"pari")+'">'+(d.txt?E(d.txt):"–.–––")+'</b></div>'+(g.run?'<div class="p3-run">'+E(g.run)+'</div>':'')+'<div class="p3-riga">';
  if(g.ultimo)h+='<div class="p3-box"><span class="p3-k">Ultimo giro</span><b>'+icona(g.ultimo.icona)+E(g.ultimo.txt)+'</b></div>';
  if(g.migliore)h+='<div class="p3-box"><span class="p3-k">Migliore</span><b>'+icona("veloce")+E(g.migliore.txt)+'</b></div>';
  if(g.benzina)h+='<div class="p3-box"><span class="p3-k">Carburante</span><b>'+E(g.benzina.txt)+'<small>giri</small></b></div>';
@@ -100,13 +114,16 @@ function telemetria(v){
  let h=grafico(t)+'<div class="p3-gl"><span><i style="background:var(--ac,#ff5a1f)"></i>Ultimo giro'+(t.ultimo.tempo?" "+E(t.ultimo.tempo):"")+'</span>'+(t.rif?'<span><i style="background:#7d8798"></i>'+E(t.nome_rif)+(t.rif.tempo?" "+E(t.rif.tempo):"")+'</span>':'<span>Nessun migliore da confrontare.</span>')+'</div>';
  if(t.diff&&t.diff.length)h+='<div class="p3-df">'+t.diff.map(d=>'<div class="p3-box"><span class="p3-k">'+E(d.k)+'</span><b class="p3-'+(d.segno||"pari")+'">'+(d.txt?E(d.txt):"–")+'</b></div>').join("")+'</div>';
  return h}
-function pagina(v,sez){
+function pagina(v,sez,alto){
  const b=(v&&v.barra)||{};
  let corpo;
- if(!v||!v.ok)corpo='<div class="p3-vuoto">Non riesco a leggere la pista adesso.</div>';
+ const et=v&&v.ok&&v.salvato?'<span class="p3-et p3-grigia">non in gioco</span>':v&&v.ok&&v.collegato?'<span class="p3-et p3-verde">in diretta'+(b.tempo?" "+E(b.tempo):"")+'</span>':"";
+ if(v&&v.ok&&v.salvato&&v.vuoto)corpo='<div class="p3-vuoto">'+v.vuoto+'</div>';
+ else if(v&&v.ok&&v.salvato)corpo=sez==="tempi"?tempi(v):sez==="telemetria"?telemetria(v):guida(v);
+ else if(!v||!v.ok)corpo='<div class="p3-vuoto">Non riesco a leggere la pista adesso.</div>';
  else if(!v.collegato)corpo='<div class="p3-vuoto">Il gioco non è collegato.<br><small>Apri il gioco su una pista.</small></div>';
  else corpo=sez==="tempi"?tempi(v):sez==="telemetria"?telemetria(v):guida(v);
- return'<div class="p3 p3-s-'+sez+'"><div class="p3-bar"><button class="p3-sx" data-p3menu="1" aria-label="Menu">'+E(b.sx||"In pista")+'</button><span class="p3-dx">'+E(b.dx||"")+'</span></div><div class="p3-corpo" id="p3corpo">'+corpo+
+ return'<div class="p3 p3-s-'+sez+(alto?' p3-alto':'')+'"><div class="p3-bar"><button class="p3-sx" data-p3menu="1" aria-label="Menu">'+E(b.sx||"In pista")+'</button><span class="p3-dx">'+et+E(String(b.dx||"").split(" · ").filter(x=>!b.tempo||x!==b.tempo).join(" · "))+'</span></div><div class="p3-corpo" id="p3corpo">'+corpo+
   '</div><div class="p3-tasti" role="tablist" aria-label="Schermata in pista">'+SEZ.map(([k,n])=>'<button role="tab" data-p3="'+k+'" aria-selected="'+(k===sez)+'">'+n+'</button>').join("")+'</div></div>'}
 
 const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,
@@ -126,7 +143,7 @@ const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,
   return true},
  disegna(){
   if(!P3.el)return;
-  const h=pagina(P3.cache[P3.sez]||null,P3.sez)+"";
+  const h=pagina(P3.cache[P3.sez]||null,P3.sez,P3.cfg&&P3.cfg.alto)+"";
   if(h===P3.ultimo)return;
   P3.ultimo=h;P3.el.innerHTML=h},
  async tick(){
@@ -135,7 +152,7 @@ const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,
   try{const j=await P3.cfg.carica(sez);const v=j&&j.v?j.v:j;if(v&&v.ok!==undefined)P3.cache[sez]=v;else P3.cache[sez]={ok:false}}
   catch(e){P3.cache[sez]={ok:false}}
   P3.occ=false;P3.disegna()},
- collegato(){const v=P3.cache[P3.sez];return !!(v&&v.ok&&v.collegato)},
+ collegato(){const v=P3.cache[P3.sez];return !!(v&&v.ok&&v.collegato&&!v.salvato)},
  /* voce: «guida», «mostra i tempi», «apri telemetria» (solo se la schermata e' aperta) */
  voce(cm){
   if(!P3.cfg||!P3.cfg.attivo())return false;

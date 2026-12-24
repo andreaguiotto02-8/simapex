@@ -197,8 +197,8 @@ class SchermateDiPrima(unittest.TestCase):
 
     def test_menu_e_schermate(self):
         # 10/12 (0.74.0, modello comune): una sola barra Home · Piste · Carriera · Altro; tutte le schermate di prima restano
-        for pezzo in ("const PRINC=['sessione','calendario','carriera','setupbox','imp']",
-                      "SEZ=PRINC.concat(['home','piste','altro','rot','comanda','collega','calendario','gare','setup','setupbox','setupv','giri','storico','imp','novita','profilo','comeandata','passate','richieste','allena','tcomm','cruscotto','lezioni','prepost','guidam','sessg'])", "Setup ai box", "sx_spunte",
+        for pezzo in ("const PRINC=['pista','sessione','calendario','setupbox']",
+                      "SEZ=PRINC.concat(['carriera','imp','home','piste','altro','rot','comanda','collega','calendario','gare','setup','setupbox','setupv','giri','storico','imp','novita','profilo','comeandata','passate','richieste','allena','tcomm','cruscotto','lezioni','prepost','guidam','sessg'])", "Setup ai box", "sx_spunte",
                       "Comanda il PC", "Prossima sessione", "Prossima gara", "Il tuo migliore", "Più veloci", "Confronta con il tuo migliore", "Come funziona", "Annulla",
                       "Primo della community", "Tu rispetto al primo", "p.obiettivo.fase", "Nessuna gara in programma.",
                       "Cerca una pista", "Punti deboli", "Setup provati", "Note dell’ingegnere", "Mostra tutte", "data-pauto",

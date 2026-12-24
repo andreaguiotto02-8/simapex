@@ -246,8 +246,9 @@ class TestCodice(unittest.TestCase):
         self.assertIn('data-fase="run"', leggi("simapex", "web", "index.html"))
         self.assertIn('id="ipVista"', leggi("simapex", "web", "index.html"))
         t = leggi("telefono", "index.html")
-        self.assertIn("run:'Run'", t)
+        # e1: sul telefono le fasi non sono piu' tasti: il telecomando sta dentro Sessione
         self.assertIn("telecomandoHtml()", t)
+        self.assertNotIn("data-sfase", t)
 
     def test_voce_e_tasti(self):
         self.assertIn("window.ipVoce", leggi("telefono", "pista3.js"))

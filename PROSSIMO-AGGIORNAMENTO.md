@@ -309,3 +309,35 @@ Elenco dei campi: `CAMPI-COMUNI.md` (sezione «F1 25 (b03)»). Stessi nomi di b0
 7. **Lap Positions e Time Trial**: non si ricevono nelle gare normali (solo ogni secondo / solo Time Trial): non visti su dati veri.
 8. **Documentazione**: i campi sono stati controllati su una copia GitHub del documento EA (repository MacManley/f1-25-udp, licenza MIT) perche' il forum EA rispondeva 403: dove il testo e' ambiguo (qualche riga unita) vale l'ordine dei campi nel file sorgente del repository.
 
+
+## e01 - Simapex 1.1.1 «una sola app» (ramo `uscita-1-1-1`, da `dati-completi`) - NON pubblicato (esce con e05)
+
+Telefono (`telefono/index.html`, app da internet e pagina `/m` del PC: stesso codice) con la stessa struttura del PC.
+Menu in basso a 4 voci: **Pista · Sessione · Calendario · Garage**; **Impostazioni = rotellina** in alto a destra (con il puntino/numero di Richieste e Novità). Si apre su Pista.
+
+### Dov'è finito cosa
+| Prima | Ora |
+|---|---|
+| Voce «Progressi» in basso | Sessione › Progressi (riga) |
+| Voce «Impostazioni» in basso | Rotellina in alto a destra |
+| Tasti Prima / In pista / Dopo / Run dentro Sessione | spariti: Sessione è una pagina sola (Prima: tempo e foglio con run plan · Telecomando a casa · Dopo: debriefing) |
+| In pista (Guida/Tempi/Telemetria) dentro Sessione › In pista | **Pista** (prima voce), schede Guida · Tempi · Telemetria in alto |
+| Run plan e «Run 1 · giro 3/10» | riga dentro Pista › Guida (solo a gioco acceso, a casa) |
+| Telecomando (tasti segnalazione, radio, fine run) | Sessione › Telecomando (solo a casa, PC acceso) |
+| Archivio | Sessione › Archivio e Impostazioni › Archivio (stessa lista di prima) |
+| Richieste, Novità, Come funziona, Comanda il PC | Impostazioni (rotellina); Richieste e Novità anche nell'Archivio |
+| Com'è andata, Prima e dopo la gara, Sessioni di gioco, Sessioni passate, Confronta i giri, Allenamento, Lezioni, Tempi (piste) | righe in Sessione |
+| Gare online, Tempi community, Guida nei menu, Cruscotto, Setup provati, Profilo, ecc. | Archivio (come prima) |
+| Calendario, Garage (Setup ai box) | restano voci del menu |
+
+### Pista
+- **Gioco spento** (o fuori casa): l'ULTIMA sessione salvata (`pc/giri/<auto>__<pista>.json` in simapex-data; a casa dal PC `/api/confronto/giri`). Titolo «Imola · ieri», etichetta grigia «non in gioco», grande = giro migliore PULITO della sessione + «obiettivo prossima volta» (dal debriefing salvato), caselle Ultimo giro / Giri / Carburante — / Gomme —. Tempi con settori S1-S3, x rossa e motivo per i giri sporchi; Telemetria = ultimo giro contro il tuo migliore.
+- **Gioco acceso** (a casa): la STESSA schermata coi numeri di `/api/m/inpista`: etichetta verde «in diretta 24:18», grande = distacco dal migliore, riga del run.
+- Mai schermate speciali: niente più schermo intero con il gioco collegato (`p3on` spento); la scheda cambia solo con un tocco. A01 intatta: navigare nel telefono non cambia lo schermo del PC.
+- Giri salvati: `confronto.giri_da_scegliere` ora scrive `sp` (1 = sporco o annullato) e `sm` (motivo: «Track limits, curva 4») accanto a `sx` (settori).
+- Verticale e orizzontale: stessa schermata. Orizzontale: intestazione su una riga (gioco + rotellina), menu basso compatto, tabella con S1-S3 (in verticale i settori sono nascosti per stare in 390 px).
+
+### Prove
+- 977 test verdi (`tests/test_e01_una_sola_app.py` nuovo; `test_hub` e `test_c01_in_pista` aggiornati al nuovo menu).
+- Chrome 390x844 e 844x390, server vero con gioco finto LMU (spento e acceso): 59 controlli (`.lavoro/prova/e1_chrome.mjs`).
+- NON provato: telefono vero; PC (`simapex/web/index.html`) NON ancora messo con la stessa struttura (resta con il suo menu a 5 voci) - da fare nel lavoro successivo; Pista con file `.svm`/giri veri di LMU.

@@ -3,7 +3,7 @@
 Solo conti sui giri gia salvati (tracce.py): niente di questo gira mentre si guida."""
 import os
 
-from . import circuito, report, scheda_pista, tracce
+from . import circuito, report, scheda_pista, tracce, vista_pista
 
 N = tracce.N
 SEGMENTI = tracce.SEGMENTI
@@ -67,6 +67,7 @@ def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto=
     giri.sort(key=lambda g: g.get("ts", 0))
     out, sess, prima = [], 0, None
     veri = settori_veri(registro, auto, pista)
+    pista_c = circuito.carica_tracciato(pista, cartella_piste) if cartella_piste else None
     for g in giri:
         ts = int(g.get("ts", 0))
         if prima is None or ts - prima > PAUSA_SESSIONE:
@@ -84,6 +85,15 @@ def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto=
         for tm, tsr, sv in veri:
             if tm == out[-1]["tempo_ms"] and abs(tsr - ts) <= 20 and abs(sum(sv) - tm) <= 50:
                 out[-1]["sx"] = sv
+        # e1: giro sporco e perche' (dal registro), cosi' anche il telefono fuori casa sa quali giri non contano
+        for r in registro or []:
+            if r.get("auto") == auto and r.get("pista") == pista and r.get("tempo_ms") == out[-1]["tempo_ms"] and abs((r.get("ts") or 0) - ts) <= 20:
+                if not vista_pista.pulito(r):
+                    out[-1]["sp"] = 1
+                    mo = vista_pista.motivo(r, (pista_c or {}).get("curve"))
+                    if mo:
+                        out[-1]["sm"] = mo
+                break
     pista_d = circuito.carica_tracciato(pista, cartella_piste) if cartella_piste else None
     try:      # q13: i punti deboli dell'auto su questa pista, scritti dallo script sui giri veri (q28b: con i numeri delle curve)
         punti = scheda_pista.deboli(out, (pista_d or {}).get("curve"))
