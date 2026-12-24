@@ -106,3 +106,15 @@ def ascolta(argomento_, alla_riga, ferma, apri=urllib.request.urlopen, timeout=9
             riga = raw.decode("utf-8", "replace").strip()
             if riga:
                 alla_riga(riga)
+
+
+def ascolta_su(server, argomento_, alla_riga, ferma, finestra=FINESTRA, apri=urllib.request.urlopen, timeout=95):
+    """Come `ascolta` ma con server e finestra a scelta (collegamento diretto, e03)."""
+    req = urllib.request.Request("%s/%s/json?since=%s" % (server, argomento_, finestra), headers={"User-Agent": "Simapex"})
+    with apri(req, timeout=timeout) as r:
+        for raw in r:
+            if ferma():
+                return
+            riga = raw.decode("utf-8", "replace").strip()
+            if riga:
+                alla_riga(riga)
