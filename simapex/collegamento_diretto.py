@@ -37,6 +37,8 @@ SCARTO_ORA_S = 300           # l'ora scritta dentro la proposta deve essere entr
 MAX_BYTE_MSG = 3800          # ntfy accetta 4096 byte per messaggio
 MAX_TELEFONI = 3
 ATTESA_CANDIDATI_S = 3.0
+PEZZO = 12000               # e04: i testi lunghi viaggiano a pezzi da 12000 caratteri
+MAX_RICHIESTA = 60000        # e04: una richiesta del telefono non supera 60000 caratteri
 SILENZIO_TELEFONO_S = 8.0    # un telefono che non risponde ai messaggi per tanto tempo e' considerato perso
 _SID = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
 
@@ -124,9 +126,10 @@ class CollegamentoDiretto:
     fornisci() -> dict con l'ultimo stato (deve essere istantaneo). intervallo = secondi fra un invio e l'altro.
     server = base di ntfy (per i test, un ntfy finto)."""
 
-    def __init__(self, chiave, fornisci, server=None, intervallo=1.0, log=None):
+    def __init__(self, chiave, fornisci, server=None, intervallo=1.0, log=None, gestisci=None):
         self.chiave = chiave
         self.fornisci = fornisci
+        self.gestisci = gestisci      # e04: richieste del telefono (dict m/u/b) -> dict (c=codice, t=testo); gira in un thread a parte
         self.server = [x.rstrip("/") for x in ([server] if isinstance(server, str) else (server or SERVER_DEFAULT))]
         self.intervallo = intervallo
         self._log = log or (lambda *a: None)
@@ -299,6 +302,9 @@ class CollegamentoDiretto:
                 peer["ultimo"] = time.time()
                 try:
                     d = json.loads(m)
+                    if isinstance(d, dict) and "q" in d:          # e04: una richiesta del telefono (come una chiamata all'app sul PC)
+                        asyncio.ensure_future(self._servi(peer, d))
+                        return
                     if isinstance(d, dict) and isinstance(d.get("e"), (int, float)) and isinstance(d.get("t"), (int, float)):
                         rtt = time.time() * 1000 - d["t"]
                         if 0 <= rtt < 60000:
@@ -326,6 +332,40 @@ class CollegamentoDiretto:
         except Exception as e:
             self._log("risposta", repr(e)[:160])
             await self._chiudi(sid)
+
+    async def _servi(self, peer, d):
+        """e04: esegue la richiesta in un thread a parte (mai nel ciclo di lettura del gioco) e risponde a pezzi."""
+        import asyncio
+        q = d.get("q")
+        if not isinstance(q, (int, float)) or self.gestisci is None:
+            return
+        try:
+            ris = await asyncio.get_running_loop().run_in_executor(None, self._esegui, d)
+        except Exception as e:
+            self._log("richiesta", repr(e)[:120])
+            ris = {"c": 500, "t": "{}"}
+        testo = ris.get("t") or ""
+        pezzi = [testo[i:i + PEZZO] for i in range(0, len(testo), PEZZO)] or [""]
+        ch = peer.get("canale")
+        try:
+            for i, z in enumerate(pezzi):
+                if ch is None or ch.readyState != "open":
+                    return
+                ch.send(json.dumps({"r": q, "c": ris.get("c", 200), "i": i, "n": len(pezzi), "d": z}, separators=(",", ":")))
+                if i % 8 == 7:
+                    await asyncio.sleep(0.01)      # niente raffiche: il canale respira
+            self.statistiche["richieste"] = self.statistiche.get("richieste", 0) + 1
+        except Exception as e:
+            self._log("risposta-richiesta", repr(e)[:120])
+
+    def _esegui(self, d):
+        _priorita_bassa()
+        m, u, b = d.get("m"), d.get("u"), d.get("b")
+        if m not in ("GET", "POST") or not isinstance(u, str) or not u.startswith("/api/") or len(u) > 400 or ".." in u:
+            return {"c": 400, "t": "{}"}
+        if b is not None and (not isinstance(b, str) or len(b) > MAX_RICHIESTA):
+            return {"c": 413, "t": "{}"}
+        return self.gestisci({"m": m, "u": u, "b": b})
 
     async def _scaduto(self, sid):
         p = self._peers.get(sid)

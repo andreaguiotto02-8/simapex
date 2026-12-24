@@ -162,6 +162,7 @@ body.p3on #p3Vista{height:100dvh}
 <div id="toast" role="status" hidden><span id="toast-t"></span><button id="toast-annulla">Annulla</button></div>
 <script src="confronto.js"></script>
 <script src="pista3.js"></script>
+<script src="diretto.js"></script>
 <script>
 /* uso.js v1 (d03, copia del modulo comune): misura minima e anonima, solo nomi fissi di schermate/tasti/azioni. */
 (function (g) {
@@ -217,7 +218,7 @@ const NOVITA=['1.1.1: Il telefono ha un menu solo, con quattro voci: Pista, Sess
 const $=s=>document.getElementById(s),esc=ConfrontoSX.esc,ms=ConfrontoSX.tempo,bello=ConfrontoSX.bello;
 const leggo=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}};
 const scrivo=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-const SUL_PC=/^\/m\/?$/.test(location.pathname);        // servita da Simapex sul PC = comando; da internet = consultazione
+const PAGINA_PC=/^\/m\/?$/.test(location.pathname);let SUL_PC=PAGINA_PC;        // servita da Simapex sul PC = comando; da internet = consultazione
 const PUBBLICA='https://andreaguiotto02-8.github.io/simapex/telefono/';
 const PORTA=8766;
 const HASH=new URLSearchParams(location.hash.slice(1));
@@ -232,7 +233,7 @@ const ICONE={pista:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5l3.6-3.6
    Le schermate di prima (Oggi, Tempi, Altro...) stanno in «Archivio» (Impostazioni › Archivio) e funzionano come sempre. */
 const PRINC=['pista','sessione','calendario','setupbox'];
 const SEZ=PRINC.concat(['carriera','imp','home','piste','altro','rot','comanda','collega','calendario','gare','setup','setupbox','setupv','giri','storico','imp','novita','profilo','comeandata','passate','richieste','allena','tcomm','cruscotto','lezioni','prepost','guidam','sessg']).filter((k,i,a)=>a.indexOf(k)===i);
-const TIT={pista:'Pista',sessione:'Sessione',home:'Oggi',piste:'Tempi',carriera:'Progressi',altro:'Archivio',comanda:'Comanda il PC',collega:'Collega il PC',calendario:'Calendario',gare:'Gare online',
+const TIT={pista:'Pista',sessione:'Sessione',home:'Oggi',piste:'Tempi',carriera:'Progressi',altro:'Archivio',comanda:'Ingegnere',collega:'Collega il PC',calendario:'Calendario',gare:'Gare online',
  setup:'Modifiche al setup',setupbox:'Garage',setupv:'Setup provati',giri:'Confronta i giri',richieste:'Richieste',storico:'Traguardi e sessioni',imp:'Impostazioni',novita:'Novità',profilo:'Profilo pilota',comeandata:'Com’è andata',passate:'Sessioni passate',rot:'Rotazione circuiti',allena:'Allenamento',tcomm:'Tempi community',cruscotto:'Cruscotto di guida',lezioni:'Lezioni col coach',prepost:'Prima e dopo la gara',guidam:'Guida nei menu',sessg:'Sessioni di gioco'};
 const SUB={sessg:'Ogni sessione di gioco con i suoi stint: tocca per vedere i giri.',guidam:'Dove cliccare per entrare in una gara online, e cosa fare se ti perdi nei menu. A casa, con il PC acceso.',prepost:'Giro guidato di ogni pista, riassunto dell’ultima sessione e obiettivi di tempo. A voce usa il PC.',lezioni:'Cosa ha detto il coach, in breve. La registrazione si accende dal PC e resta sul PC.',cruscotto:'Scegli la versione, la grandezza dei numeri e i colori. Per spostare i riquadri usa il PC.',tcomm:'Tempi di riferimento di una community di piloti (Le Mans Ultimate), con le fasce di livello.',allena:'Un tema alla volta: 5-10 minuti di simulatore.',rot:'Gira i disegni come preferisci: vale su PC e telefono.',comeandata:'La sessione appena finita, in breve.',passate:'Tutte le tue sessioni, divise per gioco.',comanda:'Tocca una domanda: l’ingegnere risponde qui e in cuffia.',setupbox:'Tutte le modifiche, in ordine come nel gioco. Spunta quelle fatte.',setup:'«Avanti» legge la modifica dopo. Fatta nel gioco? Tocca «Fatto».',
  giri:'Scegli tu i giri: anche di sessioni e giorni diversi.',richieste:'Una risposta veloce, quando hai un momento.',piste:'Scegli la pista: il tuo migliore è già qui. Anche a PC spento.',
@@ -271,7 +272,7 @@ function disegnaBarra(){const nuova=novitaNuova();const ro=$('rotellina');if(ro)
  $('barra').innerHTML=PRINC.map(k=>`<button class="tab" data-s="${k}"${k===BASE?' aria-current="page"':''}>${svg(k)}${TIT[k]}</button>`).join('')}
 function vai(s,mio){s=VECCHIE[s]||s;if(!SEZ.includes(s))s='pista';
  if(!SUL_PC&&s==='setup')s='setupbox';            // da internet la lista delle modifiche è «Setup ai box» (stessi dati, anche a PC spento)
- if(!SUL_PC&&DAL_PC(s)){if(fuoriCasa()){informa((s==='cruscotto'?'Il cruscotto di guida':'«Comanda il PC»')+' funziona solo a casa, con il Wi-Fi e Simapex aperto. Tutto il resto lo vedi da qui.');return}if(apriPc(''))return;dopoCollega=s;s='collega'}
+ if(!SUL_PC&&DAL_PC(s)){if(fuoriCasa()){informa((s==='cruscotto'?'Il cruscotto di guida':'L’ingegnere')+' funziona solo a casa, con il Wi-Fi e Simapex aperto. Tutto il resto lo vedi da qui.');return}if(LINK.c){informa('Non sono ancora collegato al PC: a casa, con Simapex aperto, si collega da solo.');return}if(apriPc(''))return;dopoCollega=s;s='collega'}
  if(SUL_PC&&s==='collega')s='comanda';
  if(s==='piste'&&TAB==='piste'&&mio)pvAzzera();       // toccare di nuovo «Tempi» riporta all'elenco delle piste
  if(cfAperto||s==='piste'){cfAperto=false;TAB=s;disegnaPiste()}
@@ -279,7 +280,7 @@ function vai(s,mio){s=VECCHIE[s]||s;if(!SEZ.includes(s))s='pista';
  SEZ.forEach(k=>$('s-'+k).hidden=k!==s);testa();if(mio)avviso('');disegnaBarra();window.scrollTo(0,0);Uso.schermata(s);
  if(s==='pista')disegnaPista();else if(s==='sessione')disegnaSessioneT();else if(s==='altro')disegnaAltro();else if(s==='profilo')disegnaProfilo();else if(s==='novita')disegnaNovita();else if(s==='imp')disegnaImp();else if(s==='collega')disegnaCollega();else if(s==='home')disegnaHome();else if(s==='setupbox')disegnaSetupBox();else if(s==='comeandata')disegnaComeAndata();else if(s==='passate')disegnaPassate();else if(s==='lezioni')caricaLezioni();else if(s==='allena')disegnaAllena();else if(s==='tcomm')disegnaTcomm();else if(s==='prepost')disegnaPrepostT();else if(s==='guidam')disegnaGuidaT();else if(s==='sessg')disegnaSessG();else if(s==='cruscotto')disegnaCruscotto();else if(s==='richieste'){disegnaRichieste();if(!SUL_PC)caricaRichieste()}else if(s==='giri'&&!SUL_PC)disegnaGiri(true);else if(s==='gare'&&!SUL_PC)caricaGare();else if(s==='rot')disegnaRot();
  if(SUL_PC){apri(s);if(s==='comanda'&&CHIAVE)Uso.inizia('chiedi-ingegnere')}
- if(mio&&SUL_PC&&leggo('sx_segui','')==='1'&&SUL_PC_SCHERMO[s])comanda({schermo:SUL_PC_SCHERMO[s],cruscotto:false})}
+}
 function testa(){const pv=TAB==='piste'&&!cfAperto,sub=cfAperto?'':pv?dovePiste():TAB==='giri'&&GV.file?bello(GV.pista)+(GV.auto?' · '+bello(GV.auto):''):(SUB[TAB]||'');$('titolo').textContent=cfAperto?'Confronto':pv?titoloPiste():TIT[TAB];$('indietro').hidden=!cfAperto&&PRINC.includes(TAB)&&!(TAB==='piste'&&PV.p);$('sub').textContent=sub}
 function indietro(){if(TAB==='sessg'&&SG.id){SG.id=0;disegnaSessG();window.scrollTo(0,0);return}if(TAB==='giri'&&(GV.ris||GV.file)){if(GV.ris)GV.ris=false;else{GV.file='';GV.dati=null;GV.sel=[]}disegnaGiri();testa();window.scrollTo(0,0);return}
  if(cfAperto&&TAB==='piste'){cfAperto=false;disegnaPiste();testa();window.scrollTo(0,0);return}
@@ -381,7 +382,7 @@ function disegnaNovita(){const nota=novitaNota();
  scrivo('sx_nov',VER);if(nota)scrivo('sx_nota_g',nota);disegnaBarra()}
 /* --- Primo avvio: 3 schede, una volta sola --- */
 const SCHEDE=[['piste','A cosa serve','Simapex ti dice cosa fare in pista e ti segue sessione dopo sessione.'],
- ['pc','La cosa che fai di più','Il tasto arancione «Comanda il PC» in Home: un tocco e parli con l’ingegnere.'],
+ ['pc','La cosa che fai di più','Il tasto arancione «Ingegnere» in Home: un tocco e parli con l’ingegnere.'],
  ['altro','Dove trovi il resto','Calendario, setup e confronti sono sotto «Altro». Lì c’è anche «Come funziona».']];
 let ti=0;
 function tutorial(i){ti=i;const s=SCHEDE[i];if(i===0){Uso.inizia('tutorial');Uso.schermata('tutorial')}$('tutorial').hidden=false;$('t-ico').innerHTML=ICONE[s[0]];$('t-tit').textContent=s[1];$('t-txt').textContent=s[2];
@@ -403,7 +404,7 @@ function disegnaHome(){const el=$('s-home');if(!el)return;const G=giocoOra(),d=T
  else{const passo=d.prossimo_per_gioco?d.prossimo_per_gioco[G]:(piste.length?d.prossimo_passo:'');
   h+=`<div class="card piano"><div class="mu">Prossima sessione · ${esc(nomeGioco(G))}</div><div class="t">${esc(passo||'Nessun obiettivo ancora: fai qualche giro.')}</div></div>`}
  const sotto=SUL_PC?dove():leggo('sx_pc_k','')&&indirizzoPc()?'Solo a casa, con Simapex aperto sul PC':'Da collegare una volta sola';
- h+=`<button class="tessera pri" data-go="comanda">${svg('pc')}<span>Comanda il PC<small id="homeDove">${esc(sotto)}</small></span></button>
+ h+=`<button class="tessera pri" data-go="comanda">${svg('pc')}<span>Ingegnere<small id="homeDove">${esc(sotto)}</small></span></button>
  ${tesseraComeAndata(G)}${tesseraSetupBox(G)}${nRich()?`<button class="vriga" data-go="richieste" style="margin-top:12px"><b>Richieste</b><span><i class="badge">${nRich()}</i> da rispondere ›</span></button>`:''}<div class="tessere"><button class="tessera" data-go="piste">${svg('piste')}<span>Piste<small>${piste[0]?esc(bello(piste[0].pista))+' · '+esc(piste[0].migliore):'Nessun giro ancora'}</small></span></button>
  <button class="tessera" data-go="carriera">${svg('carriera')}<span>Carriera<small>${c.livello?'Livello '+esc(c.livello_n)+' di '+esc(c.livelli):'Il tuo percorso'}</small></span></button></div>
  <button class="vriga" data-go="calendario">Prossima gara<span>${cal[0]?quandoBello(cal[0].quando,1)+' · '+esc(pistaCorta(String(cal[0].titolo||'').split(' · ').pop())):'nessuna in programma'} ›</span></button><p class="mu" id="agg"></p>`;
@@ -415,10 +416,39 @@ function rigaAgg(ts,ore){if(!ts||SUL_PC)return'';const vecchi=Date.now()/1000-ts
 function intestazione(){const d=TEL||{},agg=Math.max((CONS&&CONS.aggiornato)||0,d.aggiornato||0),a=$('agg');if(!a)return;
  a.outerHTML=rigaAgg(agg).replace('<p class="mu agg">','<p class="mu agg" id="agg">')||'<p class="mu" id="agg"></p>'}
 
+/* =================== COLLEGAMENTO DIRETTO (e04) ===================
+   Una sola app: da internet (https) si aggancia al PC di casa da sola, con il codice inquadrato una volta. Appena il canale e' aperto
+   l'app si comporta come quella servita dal PC (SUL_PC diventa vero e api() passa dal canale); se il canale cade, torna ai dati
+   salvati: «non in gioco», niente errori. Muoversi nell'app non cambia mai la schermata del PC (a01). */
+const LINK={c:null,su:false,pronto:false,rev:-1};
+function linkAvvia(){if(PAGINA_PC||LINK.c||!window.SxDiretto||!leggo('sx_pc_k',''))return;
+ try{LINK.c=SxDiretto.collega(leggo('sx_pc_k',''),{inPausa:()=>document.hidden||fuoriCasa(),alCambio:s=>{if(s==='collegato')linkSu();else if(LINK.su&&s!=='cerco')linkGiu()},alStato:(s)=>linkStato(s)})}catch(e){LINK.c=null}}
+function linkSu(){if(LINK.su)return;LINK.su=true;SUL_PC=true;CHIAVE=leggo('sx_pc_k','');ultimoEvento=Date.now();
+ if(!LINK.pronto){LINK.pronto=true;creaBox();$('s-setup').onclick=clicSetup;$('s-carriera').onclick=clicCarriera;
+  $('s-carriera').addEventListener('toggle',e=>{const id=e.target.dataset&&e.target.dataset.apri;if(id)e.target.open?aperti.add(id):aperti.delete(id)},true)}
+ stato(true);LINK.rev=-1;Uso.ok('collega-pc');
+ AD=null;DF=null;dfK=null;IDX=null;pvAzzera();if(typeof P3!=='undefined')P3.cache={};mostraConsulta();vai(TAB,false);apri(TAB);if(typeof P3!=='undefined'&&TAB==='pista')P3.tick()}
+function linkGiu(){if(!LINK.su)return;LINK.su=false;SUL_PC=false;STATO={};ultimoLive='';$('col').hidden=true;CHIAVE='';
+ IDX=null;pvAzzera();if(typeof P3!=='undefined')P3.cache={};mostraConsulta();vai(TAB,false);if(typeof P3!=='undefined'&&TAB==='pista')P3.tick()}
+function linkStato(m){if(!LINK.su||!m)return;ultimoEvento=Date.now();const prima=STATO.in_pista;STATO=m.stato||{};stato(true);
+ if(STATO.collegato&&STATO.gioco&&STATO.gioco!==ultimoLive){ultimoLive=STATO.gioco;if(STATO.gioco!==giocoOra())scegliGioco(STATO.gioco,'auto')}else if(!STATO.collegato)ultimoLive='';
+ disegnaLive();if(STATO.annuncio&&STATO.annuncio!==annVisto){annVisto=STATO.annuncio;if(Date.now()-annVisto<600000&&!STATO.in_pista){vai('setup');informa('Setup: l’ingegnere te lo sta leggendo.')}}
+ if(prima&&!STATO.in_pista)apri(TAB);
+ if(m.rev!=null&&m.rev!==LINK.rev){LINK.rev=m.rev;api('/api/m/vista').then(v=>{if(v&&v.rev!=null)ricevi(v)}).catch(()=>{})}}
+/* «Mostra sul PC»: l'unico modo in cui il telefono cambia la schermata del PC, e solo perche' tu lo chiedi */
+const SCHERMI_PC=[['setup','Setup'],['adesso','Progressi'],['sessioni','Sessioni']];
+function mostraSulPcHtml(){return'<div class="tre">'+SCHERMI_PC.map(x=>`<button data-mpc="${x[0]}" ${SUL_PC?'':'disabled'}>${x[1]}</button>`).join('')+'</div>'+(SUL_PC?'':'<p class="mu" style="margin:6px 0 0">Funziona a casa, con Simapex aperto sul PC.</p>')}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button[data-mpc]');if(!b||!SUL_PC)return;Uso.tasto('mostra-sul-pc');
+ comanda({schermo:b.dataset.mpc,cruscotto:false,segui:true}).then(()=>setTimeout(()=>comanda({segui:false}),1500));informa('Mostro «'+b.textContent+'» sul PC.')});
+
 /* =================== COMANDO (pagina servita dal PC) =================== */
 let annVisto=null,CHIAVE='',ES=null,VISTA={},STATO={},AD=null,DF=null,dfK=null,ultimoEvento=0,primaVolta=true,domandaId='',confrontoAggiorna=null,carSel=new Set(),carDom='',adKo=false;
 const aperti=new Set();
-async function api(url,corpo){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),url.indexOf('/api/ingegnere')===0||url.indexOf('/api/m/gare')===0?30000:8000);
+async function api(url,corpo){
+ if(!PAGINA_PC){if(!LINK.c||!LINK.c.aperto())throw new Error('pc');
+  const r=await LINK.c.chiama(corpo!==undefined?'POST':'GET',url,corpo!==undefined?JSON.stringify(corpo):null,url.indexOf('/api/ingegnere')===0||url.indexOf('/api/m/gare')===0?30000:10000);
+  if(r.stato===401){chiaveKo();throw new Error('chiave')}return JSON.parse(r.testo)}
+ const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),url.indexOf('/api/ingegnere')===0||url.indexOf('/api/m/gare')===0?30000:8000);
  try{const r=await fetch(url,{method:corpo!==undefined?'POST':'GET',headers:{'X-Simapex':CHIAVE},body:corpo!==undefined?JSON.stringify(corpo):undefined,cache:'no-store',signal:ctl.signal});
   if(r.status===401){chiaveKo();throw new Error('chiave')}return await r.json()}finally{clearTimeout(t)}}
 function chiaveKo(){if(ES){ES.close();ES=null}stato(false);Uso.errore('chiave');avviso('Questo telefono non è più abbinato. Sul PC apri Impostazioni › Telefono e inquadra di nuovo il codice.',true,'Riprova','data-az="ricarica"')}
@@ -430,8 +460,8 @@ function collega(){if(ES)ES.close();ES=new EventSource('/api/m/eventi?t='+encode
   if(STATO.collegato&&STATO.gioco&&STATO.gioco!==ultimoLive){ultimoLive=STATO.gioco;if(STATO.gioco!==giocoOra())scegliGioco(STATO.gioco,'auto')}else if(!STATO.collegato)ultimoLive='';
   disegnaLive();if(STATO.annuncio&&STATO.annuncio!==annVisto){annVisto=STATO.annuncio;if(Date.now()-annVisto<600000&&!STATO.in_pista){vai('setup');informa('Setup: l’ingegnere te lo sta leggendo.')}}if(prima&&!STATO.in_pista)apri(TAB)});
  ES.onerror=()=>stato(false);
- if(primaVolta){primaVolta=false;if(HASH.get('gl'))return;/* 0.91.3: aperta solo per consegnare una gara condivisa: non cambia lo schermo del PC */const segui=leggo('sx_segui','')==='1';comanda({segui,cruscotto:!segui})}}
-setInterval(()=>{if(SUL_PC&&CHIAVE&&!document.hidden&&Date.now()-ultimoEvento>6000){stato(false);collega()}},3000);
+ if(primaVolta){primaVolta=false;if(HASH.get('gl'))return;/* 0.91.3: aperta solo per consegnare una gara condivisa: non cambia lo schermo del PC */comanda({segui:false})}}
+setInterval(()=>{if(PAGINA_PC&&CHIAVE&&!document.hidden&&Date.now()-ultimoEvento>6000){stato(false);collega()}},3000);
 function ricevi(v){const passo=VISTA.df_passo;VISTA=v;
  if(v.gioco){if((v.gioco!==giocoOra()||!GIOCO)&&Date.now()-ultimaMano>1500)scegliGioco(v.gioco,'pc')}else if(GIOCO&&!spinto){spinto=true;comanda({gioco:GIOCO})}
  if(v.box&&v.box.id===domandaId&&v.box.r){const r=$('boxRisp');if(r)r.textContent=v.box.r}
@@ -572,7 +602,7 @@ function gFov(diag,formato,dist,n){diag=+diag;dist=+dist;n=+n;const f=G_FORM[for
  return{lmu:r(cl(v,10,100)),acc:r(cl(v,10,120)),f1:r(cl(p,-20,20)),f1_fuori:p<-20||p>20,n:n}}
 let G_PASSO=0,G_DATI=null,G_CHIESTO=false;
 function garageDati(){return(CONS&&CONS.garage)||G_DATI||{}}
-function garageCarica(){if(G_CHIESTO||(CONS&&CONS.garage)||!SUL_PC)return;G_CHIESTO=true;fetch('/api/garage').then(r=>r.json()).then(j=>{G_DATI=j;const el=$('s-setupbox');if(el&&el.dataset.h){el.dataset.h='';disegnaSetupBox()}}).catch(()=>{G_CHIESTO=false})}
+function garageCarica(){if(G_CHIESTO||(CONS&&CONS.garage)||!SUL_PC)return;G_CHIESTO=true;api('/api/garage').then(j=>{G_DATI=j;const el=$('s-setupbox');if(el&&el.dataset.h){el.dataset.h='';disegnaSetupBox()}}).catch(()=>{G_CHIESTO=false})}
 function garageT(){const g=garageDati(),P=g.guida||[],S=g.storico||[],fatti=JSON.parse(leggo('sx_g29','[]')),op=(l)=>l.map(x=>'<option>'+x+'</option>').join('');
  let h=`<div class="card"><h2>Campo visivo (FOV)</h2><p class="mu">Scrivi lo schermo e dove siedi: ti dico il numero per ogni gioco.</p>
   <div class="gtR"><label>Diagonale (pollici)<input type="number" inputmode="decimal" id="gtDiag" value="27"></label><label>Formato<select id="gtForm">${op(Object.keys(G_FORM))}</select></label>
@@ -644,15 +674,15 @@ function clicCarriera(e){const x=e.target.closest('button'),C=AD&&AD.carriera;if
 /* --- IMPOSTAZIONI --- */
 let cambiaChiave=false;
 function disegnaImp(){const el=$('s-imp');if(!el)return;
- const nuovaI=novitaNuova(),rI=`<button class="vriga" data-go="richieste">Richieste<span>${nRich()?'<i class="badge">'+nRich()+'</i> ':''}›</span></button><button class="vriga" data-go="novita">Novità<span>${nuovaI?'<i class="punto"></i> nuove ':''}›</span></button><button class="vriga" data-az="tutorial" data-u="come-funziona">Come funziona<span>›</span></button>${SUL_PC?'<button class="vriga" data-go="comanda">Comanda il PC<span>›</span></button>':''}`;
+ const nuovaI=novitaNuova(),rI=`<button class="vriga" data-go="richieste">Richieste<span>${nRich()?'<i class="badge">'+nRich()+'</i> ':''}›</span></button><button class="vriga" data-go="novita">Novità<span>${nuovaI?'<i class="punto"></i> nuove ':''}›</span></button><button class="vriga" data-az="tutorial" data-u="come-funziona">Come funziona<span>›</span></button>${SUL_PC?'<button class="vriga" data-go="comanda">Ingegnere<span>›</span></button>':''}`;
  if(!SUL_PC){const ha=!!leggo('sx_k','');
   metti(el,rI+`<button class="vriga" data-go="altro">Archivio<span>le schermate di prima ›</span></button><div class="cg">Chiave dei tuoi dati</div>${ha&&!cambiaChiave?'<div class="card">La chiave è salvata su questo telefono.<button class="largo" style="margin-top:10px" data-az="cambiachiave">Cambia la chiave</button></div>'
    :'<p class="mu" style="margin:0 0 8px">Serve per leggere giri e carriera. Resta solo su questo telefono.</p><input id="k" type="password" placeholder="Incolla qui la chiave" autocomplete="off" aria-label="Chiave" style="margin-bottom:10px"><button id="salva" class="pri largo">Salva la chiave</button>'}
    <div class="cg">Disegni dei circuiti</div><button class="vriga" data-go="rot">Rotazione circuiti<span>›</span></button>
    <div class="cg">PC di casa</div><button class="vriga" data-go="collega">Collega il PC<span>${leggo('sx_pc_k','')?'collegato ':''}›</span></button>`);
   if(!ha)Uso.inizia('chiave');return}
- const segui=leggo('sx_segui','')==='1',su=(si,t,d)=>`<button class="${si?'sel':''}" aria-pressed="${si}" ${d}>${t}</button>`;
- metti(el,rI+`<button class="vriga" data-go="altro">Archivio<span>le schermate di prima ›</span></button><div class="cg">Il PC mostra</div><div class="due">${su(!segui,'Solo il cruscotto','data-segui="0"')}${su(segui,'Quello che apro qui','data-segui="1"')}</div>
+ const su=(si,t,d)=>`<button class="${si?'sel':''}" aria-pressed="${si}" ${d}>${t}</button>`;
+ metti(el,rI+`<button class="vriga" data-go="altro">Archivio<span>le schermate di prima ›</span></button><div class="cg">Schermo del PC</div><p class="mu" style="margin:0 0 8px">Il PC cambia schermata solo se lo chiedi tu, qui sotto. Muoverti nell’app non tocca il PC.</p>${mostraSulPcHtml()}
  <div class="cg">Voce dell’ingegnere in cuffia</div><div class="due">${su(VISTA.voce!==false,'Accesa','data-voce="1"')}${su(VISTA.voce===false,'Spenta','data-voce="0"')}</div>
  <p class="mu">Per tenere acceso lo schermo, allunga lo spegnimento automatico nelle impostazioni del telefono.</p>
  <div class="cg">Disegni dei circuiti</div><button class="vriga" data-go="rot">Rotazione circuiti<span>›</span></button>
@@ -661,9 +691,7 @@ function disegnaImp(){const el=$('s-imp');if(!el)return;
 function clicImp(e){const b=e.target.closest('button');if(!b)return;
  if(b.id==='salva'){const v=$('k').value.trim();if(!v){$('k').focus();return}const prima=leggo('sx_k','');scrivo('sx_k',v);cambiaChiave=false;Uso.ok('chiave');disegnaImp();mostraConsulta();carica();try{gcInviaCoda().then(gcEsiti)}catch(e){}
   conferma('Chiave salvata',null,()=>{if(prima)scrivo('sx_k',prima);else try{localStorage.removeItem('sx_k')}catch(e){}Uso.abbandono('chiave');TEL=prima?TEL:null;CONS=prima?CONS:null;disegnaImp();mostraConsulta()});return}
- if(b.dataset.segui!=null){const s=b.dataset.segui==='1',prima=leggo('sx_segui','')==='1';if(s===prima)return;const metti_=x=>{scrivo('sx_segui',x?'1':'0');return comanda({segui:x,cruscotto:!x}).then(disegnaImp)};
-  metti_(s);conferma(s?'Il PC mostra quello che apri qui':'Il PC mostra solo il cruscotto',null,()=>metti_(prima))}
- else if(b.dataset.voce!=null){const v=b.dataset.voce==='1',prima=VISTA.voce!==false;if(v===prima)return;comanda({voce:v}).then(disegnaImp);
+ if(b.dataset.voce!=null){const v=b.dataset.voce==='1',prima=VISTA.voce!==false;if(v===prima)return;comanda({voce:v}).then(disegnaImp);
   conferma(v?'Voce in cuffia accesa':'Voce in cuffia spenta',null,()=>comanda({voce:prima}).then(disegnaImp))}}
 /* --- Le cose lette dal PC (piste, calendario, carriera, setup provati) --- */
 let coseStato='';
@@ -741,7 +769,7 @@ function apriPc(s){const ip=indirizzoPc(),k=leggo('sx_pc_k','');if(!ip||!k)retur
  try{const q=JSON.parse(leggo('sx_uso_out','[]'));if(q.length){u='&u='+encodeURIComponent(JSON.stringify(q.slice(-7)));scrivo('sx_uso_out','[]')}}catch(e){}
  Uso.ok('comanda-pc');let g='';try{g=gcPerPc()}catch(e){}location.href='http://'+ip+':'+PORTA+'/m#t='+encodeURIComponent(k)+(s?'&s='+s:'')+'&tv=1'+u+g;return true}
 function disegnaCollega(){$('s-collega').innerHTML=`<div class="card"><ol class="passi"><li>Sul PC apri Simapex › Impostazioni › Telefono.</li><li>Inquadra il codice con la fotocamera del telefono.</li></ol></div>
- <p class="mu">Poi il tasto «Comanda il PC» in Home ti porta dritto al PC.</p><button class="pri largo" data-pc="1">Riprova a collegarti</button>`}
+ <p class="mu">Fatto questo, l’app si aggancia al PC da sola ogni volta che sei sul Wi-Fi di casa con Simapex aperto: non devi toccare niente.</p><button class="largo" data-pc="1">Se non si aggancia: apri la pagina del PC</button>`}
 /* t01: scuola a 5 gradini + 5 punteggi + focus. A casa dal PC (/api/m/scuola), fuori casa la copia in pc/prepost.json. Si legge soltanto. */
 const SCU={d:null,t:0};
 function scuolaCardT(j){
@@ -1119,7 +1147,7 @@ function sessioneHtmlT(){
  if(SESS.data)h+=`<div class="card">Allenamento del calendario: <b>${sE(SESS.data)}</b> <button class="bg" data-pfoggi="1">Foglio di oggi</button></div>`;
  h+='<div class="card"><b>Prima · quanto tempo hai?</b><div class="tre">'+[30,60,90].map(m=>`<button data-smin="${m}" aria-pressed="${SESS.min===m}" class="${SESS.min===m?'sel':''}">${m} minuti</button>`).join('')+'</div></div>';
  h+=SESS.d?foglioHtmlT(SESS.d):'<p class="mu">Preparo il foglio…</p>';
- if(SUL_PC)h+='<div class="cg">Telecomando</div>'+telecomandoHtml();
+ if(SUL_PC)h+='<div class="cg">Telecomando</div>'+telecomandoHtml()+'<div class="cg">Mostra sul PC</div>'+mostraSulPcHtml();
  h+='<div class="cg">Dopo</div>'+debriefHtmlT(SESS.db);
  const r=(go,t,x)=>`<button class="vriga" data-go="${go}">${t}<span>${x||''}›</span></button>`;
  h+='<div class="cg">Progressi e archivio</div>'+r('carriera','Progressi','livello, traguardi, ultime sessioni ')+r('comeandata','Com’è andata')+r('prepost','Prima e dopo la gara')+r('sessg','Sessioni di gioco','stint e giri ')+r('passate','Sessioni passate')+r('giri','Confronta i giri')+r('allena','Allenamento')+r('lezioni','Lezioni col coach')+r('piste','Tempi','piste e giri migliori ')+r('altro','Archivio','tutte le altre schermate ');
@@ -1379,7 +1407,7 @@ function avviaConsulta(){
  if(k&&diCasa(ip)){scrivo('sx_pc_k',k);scrivo('sx_pc_ip',ip);scrivo('sx_pc_ts',String(Date.now()));history.replaceState(null,'',location.pathname)}
  struttura();$('sezioni').addEventListener('click',clicPiste);$('s-imp').onclick=clicImp;
  usoAvvia();mostraConsulta();vai('pista');carica();
- if(k&&diCasa(ip))apriPc();        // appena inquadrato il codice si va dritti al comando
+ linkAvvia();        // e04: appena inquadrato il codice l'app si aggancia da sola al PC (la pagina del PC resta solo come ripiego)
  setInterval(()=>{if(!document.hidden&&Date.now()-ultimoCarico>110000)carica()},30000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-ultimoCarico>30000)carica()});
  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}
@@ -1599,7 +1627,7 @@ function gcAvvio(){
  addEventListener('online',()=>gcInviaCoda().then(gcEsiti));
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)gcInviaCoda().then(gcEsiti)});
  const q=new URLSearchParams(location.search),t=[q.get('url'),q.get('text'),q.get('title')];
- const gl=SUL_PC?HASH.get('gl'):null;
+ const gl=PAGINA_PC?HASH.get('gl'):null;
  if(gl){let L=[];try{L=JSON.parse(gl)}catch(e){}if(L.length){gcShare=true;setTimeout(async()=>{vai('gare');for(const l of L)await gcManda([l]);if(gcMsg)informa(gcMsg)},300)}}
  if(t.some(Boolean)){gcShare=true;history.replaceState(null,'',location.pathname+location.hash);setTimeout(()=>{vai('gare');gcManda(t).then(()=>{if(gcMsg)informa(gcMsg)})},0)}
  else gcInviaCoda().then(gcEsiti);
@@ -1610,7 +1638,7 @@ const btnG=e=>'';      // 16/12: le gare vanno nel calendario Google da sole, ni
 const htmlConsigli=j=>{const c=((j&&j.consigli)||[]).filter(e=>(e.gioco||'ACC')===giocoOra());
  return c.length?'<div class="card"><h2>Gare adatte a te</h2><p class="mu" style="margin:0 0 8px">Dall’elenco di SimGrid: giochi, piste e classi che conosci, di sera.</p>'+c.map(e=>`<div class="ob"><b class="num">${esc(String(e.quando||'').replace(/^\d{4}-(\d\d)-(\d\d)/,'$2/$1'))}</b> ${esc(e.nome)}${e.molto?' <span class="pill si">Molto adatta</span>':''}<div class="mu">${e.pista?esc(e.pista)+' · ':''}${(e.classi||[]).length?esc(e.classi.join(', '))+' · ':''}${esc(e.motivo||'')}</div></div>`).join('')+'</div>':''};
 
-if(SUL_PC)avviaComando();else avviaConsulta();
+if(PAGINA_PC)avviaComando();else avviaConsulta();
 gcAvvio();
 if(leggo('sx_tut','')!=='1'&&!/[?&]visto/.test(location.search))tutorial(0);
 </script></body></html>

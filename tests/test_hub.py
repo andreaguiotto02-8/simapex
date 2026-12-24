@@ -202,7 +202,7 @@ class SchermateDiPrima(unittest.TestCase):
                       "Comanda il PC", "Prossima sessione", "Prossima gara", "Il tuo migliore", "Più veloci", "Confronta con il tuo migliore", "Come funziona", "Annulla",
                       "Primo della community", "Tu rispetto al primo", "p.obiettivo.fase", "Nessuna gara in programma.",
                       "Cerca una pista", "Punti deboli", "Setup provati", "Note dell’ingegnere", "Mostra tutte", "data-pauto",
-                      "DOMANDE=", "data-df=\"fatto\"", "data-segui", "data-voce", "/api/m/gare", "ConfrontoSX.calcola", "pc/risposte/", "pc/giri/indice.json", "pc/gare.json", "pc/rotazioni.json", "Rotazione circuiti"):
+                      "DOMANDE=", "data-df=\"fatto\"", "data-mpc", "data-voce", "/api/m/gare", "ConfrontoSX.calcola", "pc/risposte/", "pc/giri/indice.json", "pc/gare.json", "pc/rotazioni.json", "Rotazione circuiti"):
             self.assertIn(pezzo, self.pagina, pezzo)
         self.assertNotIn('id="hamb"', self.pagina)       # niente più tre lineette: una sola navigazione
 

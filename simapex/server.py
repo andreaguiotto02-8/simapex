@@ -2639,9 +2639,72 @@ def avvia_rete():
     _rete["srv"] = srv
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     scrivi_log("telefono: in ascolto sulla rete di casa, porta %d, indirizzo %s" % (rete.PORTA_RETE, ", ".join(rete.indirizzi_locali()) or "nessuno"))
+    avvia_diretto()
+
+
+def _stato_diretto():
+    """e04: cosa va al telefono ogni secondo: lo stato breve (gia' pronto, nessuna lettura nuova) e il numero della vista."""
+    _ultima_richiesta[0] = time.time()          # telefono collegato: il programma non si chiude da solo
+    try:
+        rev = _vista.copia().get("rev")
+    except Exception:
+        rev = None
+    return {"stato": stato_breve(), "rev": rev}
+
+
+def _richiesta_diretta(r):
+    """e04: una chiamata del telefono arrivata dal collegamento diretto. Passa dalla stessa porta e dalle stesse regole
+    del telefono sulla rete di casa (chiave, elenco dei percorsi permessi): niente scorciatoie. Gira in un thread a parte."""
+    import http.client
+    if r.get("u", "").startswith("/api/m/eventi") or r.get("u", "").startswith("/api/m/vista?rev"):
+        return {"c": 400, "t": "{}"}        # i flussi lunghi non servono: lo stato arriva da solo
+    c = http.client.HTTPConnection("127.0.0.1", rete.PORTA_RETE, timeout=40)
+    try:
+        h = {"X-Simapex": chiave_rete()}
+        corpo = None
+        if r["m"] == "POST":
+            corpo = (r.get("b") or "{}").encode("utf-8")
+            h["Content-Type"] = "application/json"
+        c.request(r["m"], r["u"], body=corpo, headers=h)
+        x = c.getresponse()
+        return {"c": x.status, "t": x.read().decode("utf-8", "replace")}
+    except Exception:
+        return {"c": 502, "t": "{}"}
+    finally:
+        try:
+            c.close()
+        except Exception:
+            pass
+
+
+_diretto = {"c": None}
+
+
+def avvia_diretto():
+    """e04: il telefono si aggancia da solo, sul Wi-Fi di casa, senza tasti. Senza aiortc non fa niente (resta la pagina del PC)."""
+    if _diretto["c"] is not None:
+        return
+    try:
+        from . import collegamento_diretto
+        k = chiave_rete()
+        if not k or not collegamento_diretto.disponibile():
+            return
+        c = collegamento_diretto.CollegamentoDiretto(k, _stato_diretto, gestisci=_richiesta_diretta, log=lambda *a: scrivi_log("diretto: " + " ".join(str(x) for x in a)))
+        if c.avvia():
+            _diretto["c"] = c
+            scrivi_log("telefono: collegamento diretto in ascolto")
+    except Exception:
+        scrivi_log(traceback.format_exc())
+
+
+def ferma_diretto():
+    c, _diretto["c"] = _diretto["c"], None
+    if c is not None:
+        threading.Thread(target=c.ferma, daemon=True).start()
 
 
 def ferma_rete():
+    ferma_diretto()
     srv, _rete["srv"] = _rete["srv"], None
     if srv is not None:
         threading.Thread(target=lambda: (srv.shutdown(), srv.server_close()), daemon=True).start()

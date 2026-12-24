@@ -1,8 +1,9 @@
 /* e03: collegamento DIRETTO telefono <-> PC sul Wi-Fi di casa (WebRTC DataChannel, cifrato DTLS).
    La «presentazione» (offer/answer con i candidati dentro) passa da ntfy.sh ed e' compressa, cifrata e autenticata
    (AES-256-GCM) con la chiave di abbinamento: chi non ha la chiave non legge e non si aggancia.
-   Uguale a simapex/collegamento_diretto.py. NON ancora collegato all'app (prima solo la prova tecnica).
-   Uso: const c = SxDiretto.collega(chiave, {server, alStato, alCambio}); c.chiudi(); c.stats */
+   Uguale a simapex/collegamento_diretto.py. e04: collegato all'app; oltre allo stato in diretta porta le chiamate
+   dell'app al PC (chiama), cosi' l'app online funziona come quella servita dal PC.
+   Uso: const c = SxDiretto.collega(chiave, {server, alStato, alCambio, inPausa}); c.chiama('GET','/api/m/ping').then(...); c.chiudi(); c.stats */
 (function (G) {
   'use strict';
   var enc = new TextEncoder(), dec = new TextDecoder();
@@ -95,10 +96,12 @@
     var o = Object.assign({ servers: ['https://ntfy.envs.net', 'https://ntfy.adminforge.de'], attesaRisposta: 15000, attesaCanale: 15000, silenzio: 8000, alStato: null, alCambio: null, ritardoMax: 30000 }, opz || {});
     o.rifiutati = 0;
     var st = { stato: 'cerco', agganci: 0, tentativi: 0, errori: [], ricevuti: 0, ritardi: [], ultimo: 0, rifiutati: 0 };
-    var chiuso = false, corrente = null, ritardo = 2000;
+    var chiuso = false, corrente = null, ritardo = 2000, nq = 0, attese = {};
+    function fallisci(m) { var a = attese; attese = {}; Object.keys(a).forEach(function (k) { clearTimeout(a[k].t); a[k].ko(new Error(m)); }); }
     function cambia(s) { st.stato = s; if (o.alCambio) try { o.alCambio(s, st); } catch (_) {} }
     async function ciclo() {
       while (!chiuso) {
+        if (o.inPausa && o.inPausa()) { cambia('pausa'); await dormi(3000); continue; }      // fuori casa o senza rete: niente tentativi
         cambia('cerco'); st.tentativi++;
         var c;
         try { c = await tentativo(chiave, o); }
@@ -117,7 +120,14 @@
           c.pc.onconnectionstatechange = function () { if (['failed', 'closed', 'disconnected'].indexOf(c.pc.connectionState) >= 0) esci(); };
           c.canale.onmessage = function (m) {
             var d; try { d = JSON.parse(m.data); } catch (_) { return; }
-            st.ultimo = Date.now(); st.ricevuti++;
+            st.ultimo = Date.now();
+            if (d && d.r !== undefined) {                       // risposta a una chiamata (a pezzi)
+              var a = attese[d.r]; if (!a) return;
+              a.pezzi[d.i] = d.d; a.visti++; a.codice = d.c;
+              if (a.visti >= d.n) { delete attese[d.r]; clearTimeout(a.t); a.ok({ stato: a.codice, testo: a.pezzi.join('') }); }
+              return;
+            }
+            st.ricevuti++;
             var rit = Date.now() - d.t; st.ritardi.push(rit);
             try { c.canale.send(JSON.stringify({ e: d.n, t: d.t })); } catch (_) {}      // eco: il PC misura l'andata e ritorno
             if (o.alStato) try { o.alStato(d.s, rit, d.n); } catch (_) {}
@@ -125,14 +135,25 @@
           var guardia = setInterval(function () { if (chiuso || Date.now() - st.ultimo > o.silenzio) esci(); }, 1000);
         });
         try { c.pc.close(); } catch (_) {}
-        corrente = null;
+        corrente = null; fallisci('collegamento chiuso');
         if (!chiuso) { cambia('attesa'); await dormi(1000); }
       }
     }
     ciclo();
     return {
       stats: st,
-      chiudi: function () { chiuso = true; if (corrente) try { corrente.pc.close(); } catch (_) {} cambia('chiuso'); }
+      aperto: function () { return !!corrente && corrente.canale.readyState === 'open'; },
+      /* una chiamata all'app sul PC: risponde {stato, testo}; se il canale non c'e' fallisce subito */
+      chiama: function (metodo, url, corpo, ms) {
+        return new Promise(function (ok, ko) {
+          if (!corrente || corrente.canale.readyState !== 'open') return ko(new Error('PC non raggiungibile'));
+          var id = ++nq, msg = JSON.stringify({ q: id, m: metodo, u: url, b: corpo === undefined ? null : corpo });
+          if (msg.length > 61000) return ko(new Error('richiesta troppo lunga'));
+          attese[id] = { ok: ok, ko: ko, pezzi: [], visti: 0, t: setTimeout(function () { delete attese[id]; ko(new Error('PC non risponde')); }, ms || 20000) };
+          try { corrente.canale.send(msg); } catch (e) { clearTimeout(attese[id].t); delete attese[id]; ko(e); }
+        });
+      },
+      chiudi: function () { chiuso = true; fallisci('chiuso'); if (corrente) try { corrente.pc.close(); } catch (_) {} cambia('chiuso'); }
     };
   }
   G.SxDiretto = { collega: collega, _sigilla: sigilla, _apri: apri, _argomento: argomento };
