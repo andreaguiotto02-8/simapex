@@ -121,3 +121,17 @@ class TestApp(unittest.TestCase):
 
     def test_menu_a_quattro_voci_resta(self):
         self.assertIn("const PRINC=['pista','sessione','calendario','setupbox']", self.h)
+
+
+class ProvaCondividiCollegata(unittest.TestCase):
+    """e05: «Condividi» con l'app collegata: la gara va al PC dal canale diretto (ntfy.sh blocca le pagine web)."""
+
+    def test_coda_gare_va_dal_canale(self):
+        import os
+        html = open(os.path.join(os.path.dirname(__file__), "..", "telefono", "index.html"), encoding="utf-8").read()
+        i = html.index("async function gcInviaCoda()")
+        corpo = html[i:i + 1800]
+        self.assertIn("LINK.su&&!PAGINA_PC", corpo)
+        self.assertIn("/api/gara-link", corpo)
+        self.assertIn("Mi collego al PC", corpo)
+        self.assertIn("setTimeout(()=>{try{gcInviaCoda()}catch(e){}},300)", html)
