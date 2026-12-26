@@ -20,7 +20,7 @@ from .telemetria import Lettore
 from . import debriefing, ing_setup
 from . import punteggi, gradini
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google, piano
-from . import vista_pista, inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win, verifica_prove, appunti, blocchi
+from . import vista_pista, inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win, verifica_prove, appunti, blocchi, appunti_uso
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -1749,6 +1749,25 @@ def piano_per_telefono():
         return None
 
 
+def appunti_per_telefono():
+    """g03: «I tuoi appunti» e «Appunti per ...» per il telefono fuori casa (dentro pc/prepost.json: dati privati, il testo di Otto resta li').
+    Mai in pista: con il gioco in pista si tiene quello che c'era."""
+    try:
+        if in_pista_ora():
+            return _appunti_tel_cache.get("v")
+        giri = giri_completi()
+        v = appunti_uso.riepilogo_telefono(appunti_dati().elenco(), giri, _marche_di, _appunti_strumenti(), _curve_pista, _nome_pista_di(giri), sessioni_gioco.PAUSA_GIOCO_S)
+        v and v.pop("aggiornato", None)
+        _appunti_tel_cache["v"] = v
+        return v
+    except Exception:
+        scrivi_log("appunti per il telefono: " + traceback.format_exc().splitlines()[-1])
+        return None
+
+
+_appunti_tel_cache = {"v": None}
+
+
 def prepost_telefono():
     """Per il telefono (pagina «Prima e dopo»): obiettivi, ultimo riassunto e il giro guidato delle ultime piste (copia nei dati privati)."""
     piste, viste = [], set()
@@ -1775,7 +1794,7 @@ def prepost_telefono():
                                                           for o in obiettivi_tempo_dati()],
             "riassunto": prepost.riassunto_pronto(r, liv) if r else None, "giri_guidati": giri_g,
             "foglio": {str(m): {k: v for k, v in foglio_dati(m).items() if k != "live"} for m in foglio.TEMPI_SCELTA},
-            "scuola": scuola_dati(), "piano": piano_per_telefono()}      # s01: foglio di lavoro 30/60/90 min anche fuori casa
+            "scuola": scuola_dati(), "piano": piano_per_telefono(), "appunti": appunti_per_telefono()}      # s01: foglio di lavoro 30/60/90 min anche fuori casa
 
 
 # ---------------------------------------------------------------- q30: guida nei menu e nelle gare online
@@ -2200,6 +2219,104 @@ def radio_appunto(testo, st=None, via="", ora=None, confermare=False):
 def conferma_appunto():
     """«voce» = «Segnato.» (ingegnere a voce); «bip» = un bip corto (livello Muto o Silenzioso)."""
     return "bip" if (silenzioso() or _regia.livello == "muto") else "voce"
+
+
+def _appunti_strumenti():
+    """g03: le tre cose che servono a leggere gli appunti: la traccia di un giro, le curve della pista, il nome della pista. Si leggono solo quando servono."""
+    tr, cache = tracce_giri(), {}
+
+    def traccia_di(g):
+        k = (g.get("auto"), g.get("pista"))
+        if k not in cache:
+            try:
+                cache[k] = tr.carica(*k).get("giri") or []
+            except Exception:
+                cache[k] = []
+        for t in reversed(cache[k]):
+            if t.get("tempo_ms") == g.get("tempo_ms") and abs((t.get("ts") or 0) - (g.get("ts") or 0)) <= 20:
+                return t.get("t")
+        return None
+    return traccia_di
+
+
+def _nome_pista_di(giri):
+    nomi = {}
+    for g in giri:
+        if g.get("pista") and g.get("nome_pista"):
+            nomi[g["pista"]] = str(g["nome_pista"])[:60]
+    return lambda pista: nomi.get(pista) or (pista or "")
+
+
+def appunti_vista(quale, q=None):
+    """g03: i dati per «I tuoi appunti» (dopo) e «Appunti per ...» (prima), per PC e telefono. `q` = {auto, pista, gioco, sid}.
+    Prima: l'auto e la pista del gioco acceso, altrimenti quelle dell'ultima sessione. Mai in pista: si calcola solo a gioco spento o ai box."""
+    q = q or {}
+    try:
+        if in_pista_ora():
+            return {"ok": True, "occupato": True, "quale": quale}
+        arch = appunti_dati()
+        giri = giri_completi()
+        try:
+            arch.completa(giri)
+        except Exception:
+            pass
+        note = arch.elenco()
+        nome_di, traccia_di = _nome_pista_di(giri), _appunti_strumenti()
+        if quale == "dopo":
+            try:
+                sid = int(q.get("sid") or 0) or None
+            except (TypeError, ValueError):
+                sid = None
+            return appunti_uso.vista_dopo(note, giri, _marche_di, traccia_di, _curve_pista, nome_di, sessioni_gioco.PAUSA_GIOCO_S, sid)
+        auto, pista, gioco = q.get("auto"), q.get("pista"), q.get("gioco")
+        if not (auto and pista):
+            st = _lettore.stato()
+            if st.get("collegato"):
+                auto, pista, gioco = st.get("auto"), st.get("pista"), st.get("gioco")
+            else:
+                ult = max((g for g in giri if g.get("ts") and g.get("auto") and g.get("pista")), key=lambda g: g["ts"], default=None)
+                if ult:
+                    auto, pista, gioco = ult["auto"], ult["pista"], ult.get("gioco")
+        return appunti_uso.vista_prima(note, giri, _marche_di, traccia_di, _curve_pista, nome_di(pista), auto, pista, gioco, sessioni_gioco.PAUSA_GIOCO_S)
+    except Exception:
+        scrivi_log("appunti: vista non calcolata: " + traceback.format_exc().splitlines()[-1])
+        return {"ok": False, "quale": quale}
+
+
+def appunti_azione(c):
+    """g03: un tocco su un appunto (PC e telefono): fatto, riapri, togli, tieni/scarta (da confermare), detta/posizione (da chiarire).
+    Ritorna {ok}. Il testo dell'appunto non va mai nel registro."""
+    c = c if isinstance(c, dict) else {}
+    ident, az = c.get("id"), str(c.get("azione") or "")
+    if isinstance(ident, bool) or not isinstance(ident, int):
+        return {"ok": False}
+    arch = appunti_dati()
+    ok = {"fatto": lambda: arch.segna_fatto(ident, True), "riapri": lambda: arch.segna_fatto(ident, False), "togli": lambda: arch.togli(ident),
+          "scarta": lambda: arch.decidi(ident, False), "tieni": lambda: arch.decidi(ident, True),
+          "detta": lambda: arch.chiarisci(ident, "detta"), "posizione": lambda: arch.chiarisci(ident, "posizione")}.get(az)
+    return {"ok": bool(ok and ok())}
+
+
+_appunto_box = {"nel_box": False, "detti": set(), "chiave": None}
+
+
+def _appunto_ai_box(st):
+    """g03: ai box, fermo, una frase breve «Appunto da ultima volta: ...» (una per visita, mai la stessa due volte). Solo se l'ingegnere non e' Muto ne'
+    Silenzioso; mai in pista, mai in frenata (decide la regia: parla solo da fermo o ai box). Costo: un confronto di numeri a ogni lettura, il resto una volta per visita."""
+    box = bool(st.get("collegato") and st.get("in_box") and (st.get("velocita") or 0) < 5)
+    if not box:
+        _appunto_box["nel_box"] = False
+        return
+    if _appunto_box["nel_box"]:
+        return
+    _appunto_box["nel_box"] = True
+    if silenzioso() or _regia.livello == "muto":
+        return
+    v = appunti_vista("prima", {"auto": st.get("auto"), "pista": st.get("pista"), "gioco": st.get("gioco")})
+    f = appunti_uso.frase_box(v.get("lista"), _appunto_box["detti"]) if v.get("ok") and not v.get("occupato") else None
+    if f:
+        _appunto_box["detti"].add(f[0])
+        _regia.proponi({"tipo": "appunto_box", "priorita": 4, "chiave": "appunto_box", "testo": f[1], "valore": "appunto_box|%s" % f[0]})
 
 
 def radio_risposta(codice=None, testo=None, da="tasto", ident=None, extra=None, t0=None):
@@ -3042,6 +3159,8 @@ class Gestore(BaseHTTPRequestHandler):
             self._file_telefono("confronto.js", "application/javascript")
         elif p in ("/pista3.js", "/m/pista3.js"):       # c01: lo stesso disegno «In pista» per PC e telefono
             self._file_telefono("pista3.js", "application/javascript")
+        elif p in ("/appunti-ui.js", "/m/appunti-ui.js"):       # g03: gli stessi «appunti» per PC e telefono
+            self._file_telefono("appunti-ui.js", "application/javascript")
         elif p == "/api/m/ping":
             self._invia(200, json.dumps({"simapex": True, "versione": VERSIONE, "nome": rete.nome_pc()}), "application/json")
         elif p == "/api/m/vista":
@@ -3082,6 +3201,9 @@ class Gestore(BaseHTTPRequestHandler):
             self._invia(200, json.dumps(debriefing_dati(), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/inpista":       # s02: stato in pista per il telefono (a casa)
             self._invia(200, json.dumps(inpista_dati((q.get("minuti") or [""])[0], (q.get("sez") or [""])[0] or None), ensure_ascii=False, separators=(",", ":")), "application/json")
+        elif p == "/api/m/appunti":       # g03: «I tuoi appunti» (dopo) e «Appunti per ...» (prima), PC e telefono a casa
+            self._invia(200, json.dumps(appunti_vista("dopo" if (q.get("q") or [""])[0] == "dopo" else "prima",
+                                                       {k: (q.get(k) or [""])[0] for k in ("auto", "pista", "gioco", "sid")}), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/prepost":       # q29b: giro guidato, obiettivi di tempo e riassunto per il telefono (a casa)
             self._invia(200, json.dumps(prepost_telefono(), ensure_ascii=False, separators=(",", ":")), "application/json")
         elif p == "/api/m/livelli":       # q17: tempi della community (copia locale; senza rete va bene l'ultima)
@@ -3126,6 +3248,12 @@ class Gestore(BaseHTTPRequestHandler):
                 v = _vista.cambia(c if isinstance(c, dict) else {}, da="pc" if self.locale else "tel")
                 self._invia(200, json.dumps(v), "application/json")
             except Exception:
+                self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/m/appunti":       # g03: un tocco su un appunto: fatto, togli, tieni/scarta, scegli la curva
+            try:
+                self._invia(200, json.dumps(appunti_azione(self._corpo_json())), "application/json")
+            except Exception:
+                scrivi_log("appunti: tocco non riuscito: " + traceback.format_exc().splitlines()[-1])
                 self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/m/tasto":       # s02: telecomando
             try:
@@ -3268,6 +3396,10 @@ class Gestore(BaseHTTPRequestHandler):
                     except Exception:
                         pass
                     _regia.tick(d)                      # r01: al massimo un avviso, nel momento giusto
+                    try:
+                        _appunto_ai_box(d)      # g03: ai box, una frase breve con un appunto dell'ultima volta (mai in pista)
+                    except Exception:
+                        scrivi_log("appunti ai box: " + traceback.format_exc().splitlines()[-1])
                     _avanza_percorso(d)      # s02: run plan; al box l'ingegnere dice cosa fa il prossimo run
                 except Exception:
                     scrivi_log(traceback.format_exc())
@@ -4271,11 +4403,11 @@ class GestoreRete(Gestore):
     """La porta del telefono: stessa logica di quella del PC, ma solo da indirizzi di casa, con la chiave,
     e solo per le richieste che servono al telefono (niente chiusura, chiavi, copie dei comandi)."""
     locale = False
-    LIBERI = ("/m", "/m/", "/m/manifest.json", "/m/icona-192.png", "/m/icona-512.png", "/api/m/ping", "/confronto.js", "/m/confronto.js", "/pista3.js", "/m/pista3.js", "/favicon.ico")
+    LIBERI = ("/m", "/m/", "/m/manifest.json", "/m/icona-192.png", "/m/icona-512.png", "/api/m/ping", "/confronto.js", "/m/confronto.js", "/pista3.js", "/m/pista3.js", "/appunti-ui.js", "/m/appunti-ui.js", "/favicon.ico")
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
               "/api/coach", "/api/garage", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
-               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/diag", "/api/m/tasto", "/api/m/cruscotto", "/api/m/piano", "/api/m/calendario", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid", "/api/gara-link")
+               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/diag", "/api/m/tasto", "/api/m/appunti", "/api/m/cruscotto", "/api/m/piano", "/api/m/calendario", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid", "/api/gara-link")
 
     def _controlla(self, metodo):
         from urllib.parse import parse_qs, urlparse
@@ -4308,7 +4440,7 @@ class GestoreRete(Gestore):
         if not (u.path in ok if metodo == "POST" else any(u.path == x or u.path.startswith(x) for x in ok)):
             self._invia(403, "non permesso", "text/plain")
             return False
-        if metodo == "POST" and u.path.startswith("/api/m/") and u.path not in ("/api/m/vista", "/api/m/uso", "/api/m/diag", "/api/m/tasto", "/api/m/cruscotto", "/api/m/piano", "/api/m/calendario"):
+        if metodo == "POST" and u.path.startswith("/api/m/") and u.path not in ("/api/m/vista", "/api/m/uso", "/api/m/diag", "/api/m/tasto", "/api/m/appunti", "/api/m/cruscotto", "/api/m/piano", "/api/m/calendario"):
             self._invia(403, "non permesso", "text/plain")
             return False
         if ip not in _rete["visti"]:

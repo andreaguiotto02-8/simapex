@@ -6,6 +6,8 @@ giro, punto del giro, curva piu' vicina, tempi. A fine sessione Otto ritrova cos
 g01b (26/12/2026): niente parola chiave. Ogni frase detta in radio si classifica (`classifica`): domanda, comando, problema dell'auto, appunto sicuro o
 appunto «da confermare» (dubbio: campo `confermare` vero; a fine sessione Otto lo tiene o lo scarta). Meglio un appunto in piu' che uno perso.
 
+g03 (26/12/2026): le note si usano - vedi appunti_uso.py (fine sessione, «Prima», frase ai box); qui solo «fatto» e «togli».
+
 g01d (26/12/2026): ogni nota e' legata a UNA curva (o al «giro intero»), a UN giro, al tempo di QUEL giro e al tipo (sessione, blocco): non e' una regola
 generale. La curva e' quella detta da Otto (numero o nome); se non torna con dove si trova l'auto (oltre 3 curve prima) si salvano tutte e due e si chiede
 conferma a fine sessione, mai in pista. Se non nomina nessuna curva: «giro intero», con la curva passata da poco come suggerimento.
@@ -493,6 +495,25 @@ class Appunti:
                         del lista[i]
                     return self._scrivi(d)
             return False
+
+    def segna_fatto(self, ident, fatto=True):
+        """g03: Otto segna una nota «fatto» (o la riapre) con un tocco. La nota resta: non sparisce da sola e si puo' riaprire."""
+        with _lock:
+            d = self._leggi()
+            for x in d["appunti"]:
+                if x.get("id") == ident:
+                    if fatto:
+                        x["fatto"] = True
+                        x["fatto_ts"] = int(time.time())
+                    else:
+                        x.pop("fatto", None)
+                        x.pop("fatto_ts", None)
+                    return self._scrivi(d)
+            return False
+
+    def togli(self, ident):
+        """g03: Otto toglie una nota con un tocco. Ritorna vero se l'ha trovata. Le note vecchie non si tolgono mai da sole."""
+        return self.decidi(ident, False)
 
     def elenco(self):
         with _lock:

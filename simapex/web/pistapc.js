@@ -77,4 +77,10 @@ async function ppElenco(){
  if(!A.some(a=>a.length)&&idx.length)return{stato:rotti?"errore":"occupato"};
  return{stato:"ok",righe:[].concat(...A).sort((a,b)=>b.ts-a.ts).slice(0,60)}}
 P3.monta($("p3Vista"),{ogni:1000,diag:ppDiag,msgErrore:"Non riesco a leggere le sessioni salvate.<br><small>Tocca Riprova.</small>",alto:true,attivo:()=>schermo==="inpista",carica:ppCarica,elenco:ppElenco,vivo:()=>!!(ST&&ST.collegato)});
-function disegnaPista(){P3.disegna();P3.tick()}
+/* g03: a gioco spento, in cima a Pista una riga «Appunti per Imola (3)» (i piu' utili per primi; mai quando il gioco e' acceso) */
+async function ppAppunti(){const el=$("apPistaP");if(!el)return;
+ if(ST&&ST.collegato){if(el.dataset.h){el.innerHTML="";el.dataset.h=""}return}
+ try{const p=await api("/api/m/appunti?q=prima");if(p&&p.occupato)return;const h=AppUI.primaHtml(p,"pista");if(el.dataset.h!==h){el.innerHTML=h;el.dataset.h=h}}catch(e){}}
+AppUI.aggancia($("apPistaP"),(id,az)=>api("/api/m/appunti",{id,azione:az}),ppAppunti);
+setInterval(()=>{if(schermo==="inpista"&&!document.hidden)ppAppunti()},15000);
+function disegnaPista(){P3.disegna();P3.tick();ppAppunti()}

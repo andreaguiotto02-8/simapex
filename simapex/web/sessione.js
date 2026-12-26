@@ -39,7 +39,16 @@ function dbCard(j){
 async function dbCarica(){
  try{const j=await api("/api/debriefing");DB.d=j;DB.t=Date.now();const e=$("dbOra");if(e)e.innerHTML=dbCard(j)}
  catch(x){const e=$("dbOra");if(e)e.innerHTML=dbCard(null)}}
-function disegnaSessione(){sfDisegna();sfCarica(true);dbCarica()}
+/* g03: «Appunti per ...» in Prima e «I tuoi appunti» in Dopo (dagli appunti detti a voce; i numeri li calcola il programma, qui si scrive soltanto) */
+const AP={p:null,d:null,occ:false};
+async function apCarica(){
+ try{const[p,d]=await Promise.all([api("/api/m/appunti?q=prima"),api("/api/m/appunti?q=dopo")]);
+  if(p&&p.occupato)return;AP.p=p;AP.d=d;apDisegna()}catch(e){}}
+function apDisegna(){const a=$("apPrimaS"),b=$("apDopoS");const h1=AP.p?AppUI.primaHtml(AP.p,"sess"):"",h2=AP.d?AppUI.dopoHtml(AP.d):"";
+ if(a&&a.dataset.h!==h1){a.innerHTML=h1;a.dataset.h=h1}if(b&&b.dataset.h!==h2){b.innerHTML=h2;b.dataset.h=h2}}
+function apAgisci(id,az){return api("/api/m/appunti",{id,azione:az})}
+AppUI.aggancia($("apPrimaS"),apAgisci,apCarica);AppUI.aggancia($("apDopoS"),apAgisci,apCarica);
+function disegnaSessione(){sfDisegna();sfCarica(true);dbCarica();apCarica()}
 async function sfBriefing(){
  const t=$("fBriefTxt");if(t)t.textContent="";
  try{const j=await api("/api/radio-risposta",{codice:"briefing",da:"pulsante"});
@@ -52,6 +61,6 @@ $("s-sessione").addEventListener("click",e=>{
  const v=e.target.closest("button[data-vai]");if(v){vai(v.dataset.vai);return}
  const dv=e.target.closest("button[data-dbvoce]");if(dv){if(DB.d&&DB.d.debrief){try{parla(null,DB.d.debrief.voce,0,true)}catch(x){}}return}
  if(e.target.closest("#fBrief"))sfBriefing()});
-setInterval(()=>{if(schermo==="sessione"&&!document.hidden)dbCarica()},10000);
+setInterval(()=>{if(schermo==="sessione"&&!document.hidden){dbCarica();apCarica()}},10000);
 setInterval(()=>{if(schermo==="sessione"&&!document.hidden)sfCarica(false)},15000);
 if(schermo==="sessione")disegnaSessione();      /* il primo vai("sessione") parte prima che questo file sia caricato */

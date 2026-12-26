@@ -438,3 +438,18 @@ nav#nav .arch{opacity:.9}nav#nav button.arch{font-size:.95em}
 header#top{padding-right:4.2em}
 .menuBtn.rotella{position:absolute;right:.8em;top:.4em;z-index:2}
 .menuBtn.rotella #menuNome{display:none}
+/* g03: appunti a voce resi utili (PC e telefono) */
+.apDopo .apTesta{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.apBl{font-size:15px;margin:14px 0 4px}.apLista{list-style:none;margin:0;padding:0}
+.apRiga{border-top:1px solid #262d3a;padding:10px 0;display:flex;flex-direction:column;gap:5px}
+.apRiga.apFatto{opacity:.62}
+.apCtx{color:#8f9aae;font-size:12px}.apTxt{font-size:15px;line-height:1.4}
+.apNum{font-size:13px;color:#cfd6e4;line-height:1.4}
+.apEs{display:flex;gap:6px;flex-wrap:wrap}
+.apChip{font-size:12px;border-radius:999px;padding:2px 9px;border:1px solid #3a4352;background:#1a2029;color:#c3cbd9}
+.apChip.apOk{background:#12391f;border-color:#1f6b3b;color:#8be0a8}.apChip.apKo{background:#3d1717;border-color:#7a2a2a;color:#ffb4b4}.apChip.apAv{background:#3a2d10;border-color:#7a5d1c;color:#ffd27a}
+.apSc{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.apQ{font-size:13px;color:#ffd27a;flex-basis:100%}
+.apBt{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}.apRiga button,.apSc button{min-height:40px;padding:6px 14px}
+.apPrima{background:#141922;border:1px solid #262d3a;border-radius:12px;padding:8px 14px;margin:0 0 10px}
+.apPrima>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600}
+.apNota{margin:10px 0 0;font-size:12px}

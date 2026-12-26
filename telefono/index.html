@@ -21,7 +21,7 @@ main{max-width:640px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-rig
 .sub{color:var(--mu);margin:0 0 12px}.sub:empty{display:none}
 .fasiT{display:flex;gap:6px;margin:0 0 10px}.fasiT button{flex:1;min-height:48px;font-weight:700;font-size:16px}.fasiT button.sel,.tre button.sel{background:var(--ac);border-color:var(--ac);color:#fff}.tre{display:flex;gap:6px;margin-top:8px}.tre button{flex:1;min-height:48px;font-weight:700}
 .scGradT{margin:8px 0;padding-left:1.3em}.scGradT li{margin:.3em 0;color:var(--mu)}.scGradT li.ora{color:#fff}.scGradT li.fatto{color:var(--ok)}.scPT .tr{margin:4px 0}
-.debriefT{line-height:1.45}.dbPT{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}.dbKT{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.dbPT p{margin:0;font-size:16px;font-weight:700}.dbPT.b .dbKT{color:#8fe3a1}.dbPT.e .dbKT{color:#ff8a7a}.dbPT ul{margin:0 0 0 18px;padding:0}.dbPT li{margin:3px 0}
+/* g03: appunti a voce resi utili (PC e telefono) */.apDopo .apTesta{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.apBl{font-size:15px;margin:14px 0 4px}.apLista{list-style:none;margin:0;padding:0}.apRiga{border-top:1px solid #262d3a;padding:10px 0;display:flex;flex-direction:column;gap:5px}.apRiga.apFatto{opacity:.62}.apCtx{color:#8f9aae;font-size:12px}.apTxt{font-size:15px;line-height:1.4}.apNum{font-size:13px;color:#cfd6e4;line-height:1.4}.apEs{display:flex;gap:6px;flex-wrap:wrap}.apChip{font-size:12px;border-radius:999px;padding:2px 9px;border:1px solid #3a4352;background:#1a2029;color:#c3cbd9}.apChip.apOk{background:#12391f;border-color:#1f6b3b;color:#8be0a8}.apChip.apKo{background:#3d1717;border-color:#7a2a2a;color:#ffb4b4}.apChip.apAv{background:#3a2d10;border-color:#7a5d1c;color:#ffd27a}.apSc{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.apQ{font-size:13px;color:#ffd27a;flex-basis:100%}.apBt{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}.apRiga button,.apSc button{min-height:40px;padding:6px 14px}.apPrima{background:#141922;border:1px solid #262d3a;border-radius:12px;padding:8px 14px;margin:0 0 10px}.apPrima>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600}.apNota{margin:10px 0 0;font-size:12px}.debriefT{line-height:1.45}.dbPT{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}.dbKT{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.dbPT p{margin:0;font-size:16px;font-weight:700}.dbPT.b .dbKT{color:#8fe3a1}.dbPT.e .dbKT{color:#ff8a7a}.dbPT ul{margin:0 0 0 18px;padding:0}.dbPT li{margin:3px 0}
 .foglioT{line-height:1.45}.fRigaT{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}.fKT{color:var(--mu);font-size:12px;text-transform:uppercase;letter-spacing:.06em}.fRigaT ol{margin:0 0 0 18px;padding:0}.fGaraT{background:var(--ac-bg,#2b1a10);border:1px solid var(--ac);border-radius:10px;padding:8px 10px;margin:8px 0}.fAvvT{color:#ffc542;margin:8px 0 0}
 .cg{color:var(--mu);font-size:13px;text-transform:uppercase;letter-spacing:.06em;margin:18px 0 8px}
 .card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
@@ -162,6 +162,7 @@ body.p3on #p3Vista{height:100dvh}
 <div id="toast" role="status" hidden><span id="toast-t"></span><button id="toast-annulla">Annulla</button></div>
 <script src="confronto.js"></script>
 <script src="pista3.js"></script>
+<script src="appunti-ui.js"></script>
 <script src="diretto.js"></script>
 <script>
 /* uso.js v1 (d03, copia del modulo comune): misura minima e anonima, solo nomi fissi di schermate/tasti/azioni. */
@@ -981,7 +982,7 @@ function cambiaPrepostT(e){if(e.target.id==='pp-p'&&PPT.d){PPT.p=e.target.value;
 /* =================== s01: SESSIONE (Prima / In pista / Dopo) e FOGLIO DI LAVORO ===================
    Prima = il foglio calcolato dal PC sui giri salvati (a casa /api/m/foglio, fuori casa la copia in pc/prepost.json). In pista e Dopo
    riusano le schermate di prima. Il briefing a voce e' sul PC (cuffia), qui si legge soltanto. */
-const SESS={min:+leggo('sx_sess_min','60')||60,fase:'prima',d:null,n:0,db:null,data:null};
+const SESS={min:+leggo('sx_sess_min','60')||60,fase:'prima',d:null,n:0,db:null,data:null,ap:null};
 /* u01 «Calendario dinamico» (telefono): allenamenti costruiti intorno a lezioni e gare; ogni allenamento apre il SUO foglio.
    A casa: /api/m/piano (e si puo' aggiungere lezione/gara subito). Fuori casa: la copia in pc/prepost.json; le voci nuove partono come file in pc/calendario-telefono. */
 const PIANO={d:null,t:0,msg:''},PG=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
@@ -1149,7 +1150,8 @@ async function pistaElenco(){
  R.forEach((r,i)=>{if(r.status==='fulfilled')A.push(r.value);else{rotti++;pistaDiag('Pista salvata: file '+(L[i]&&L[i].file||'?')+' non letto ('+(r.reason&&r.reason.message||r.reason)+')')}});
  if(!A.some(a=>a.length)&&L.length){const q=rotti||IDXerr!=='pista';if(q)pistaDiag('Pista salvata: nessun file di giri leggibile ('+L.length+' file)');return{stato:q?'errore':'occupato'}};
  return{stato:'ok',righe:[].concat(...A).sort((a,b)=>b.ts-a.ts).slice(0,60)}}
-function disegnaPista(){const el=$('s-pista');if(!el)return;if(!$('p3Vista'))el.innerHTML='<div id="p3Vista"></div>';
+function disegnaPista(){const el=$('s-pista');if(!el)return;if(!$('p3Vista'))el.innerHTML='<div id="apPistaT"></div><div id="p3Vista"></div>';
+ AppUI.aggancia(el,appuntiAgisciT,null);if(!SESS.ap)appuntiCaricaT();else appuntiPistaT();
  P3.monta($('p3Vista'),{ogni:2000,alto:true,attivo:()=>TAB==='pista',carica:pistaCarica,elenco:pistaElenco,diag:pistaDiag,vivo:()=>!!(SUL_PC&&STATO&&STATO.collegato),attesa:()=>!!(leggo('sx_pc_k','')&&LINK.c&&!LINK.su&&!fuoriCasa()&&performance.now()<20000)})}
 /* s03: Debriefing in 3 punti (Dopo). A casa dal PC, fuori casa la copia dentro pc/prepost.json. Si legge soltanto. */
 function dbSetupT(u){if(!u)return'';
@@ -1170,10 +1172,11 @@ function sessioneHtmlT(){
  /* e1: una pagina sola (niente tasti Prima / In pista / Dopo / Run): foglio, telecomando a casa, debriefing, poi le altre schermate */
  let h='';
  if(SESS.data)h+=`<div class="card">Allenamento del calendario: <b>${sE(SESS.data)}</b> <button class="bg" data-pfoggi="1">Foglio di oggi</button></div>`;
+ if(SESS.ap&&SESS.ap.prima)h+=AppUI.primaHtml(SESS.ap.prima,'sess',!SUL_PC);
  h+='<div class="card"><b>Prima · quanto tempo hai?</b><div class="tre">'+[30,60,90].map(m=>`<button data-smin="${m}" aria-pressed="${SESS.min===m}" class="${SESS.min===m?'sel':''}">${m} minuti</button>`).join('')+'</div></div>';
  h+=SESS.d?foglioHtmlT(SESS.d):'<p class="mu">Preparo il foglio…</p>';
  if(SUL_PC)h+='<div class="cg">Telecomando</div>'+telecomandoHtml()+'<div class="cg">Mostra sul PC</div>'+mostraSulPcHtml();
- h+='<div class="cg">Dopo</div>'+debriefHtmlT(SESS.db);
+ h+='<div class="cg">Dopo</div>'+debriefHtmlT(SESS.db)+(SESS.ap?AppUI.dopoHtml(SESS.ap.dopo,!SUL_PC):'');
  const r=(go,t,x)=>`<button class="vriga" data-go="${go}">${t}<span>${x||''}›</span></button>`;
  h+='<div class="cg">Progressi e archivio</div>'+r('carriera','Progressi','livello, traguardi, ultime sessioni ')+r('comeandata','Com’è andata')+r('prepost','Prima e dopo la gara')+r('sessg','Sessioni di gioco','stint e giri ')+r('passate','Sessioni passate')+r('giri','Confronta i giri')+r('allena','Allenamento')+r('lezioni','Lezioni col coach')+r('piste','Tempi','piste e giri migliori ')+r('altro','Archivio','tutte le altre schermate ');
  return h}
@@ -1184,7 +1187,19 @@ async function debriefCaricaT(){
   if(d)scrivo('sx_debrief',JSON.stringify(d));else d=JSON.parse(leggo('sx_debrief','null'))}
  catch(e){try{d=JSON.parse(leggo('sx_debrief','null'))}catch(x){d=null}}
  if(TAB!=='sessione')return;SESS.db=d;metti(el,sessioneHtmlT())}
-async function disegnaSessioneT(){const el=$('s-sessione');if(!el)return;metti(el,sessioneHtmlT());debriefCaricaT();setTimeout(rcStato,50);
+/* g03: «Appunti per ...» (Prima) e «I tuoi appunti» (Dopo): a casa dal PC, fuori casa la copia dentro pc/prepost.json */
+async function appuntiCaricaT(){
+ let a=null;
+ try{if(SUL_PC){const[p,d]=await Promise.all([api('/api/m/appunti?q=prima'),api('/api/m/appunti?q=dopo')]);if(p&&p.occupato)return;a={prima:p,dopo:d}}
+  else if(leggo('sx_k','')){const n=await scarica('pc/prepost.json');a=n&&n.appunti||null}
+  if(a)scrivo('sx_appunti',JSON.stringify(a));else a=JSON.parse(leggo('sx_appunti','null'))}
+ catch(e){try{a=JSON.parse(leggo('sx_appunti','null'))}catch(x){a=null}}
+ if(a){SESS.ap=a;if(TAB==='sessione'&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.apRiga')))metti($('s-sessione'),sessioneHtmlT());if(TAB==='pista')appuntiPistaT()}}
+function appuntiPistaT(){const el=$('apPistaT');if(!el)return;
+ if(STATO&&STATO.collegato&&SUL_PC){metti(el,'');return}
+ metti(el,SESS.ap&&SESS.ap.prima?AppUI.primaHtml(SESS.ap.prima,'pista',!SUL_PC):'')}
+async function appuntiAgisciT(id,az){if(!SUL_PC)return;await api('/api/m/appunti',{id,azione:az});await appuntiCaricaT()}
+async function disegnaSessioneT(){AppUI.aggancia($('s-sessione'),appuntiAgisciT,null);appuntiCaricaT();const el=$('s-sessione');if(!el)return;metti(el,sessioneHtmlT());debriefCaricaT();setTimeout(rcStato,50);
  const gen=++SESS.n,m=SESS.min,G=giocoOra();
  try{let f=null;
   if(SUL_PC)f=await api('/api/m/foglio?minuti='+m+'&gioco='+encodeURIComponent(G)+(SESS.data?'&d='+encodeURIComponent(SESS.data):''));

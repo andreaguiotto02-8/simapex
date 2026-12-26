@@ -64,14 +64,16 @@
 <main>
 <!-- PISTA (e02): prima voce, schermata d'apertura. Ultima sessione salvata a gioco spento, gli stessi numeri in diretta a gioco acceso. -->
 <section id="s-inpista" class="schermo" hidden>
- <div class="imp"><div id="p3Vista"></div></div>
+ <div class="imp"><div id="apPistaP"></div><div id="p3Vista"></div></div>
 </section>
 <!-- SESSIONE (e02): una pagina sola: foglio di lavoro con run plan, debriefing, poi le altre schermate. Niente tasti Prima / In pista / Dopo / Run. -->
 <section id="s-sessione" class="schermo" hidden>
  <div class="imp">
+  <div id="apPrimaS"></div>
   <div id="sessPrima"><div class="card">Un attimo...</div></div>
   <div id="sessDopo">
    <div id="dbOra"><div class="card debrief"><h2>Debriefing</h2><p class="mu">Cerco l'ultima sessione...</p></div></div>
+   <div id="apDopoS"></div>
    <div class="card"><h2>Dopo e altro</h2><p class="mu">Tutto quello che serve prima e dopo la pista, in un posto solo.</p>
     <div class="sessVai"><button class="pri grande" data-vai="prepost">Riassunto e giro guidato</button><button class="grande" data-vai="carriera">Progressi</button><button class="grande" data-vai="sessgioco">Sessioni di gioco</button><button class="grande" data-vai="sessioni">Confronto giri</button><button class="grande" data-vai="brief">Dati della sessione</button><button class="grande" data-vai="lezioni">Lezioni col coach</button><button class="grande" data-vai="allena">Allenamento</button><button class="grande" data-vai="dafare">Setup da fare</button><button class="grande" data-vai="adesso">Prima della pista</button><button class="grande" data-vai="guida">Guida</button><button class="grande" data-vai="crusc">Personalizza cruscotto</button><button class="grande" data-vai="pista">Ingegnere</button><button class="grande" data-vai="volante">Volante</button><button class="grande" data-vai="guidam">Guida nei menu</button><button class="grande" data-vai="migliora">L'ingegnere migliora</button><button class="grande" id="sessArchivio">Archivio</button></div></div>
   </div>
@@ -475,6 +477,7 @@
 <script src="/prepost.js?v=__VERSIONE__"></script>
 <script src="/sessgioco.js?v=__VERSIONE__"></script>
 <script src="/pista3.js?v=__VERSIONE__"></script>
+<script src="/appunti-ui.js?v=__VERSIONE__"></script>
 <script src="/pistapc.js?v=__VERSIONE__"></script>
 <script src="/sessione.js?v=__VERSIONE__"></script>
 <script src="/scuola.js?v=__VERSIONE__"></script>
