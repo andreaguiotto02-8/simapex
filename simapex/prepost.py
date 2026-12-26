@@ -15,6 +15,7 @@ import threading
 import time
 
 from . import circuito
+from . import curve_ufficiali as cu
 from .telemetria import formatta_tempo
 
 PAROLE_AL_SECONDO = 2.4            # voce italiana normale: circa 145 parole al minuto
@@ -107,7 +108,7 @@ def passi_pista(tracciato, giri=(), migliore=None):
     for k, c in enumerate(curve, 1):
         i = int(c * n) % n
         vmin = min(v[(i + d) % n] for d in range(-3, 4))
-        p = {"n": k, "pos": c, "tipo": tipo_curva(vmin), "vmin": int(round(vmin / 5.0) * 5), "prima_m": None,
+        p = {"n": k, "pos": c, "num": cu.numero(curve, k), "nome": (cu.etichette(curve)[k - 1]["nome"]), "cv": cu.Cv(curve, k), "ufficiale": cu.e_ufficiale(curve), "tipo": tipo_curva(vmin), "vmin": int(round(vmin / 5.0) * 5), "prima_m": None,
              "frena_m": _frena_stima(v, i, lung), "tuo_frena_m": None, "marcia": _marcia(migliore or {}, c), "blocchi": 0, "pattina": 0, "giri_tuoi": 0}
         prec = curve[k - 2] if k > 1 else curve[-1]
         gap = ((c - prec) % 1.0) * lung
@@ -121,7 +122,7 @@ def passi_pista(tracciato, giri=(), migliore=None):
 
 def _testo_passo(p, extra=None, corto=False, generico=True):
     extra = extra or {}
-    t = ["Curva %d, %s, circa %d chilometri all'ora." % (p["n"], p["tipo"], p["vmin"])]
+    t = ["%s, %s, circa %d chilometri all'ora." % (p.get("cv") or "Curva %d" % p["n"], p["tipo"], p["vmin"])]
     if p.get("prima_m") and not corto:
         t.append("Ci arrivi da circa %d metri senza altre curve." % p["prima_m"])
     if p.get("frena_m"):
@@ -162,21 +163,22 @@ def costruisci_giro(passi, extra=None, nome_pista=""):
             break
     corti = [_testo_passo(p, ec.get(str(p["n"])), corto=True) for p in passi]
     secondi = int(round((sum(_parole(x) for x in righe) + _parole(intro)) / PAROLE_AL_SECONDO))
-    voci = [{"n": p["n"], "testo": t, "corto": c, "tipo": p["tipo"], "vmin": p["vmin"], "tuo": bool(p.get("giri_tuoi")),
+    voci = [{"n": p["n"], "num": p.get("num") or str(p["n"]), "nome": p.get("nome") or "", "cv": p.get("cv") or "Curva %d" % p["n"], "testo": t, "corto": c, "tipo": p["tipo"], "vmin": p["vmin"], "tuo": bool(p.get("giri_tuoi")),
              "rif": (ec.get(str(p["n"])) or {}).get("rif") or ""} for p, t, c in zip(passi, righe, corti)]
     tuoi = any(p.get("giri_tuoi") for p in passi)
+    ufficiale = bool(passi) and all(p.get("ufficiale") for p in passi)
     return {"nome_pista": nome_pista, "intro": intro, "passi": voci, "secondi": secondi, "minuti": max(1, int(round(secondi / 60.0))),
-            "dati_tuoi": tuoi, "fonti_pubbliche": bool(ec or intro),
+            "dati_tuoi": tuoi, "ufficiale": ufficiale, "fonti_pubbliche": bool(ec or intro),
             "avviso": ("Le distanze di frenata sono stime dal disegno della pista" + (" e dai tuoi giri" if tuoi else "") +
                        (". I punti di riferimento vengono da fonti pubbliche e non sono verificati sul posto: controllali al primo giro lento." if (ec or intro) else
                         ". I punti di riferimento arrivano quando c'è la chiave dell'ingegnere e la rete.") +
-                       " Le curve hanno i numeri della mappa di Simapex.")}
+                       " " + ("Le curve hanno i numeri ufficiali del circuito." if ufficiale else "Numeri non ufficiali: sono i punti più lenti del giro, contati dalla partenza."))}
 
 
 # ---- riferimenti da fonti pubbliche (una volta per pista, dopo la sessione o ai box con la rete; mai in pista)
 ISTRUZIONI_RIF = (
-    "Sei un ingegnere di pista. Ti do i numeri delle curve di UNA pista come li numera Simapex (i punti piu' lenti del giro dalla partenza, non i numeri "
-    "ufficiali). Per ogni curva dai al massimo UN punto di riferimento visibile (cartello della distanza, ponte, edificio, cordolo, muro) e UN errore tipico dei "
+    "Sei un ingegnere di pista. Ti do le curve di UNA pista con un numero di lavoro (quello che trovi prima dei due punti: e' il numero da usare nella risposta); "
+    "se c'e' scritto il nome ufficiale della curva, e' quello del circuito, altrimenti sono i punti piu' lenti del giro dalla partenza. Per ogni curva dai al massimo UN punto di riferimento visibile (cartello della distanza, ponte, edificio, cordolo, muro) e UN errore tipico dei "
     "piloti, SOLO se li conosci con certezza da fonti pubbliche (guide dei piloti, scheda ufficiale del circuito). Se non sei sicuro, scrivi null: mai inventare, "
     "mai numeri di metri. Se la curva non e' riconoscibile in modo sicuro dalla posizione e dalla velocita', null. Frasi brevi (massimo 14 parole), italiano. "
     "Rispondi SOLO con JSON: {\"intro\": \"una frase sulla pista o null\", \"curve\": {\"3\": {\"rif\": \"...\"|null, \"errore\": \"...\"|null}}}.")
@@ -187,7 +189,7 @@ def chiedi_riferimenti(chiave, nome_pista, passi, gioco=""):
     from . import conversazioni
     righe = ["PISTA: %s%s" % (nome_pista, " (%s)" % gioco if gioco else "")]
     for p in passi:
-        righe.append("curva %d: %s, circa %d km/h, a %d%% del giro%s" % (p["n"], p["tipo"], p["vmin"], round(p["pos"] * 100),
+        righe.append("curva %d%s: %s, circa %d km/h, a %d%% del giro%s" % (p["n"], (" (ufficiale: %s %s)" % (p["num"], p["nome"])) if p.get("ufficiale") else "", p["tipo"], p["vmin"], round(p["pos"] * 100),
                                                                           ", dopo un rettilineo di circa %d m" % p["prima_m"] if p.get("prima_m") else ""))
     r = conversazioni.chiedi_gemini(chiave, "\n".join(righe), {}, ISTRUZIONI_RIF)
     return valida_riferimenti(json.loads(r[r.index("{"):r.rindex("}") + 1]), {p["n"] for p in passi})
@@ -438,7 +440,7 @@ def riassunto(sessione, storico, curve=None, obiettivo=None, community=None):
         if conta:
             c, n = max(conta.items(), key=lambda x: x[1])
             if n >= 3 and n * 3 >= len(ok):
-                lavora.append("Alla curva %d hai bloccato le ruote in %d giri su %d." % (c, n, len(ok)))
+                lavora.append("%s hai bloccato le ruote in %d giri su %d." % (cu.Alla(curve, c), n, len(ok)))
     except Exception:
         pass
     # le cose importanti (obiettivo preso, fascia salita) stanno subito dopo il giro migliore

@@ -4,7 +4,7 @@ Viene costruito a PC fermo (mai mentre si guida) e mandato al deposito dati; il 
 import json
 import time
 
-from . import circuito, classi, confronto, giochi, tracce
+from . import circuito, classi, confronto, curve_ufficiali, giochi, tracce
 
 MAX_PISTE = 5            # per gioco
 MAX_BYTE = 900000
@@ -69,7 +69,7 @@ def costruisci(tr, giri, cartella_piste, carriera=None, setup=None, rete=None, v
         con_classe = next((x for x in reversed(giri) if (x.get("auto"), x.get("pista")) == k and x.get("classe")), g)
         piste.append({"auto": k[0], "pista": k[1], "gioco": gioco, "classe": classi.di(con_classe), "giri": len(tempi), "migliore_ms": min(tempi),
                       "ultimo_ms": tempi[-1], "ultimo_ts": g.get("ts") or 0,
-                      "disegno": {"x": [round(a) for a in t["x"]], "z": [round(a) for a in t["z"]], "lunghezza_m": t.get("lunghezza_m"), "curve": t.get("curve") or []} if t else None,
+                      "disegno": {"x": [round(a) for a in t["x"]], "z": [round(a) for a in t["z"]], "lunghezza_m": t.get("lunghezza_m"), "curve": list(t.get("curve") or []), **curve_ufficiali.per_json(t)} if t else None,
                       "confronti": confronti})
         per_gioco[gioco] = per_gioco.get(gioco, 0) + 1
     d = {"aggiornato": int(adesso), "versione": versione, "piste": piste, "carriera": carriera or {}, "setup": setup or [], "rete": rete or {},

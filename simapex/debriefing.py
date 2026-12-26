@@ -10,6 +10,7 @@ import os
 import statistics
 import time
 
+from . import curve_ufficiali as cu
 from . import scheda_pista, tracce
 from .telemetria import formatta_tempo
 
@@ -81,7 +82,7 @@ def _bene(ok, prima, curve):
                 best = (m, n)
         if best:
             return {"tipo": "frenata", "numero": int(round(best[0])), "curva": best[1],
-                    "testo": "Curva %d: frenata %d m più tardi del primo giro, senza bloccare." % (best[1], int(round(best[0])))}
+                    "testo": "%s: frenata %d m più tardi del primo giro, senza bloccare." % (cu.Cv(curve, best[1]), int(round(best[0])))}
     if primo is not mig and primo["tempo_ms"] - mio >= 100:
         return {"tipo": "guadagno", "numero": _dec(primo["tempo_ms"] - mio),
                 "testo": "Dal primo giro (%s) al migliore (%s) hai guadagnato %s s." % (_t(primo["tempo_ms"]), _t(mio), _dec(primo["tempo_ms"] - mio))}
@@ -126,8 +127,8 @@ def _errore(sess, ok, curve, buoni):
     p = _perdita_tratti(buoni, curve)
     invalidi = len(sess) - len(ok)
     if p and (p["ms"] >= 100 or invalidi < 2):
-        dove = ("Curva %d" % p["curva"]) if p["curva"] else p["parte"].capitalize()
-        return {"tipo": "tratto", "ms": int(p["ms"]), "curva": p["curva"], "causa": p["causa"],
+        dove = cu.Cv(curve, p["curva"]) if p["curva"] else p["parte"].capitalize()
+        return {"tipo": "tratto", "ms": int(p["ms"]), "curva": p["curva"], "dove": cu.alla(curve, p["curva"]) if p["curva"] else None, "causa": p["causa"],
                 "testo": "%s: perdi %s s a giro rispetto al tuo giro migliore (%s)." % (dove, _dec(p["ms"]), _CAUSE.get(p["causa"], _CAUSE["generica"]))}
     if invalidi >= 2:
         return {"tipo": "invalidi", "n": invalidi, "testo": "%d giri su %d non validi: ogni giro annullato costa un giro intero, più di qualsiasi decimo." % (invalidi, len(sess))}
@@ -142,15 +143,15 @@ def _errore(sess, ok, curve, buoni):
     if conta:
         n, k = max(conta.items(), key=lambda x: x[1])
         if k >= 2:
-            return {"tipo": "bloccaggi", "curva": n, "n": k, "testo": "Curva %d: hai bloccato le ruote in %d giri su %d." % (n, k, len(ok))}
+            return {"tipo": "bloccaggi", "curva": n, "n": k, "dove": cu.Cv(curve, n), "testo": "%s: hai bloccato le ruote in %d giri su %d." % (cu.Cv(curve, n), k, len(ok))}
     t = sorted(g["tempo_ms"] for g in ok)
     mio = t[0]
     puliti = [x for x in t if x <= mio * 1.04]
     if len(puliti) >= 3 and puliti[-1] - puliti[0] >= 800:
         return {"tipo": "costanza", "ms": puliti[-1] - puliti[0], "testo": "I giri puliti vanno da %s a %s: %s s di differenza tra un giro e l'altro." % (_t(puliti[0]), _t(puliti[-1]), _dec(puliti[-1] - puliti[0]))}
     if p:
-        dove = ("Curva %d" % p["curva"]) if p["curva"] else p["parte"].capitalize()
-        return {"tipo": "tratto", "ms": int(p["ms"]), "curva": p["curva"], "causa": p["causa"],
+        dove = cu.Cv(curve, p["curva"]) if p["curva"] else p["parte"].capitalize()
+        return {"tipo": "tratto", "ms": int(p["ms"]), "curva": p["curva"], "dove": cu.alla(curve, p["curva"]) if p["curva"] else None, "causa": p["causa"],
                 "testo": "%s: il punto dove perdi di più, %s s a giro rispetto al giro migliore." % (dove, _dec(p["ms"]))}
     return {"tipo": "pochi", "testo": "Giri troppo pochi o troppo uguali per dire dove perdi tempo: servono almeno 3 giri puliti, con traccia."}
 
@@ -160,13 +161,13 @@ def _obiettivo(err, ok):
     t = err.get("tipo")
     mig = min(g["tempo_ms"] for g in ok)
     if t == "tratto":
-        dove = "alla curva %d" % err["curva"] if err.get("curva") else "in quel tratto"
+        dove = err.get("dove") or ("alla curva %d" % err["curva"] if err.get("curva") else "in quel tratto")
         meta = max(0.0, err["ms"] / 2000.0)
         return {"tipo": t, "testo": "Recupera metà del tempo perso %s: da %s s a %s s a giro." % (dove, _dec(err["ms"]), ("%.1f" % meta).replace(".", ","))}
     if t == "invalidi":
         return {"tipo": t, "testo": "Fai 5 giri validi di fila, anche se un po' più lenti del migliore (%s)." % _t(mig)}
     if t == "bloccaggi":
-        return {"tipo": t, "testo": "Curva %d: 5 frenate di fila senza bloccare le ruote." % err["curva"]}
+        return {"tipo": t, "testo": "%s: 5 frenate di fila senza bloccare le ruote." % (err.get("dove") or "Curva %d" % err["curva"])}
     if t == "costanza":
         return {"tipo": t, "testo": "Quattro giri di fila entro 0,5 s dal tuo migliore (%s)." % _t(mig)}
     return {"tipo": "ritmo", "testo": "Fai 5 giri puliti di fila: servono per capire dove perdi tempo (migliore di oggi %s)." % _t(mig)}
@@ -177,12 +178,12 @@ def _volte(n):
     return "1 volta" if n == 1 else "%d volte" % n
 
 
-def segnalazioni_testo(lista):
+def segnalazioni_testo(lista, curve=None):
     """[{k, testo, n, curve}] -> [{testo, n}] come «3 volte sottosterzo in ingresso (curve 4, 7)»."""
     out = []
     for s in lista or []:
         c = s.get("curve") or []
-        extra = (" (curva %d)" % c[0] if len(c) == 1 else " (curve %s)" % ", ".join(str(x) for x in c)) if c else ""
+        extra = (" (%s)" % cu.cv(curve, c[0]) if len(c) == 1 else " (curve %s)" % ", ".join(cu.numero(curve, x) for x in c)) if c else ""
         out.append({"k": s.get("k"), "n": s["n"], "testo": "%s %s%s" % (_volte(s["n"]), s["testo"], extra)})
     return out
 
@@ -199,7 +200,7 @@ def costruisci(sess, storico, curve=None, buoni=None, segnalazioni=None, ora=Non
     bene = _bene(ok, prima, curve)
     err = _errore(sess, ok, curve, buoni or [])
     ob = _obiettivo(err, ok)
-    seg = segnalazioni_testo(segnalazioni)
+    seg = segnalazioni_testo(segnalazioni, curve)
     d = {"ok": True, "pista": u.get("nome_pista") or u.get("pista"), "auto": u.get("nome_auto") or u.get("auto"), "gioco": u.get("gioco"),
          "giri": len(sess), "validi": len(ok), "migliore_ms": min(g["tempo_ms"] for g in ok),
          "bene": bene, "errore": err, "obiettivo": ob, "segnalazioni": seg, "ts": int(ora or time.time())}

@@ -5,6 +5,7 @@ Qui ci sono solo calcoli su numeri GIA' letti (stato del gioco, giri salvati, tr
 Regola: un dato che il gioco non da' non c'e' (la casella manca, mai numeri finti).
 """
 from . import blocchi as bl
+from . import curve_ufficiali as cu
 from . import box_radio
 from . import risposte_radio as rr
 
@@ -81,7 +82,7 @@ def motivo(g, curve):
     else:
         k, testo = "annullato", "Annullato dal gioco"
     c = curva_di(dove.get(k), curve)
-    return "%s, curva %d" % (testo, c) if c else testo
+    return "%s, %s" % (testo, cu.cv(curve, c)) if c else testo
 
 
 def icona(g, veloce):

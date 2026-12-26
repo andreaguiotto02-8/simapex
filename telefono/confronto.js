@@ -49,8 +49,16 @@ const ConfrontoSX=(function(){
 
  /* q14: NUMERI DELLE CURVE sulla mappa (1, 2, 3... dalla partenza, come li dici all'ingegnere). curve = posizioni 0..1 del giro;
     pt(i) = [x,y] del punto i del disegno di n punti; dim = grandezza del numero. Il numero ha un contorno scuro per leggersi su ogni colore. */
- function numeriCurve(curve,n,pt,dim){if(!curve||!curve.length||!n)return"";return curve.map((f,j)=>{const q=pt(Math.min(n-1,Math.max(0,Math.round(f*n)%n)));if(!q)return"";
-   return`<text class="cf-curva" x="${(+q[0]).toFixed(1)}" y="${(+q[1]+dim*0.36).toFixed(1)}" text-anchor="middle" font-size="${dim}" font-weight="800" fill="#ffffff" stroke="#0b0e13" stroke-width="${(dim/4).toFixed(1)}" paint-order="stroke" stroke-linejoin="round" pointer-events="none">${j+1}</text>`}).join("")}
+ function numeriCurve(curve,n,pt,dim,et){if(!curve||!curve.length||!n)return"";return curve.map((f,j)=>{const q=pt(Math.min(n-1,Math.max(0,Math.round(f*n)%n)));if(!q)return"";
+   return`<text class="cf-curva" x="${(+q[0]).toFixed(1)}" y="${(+q[1]+dim*0.36).toFixed(1)}" text-anchor="middle" font-size="${dim}" font-weight="800" fill="#ffffff" stroke="#0b0e13" stroke-width="${(dim/4).toFixed(1)}" paint-order="stroke" stroke-linejoin="round" pointer-events="none">${et&&et[j]&&et[j].num!=null?et[j].num:j+1}</text>`}).join("")}
+ /* g01c: la pista in piccolo con i numeri delle curve (ufficiali se la pista li ha) e l'elenco sotto. m = {x,z,curve,et,ufficiale,avviso}; pista = nome per la rotazione scelta. */
+ function mappaCurve(m,pista,alt,compatta){
+  if(!m||!m.x||m.x.length<10||!m.curve||!m.curve.length)return"";
+  const R=ruota(m.x,m.z,pista?rotGet(pista):0),X=R[0],Z=R[1],n=X.length,mx=Math.min(...X),Mx=Math.max(...X),mz=Math.min(...Z),Mz=Math.max(...Z),k=200/Math.max(Mx-mx,Mz-mz,1);
+  const svg=`<svg viewBox="-12 -12 ${((Mx-mx)*k+24).toFixed(0)} ${((Mz-mz)*k+24).toFixed(0)}" style="width:100%;max-height:${alt||190}px;display:block;margin:6px auto" aria-label="Mappa della pista con i numeri delle curve"><polygon points="${X.map((x,i)=>((x-mx)*k).toFixed(1)+","+((Mz-Z[i])*k).toFixed(1)).join(" ")}" fill="none" stroke="#eef1f6" stroke-width="3" stroke-linejoin="round"/><rect x="${((X[0]-mx)*k-4).toFixed(1)}" y="${((Mz-Z[0])*k-4).toFixed(1)}" width="8" height="8" fill="#ff5a1f"/>${numeriCurve(m.curve,n,i=>[(X[i]-mx)*k,(Mz-Z[i])*k],12,m.et)}</svg>`;
+  const el=(m.et||[]).filter(e=>e.nome).map(e=>`<span style="white-space:nowrap"><b>${esc(e.num)}</b> ${esc(e.nome)}</span>`).join(" · ");
+  if(compatta)return`<div class="cf-mappa">${svg}<div class="mu" style="font-size:.75em">${m.ufficiale?"Numeri ufficiali del circuito":"Numeri non ufficiali (punti più lenti dalla partenza)"}</div></div>`;
+  return`<div class="cf-mappa">${svg}${el?`<div class="mu" style="font-size:.85em;line-height:1.5">${el}</div>`:""}<div class="mu" style="font-size:.8em;margin-top:2px">${esc(m.avviso||"")} Il quadratino arancione è la partenza.</div></div>`}
  function disegnoPista(c){
   const d=c.disegno,N=c.passo.length;
   if(!d||!d.x||d.x.length<10){      // senza disegno della pista: il giro steso in una riga
@@ -66,9 +74,9 @@ const ConfrontoSX=(function(){
   const at=f=>P[Math.max(0,Math.min(n-1,Math.round(f*n)%n))];
   let s="";for(let i=0;i<n;i+=2){const t=tono(attorno(c.passo,Math.floor(i/n*N))),p=[P[i],P[(i+1)%n],P[(i+2)%n]];s+=`<polyline points="${p.join(" ")}" fill="none" stroke="${t[0]}" stroke-width="${t[1]*1.6}" stroke-linecap="round"/>`}
   const nu=c.peggiori.map((p,j)=>{const q=at((p.da+p.a)/2);return`<g><circle cx="${q[0]}" cy="${q[1]}" r="17" fill="var(--bg)" stroke="var(--tx)" stroke-width="2"/><text x="${q[0]}" y="${q[1]+7}" text-anchor="middle" fill="var(--tx)" font-size="20" font-weight="800">${j+1}</text></g>`}).join("");
-  const o=P[0],cur=numeriCurve(d.curve,n,i=>P[i],28);
+  const o=P[0],cur=numeriCurve(d.curve,n,i=>P[i],28,d.curve_et);
   return{svg:`<svg viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" aria-label="Disegno della pista colorato per differenza, con i numeri delle curve"><polyline points="${P.join(" ")} ${P[0]}" fill="none" stroke="var(--line)" stroke-width="22" stroke-linejoin="round"/>${s}<rect x="${o[0]-6}" y="${o[1]-6}" width="12" height="12" fill="var(--tx)"/>${cur}${nu}<circle class="cf-cur" r="11" cx="${o[0]}" cy="${o[1]}" fill="none" stroke="var(--tx)" stroke-width="4"/></svg>`,
-   nota:"Tocca un punto della pista per i dettagli. Il quadratino bianco è la partenza"+(d.curve&&d.curve.length?"; i numeri senza cerchio sono le curve, dalla partenza (di' «curva 3» all'ingegnere); i numeri nei cerchi sono i punti dove perdi di più.":"."),
+   nota:"Tocca un punto della pista per i dettagli. Il quadratino bianco è la partenza"+(d.curve&&d.curve.length?"; i numeri senza cerchio sono le curve, "+(d.curve_ufficiali?"con i numeri ufficiali del circuito":"non ufficiali, contate dalla partenza")+" (di' «curva 3» all'ingegnere); i numeri nei cerchi sono i punti dove perdi di più.":"."),
    punto:(svg,e)=>{const m=svg.getScreenCTM();if(!m)return null;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());let best=0,db=1e18;for(let i=0;i<n;i++){const dx=P[i][0]-q.x,dy=P[i][1]-q.y,v=dx*dx+dy*dy;if(v<db){db=v;best=i}}return best/n},
    segna:(svg,f)=>{const q=at(f),l=svg.querySelector(".cf-cur");l.setAttribute("cx",q[0]);l.setAttribute("cy",q[1])}}}
 
@@ -79,7 +87,7 @@ const ConfrontoSX=(function(){
   <line class="cf-vl" x1="0" x2="0" y1="0" y2="${h}" stroke="var(--tx)" stroke-width="1" vector-effect="non-scaling-stroke"/></svg></div>`}
 
  /* q14: «alla curva 5, » se il tratto cade vicino a una curva numerata (entro il 4% del giro) */
- function vicinaCurva(c,f){const cu=c.disegno&&c.disegno.curve;if(!cu||!cu.length)return"";let j=-1,db=0.04;cu.forEach((q,i)=>{const d=Math.min(Math.abs(q-f),1-Math.abs(q-f));if(d<=db){db=d;j=i}});return j<0?"":"vicino alla curva "+(j+1)+", "}
+ function vicinaCurva(c,f){const cu=c.disegno&&c.disegno.curve;if(!cu||!cu.length)return"";let j=-1,db=0.04;cu.forEach((q,i)=>{const d=Math.min(Math.abs(q-f),1-Math.abs(q-f));if(d<=db){db=d;j=i}});const et=c.disegno.curve_et;return j<0?"":"vicino alla curva "+(et&&et[j]?et[j].num+(et[j].nome?" "+et[j].nome:""):(j+1))+", "}
  function monta(el,c){
   if(!document.getElementById("cfCss")){const s=document.createElement("style");s.id="cfCss";s.textContent=CSS;document.head.appendChild(s)}
   if(!c){el.innerHTML='<p class="mu">Questi due giri non si possono confrontare: scegline altri.</p>';return}
@@ -161,5 +169,5 @@ const ConfrontoSX=(function(){
     if(!coppie.length){S.innerHTML="";C.innerHTML='<p class="mu">Ancora nessun giro registrato: fai qualche giro completo, poi torna qui.</p>';return}
     const i=prima?coppie.findIndex(c=>c.auto===prima.auto&&c.pista===prima.pista):-1;sel={p:i<0?0:i,a:"",b:""};scelte();mostra()}
    catch(e){if(!coppie.length)C.innerHTML='<p class="mu">Il PC non risponde.</p>'}}}
- const api={numeriCurve,monta,selettore,calcola,tempo,bello,gioco,quando,esc,rotGet,rotSet,rotTutte,rotUnisci,ruota,tastiRot,legaRot,onRot:null};
+ const api={numeriCurve,mappaCurve,monta,selettore,calcola,tempo,bello,gioco,quando,esc,rotGet,rotSet,rotTutte,rotUnisci,ruota,tastiRot,legaRot,onRot:null};
  return api})();

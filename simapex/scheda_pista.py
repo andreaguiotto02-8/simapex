@@ -4,6 +4,7 @@ Solo conti sui giri già salvati (mai mentre si guida). Niente rete: il testo lo
 Ogni giro ha: tempo_ms, t (200+1 tempi lungo il giro), v (velocità), f (freno 0-100), g (gas 0-100)."""
 import statistics
 
+from . import curve_ufficiali as cu
 from . import tracce
 
 N = tracce.N
@@ -66,7 +67,7 @@ def _dove_curva(i, curve):
 
 def _frase_perdita(i, perdita_ms, causa, lenta, primo=True, curve=None):
     n = _dove_curva(i, curve)
-    dove = ("alla curva %d" % n) if n else _parte(i)
+    dove = cu.alla(curve, n) if n else _parte(i)
     s = ("Perdi più tempo %s: circa %.1f s a giro rispetto al tuo giro migliore." if primo else
          "Anche %s si perde: circa %.1f s a giro.") % (dove, perdita_ms / 1000.0)
     if causa == "gas":
@@ -156,9 +157,9 @@ def _curva_irregolare(giri, curve):
             migliore = (n, spread, vm[0], vm[-1])
     if not migliore:
         return None
-    return ("Alla curva %d la velocità più bassa cambia molto da un giro all'altro (da %d a %d km/h): "
+    return ("%s la velocità più bassa cambia molto da un giro all'altro (da %d a %d km/h): "
             "il punto di frenata e l'ingresso non sono sempre gli stessi. Scegli un punto di riferimento e frena lì ogni giro."
-            % (migliore[0], round(migliore[2]), round(migliore[3])))
+            % (cu.Alla(curve, migliore[0]), round(migliore[2]), round(migliore[3])))
 
 
 def _fmt(ms):

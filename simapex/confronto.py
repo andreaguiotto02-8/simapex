@@ -3,7 +3,7 @@
 Solo conti sui giri gia salvati (tracce.py): niente di questo gira mentre si guida."""
 import os
 
-from . import circuito, report, scheda_pista, tracce, vista_pista
+from . import circuito, curve_ufficiali, report, scheda_pista, tracce, vista_pista
 
 N = tracce.N
 SEGMENTI = tracce.SEGMENTI
@@ -106,7 +106,7 @@ def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto=
             "marche": [{"ts": int(m["ts"]), "tipo": m["tipo"]} for m in marche or []],      # g02: «inizio passo gara» detto in radio (solo per i blocchi di Tempi)
             "scheda": {"deboli": punti},
             "lunghezza_m": (pista_d or {}).get("lunghezza_m") or 0,
-            "disegno": {"x": [round(a) for a in pista_d["x"]], "z": [round(a) for a in pista_d["z"]], "curve": pista_d.get("curve") or []} if pista_d else None}
+            "disegno": {"x": [round(a) for a in pista_d["x"]], "z": [round(a) for a in pista_d["z"]], "curve": list(pista_d.get("curve") or []), **curve_ufficiali.per_json(pista_d)} if pista_d else None}
 
 
 def indice_giri(tr, giri, per_gioco=PISTE_ONLINE):
@@ -192,5 +192,5 @@ def confronta(tr, auto, pista, ka, kb, cartella_piste=None, lunghezza_m=None):
            "passo": passo, "segmenti": seg, "peggiori": peggiori, "migliori": migliori,
            "totale_ms": a["tempo_ms"] - b["tempo_ms"], "disegno": None}
     if pista_d:
-        out["disegno"] = {"x": pista_d["x"], "z": pista_d["z"], "lunghezza_m": pista_d.get("lunghezza_m"), "curve": pista_d.get("curve") or []}
+        out["disegno"] = {"x": pista_d["x"], "z": pista_d["z"], "lunghezza_m": pista_d.get("lunghezza_m"), "curve": list(pista_d.get("curve") or []), **curve_ufficiali.per_json(pista_d)}
     return out

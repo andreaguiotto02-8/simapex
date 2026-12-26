@@ -14,6 +14,7 @@ import re
 import threading
 import time
 
+from . import curve_ufficiali as cu
 from . import risposte_radio
 
 CODICE = "appunto"
@@ -203,7 +204,7 @@ def costruisci(testo, st, curve=None, ora=None, giri=None, pausa=3600, via="", t
          "gioco": st.get("gioco") if col else None, "auto": st.get("auto") if col else None, "nome_auto": st.get("nome_auto") if col else None,
          "pista": st.get("pista") if col else None, "nome_pista": st.get("nome_pista") if col else None,
          "sessione": st.get("sessione") if col else None, "tipo": tipo_sessione if col else None,
-         "confermare": bool(confermare), "sessione_id": None, "giro": None, "pos_norm": None, "curva": None, "blocco": None,
+         "confermare": bool(confermare), "sessione_id": None, "giro": None, "pos_norm": None, "curva": None, "curva_et": None, "blocco": None,
          "giro_corrente_ms": None, "ultimo_giro_ms": None}
     if not col:
         return v
@@ -214,6 +215,8 @@ def costruisci(testo, st, curve=None, ora=None, giri=None, pausa=3600, via="", t
     if isinstance(pos, (int, float)) and not isinstance(pos, bool) and 0 <= pos <= 1:
         v["pos_norm"] = round(float(pos), 4)
         v["curva"] = curva_vicina(curve, pos)
+        if v["curva"]:
+            v["curva_et"] = cu.num(curve, v["curva"])
     for k in ("giro_corrente_ms", "ultimo_giro_ms"):
         x = st.get(k)
         if isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0:

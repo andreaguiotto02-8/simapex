@@ -11,7 +11,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import squadra, aggiorna, analisi, assistente, assistente_f1, claude_api, corso, invio
-from . import sessioni_gioco, benzina_gara, circuito, classi, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
+from . import sessioni_gioco, benzina_gara, circuito, curve_ufficiali, classi, coach, esito, f1, ingegnere, mappe, obiettivi, pressioni, ptt, tracce
 from .report import crea_report, dettaglio_sessione, elenco_sessioni, tutte_le_sessioni, ultima_sessione
 from .stile import RegistroStile, ruota_bloccata
 from . import lezione, box_radio, cruscotto, livelli, rotazioni, conversazioni, dialoghi, carriera, calendario, comandi, community, mappa_volante, garage, programma, radio, radio_ai, registro_tasti, scorciatoie, telefono
@@ -980,6 +980,8 @@ def foglio_dati(minuti=60, gq="", data_piano=""):
                              piano=sp if (sp and sp.get("focus")) else None)
         r["live"] = live
         r["briefing"] = foglio.briefing(r)
+        r["mappa"] = _mappa_pista(pista)
+        r["pista_file"] = pista or ""
         return r
     except Exception:
         scrivi_log(traceback.format_exc())
@@ -1481,7 +1483,7 @@ _curve_cache = {}
 def _curve_di(pista):
     if pista not in _curve_cache:
         t = circuito.carica_tracciato(pista, os.path.join(cartella_dati(), "piste")) if pista else None
-        _curve_cache[pista] = (t or {}).get("curve") or []
+        _curve_cache[pista] = (t or {}).get("curve") or curve_ufficiali.Curve()
         if len(_curve_cache) > 80:
             _curve_cache.pop(next(iter(_curve_cache)))
     return _curve_cache[pista]
@@ -1907,8 +1909,10 @@ def _contesto_radio():
         try:      # q14: le curve numerate come sulla mappa, così «curva 5» detto dal pilota ha un posto sulla pista
             tr_ = circuito.carica_tracciato(st.get("pista"), os.path.join(cartella_dati(), "piste")) if st.get("pista") else None
             if tr_ and tr_.get("curve") and tr_.get("lunghezza_m"):
-                fatti.append("CURVE (numerate dalla partenza, come sulla mappa di Simapex): " + ", ".join(
-                    "%d a %d m" % (j + 1, round(f * tr_["lunghezza_m"] / 10.0) * 10) for j, f in enumerate(tr_["curve"])))
+                uf = curve_ufficiali.e_ufficiale(tr_["curve"])
+                fatti.append(("CURVE (numeri UFFICIALI del circuito; sono solo quelle lente, le altre non hanno punto): " if uf else
+                              "CURVE (numeri NON ufficiali: i punti più lenti dalla partenza, come sulla mappa di Simapex): ") + ", ".join(
+                    "%s a %d m" % (curve_ufficiali.num(tr_["curve"], j + 1), round(f * tr_["lunghezza_m"] / 10.0) * 10) for j, f in enumerate(tr_["curve"])))
         except Exception:
             pass
         riga = allenamento.per_radio(cart, gioco)
@@ -2243,10 +2247,25 @@ def _curve_pista(pista):
     if pista not in _curve_cache:
         try:
             tr = circuito.carica_tracciato(pista, os.path.join(cartella_dati(), "piste"))
-            _curve_cache[pista] = list((tr or {}).get("curve") or [])
+            _curve_cache[pista] = (tr or {}).get("curve") or curve_ufficiali.Curve()
         except Exception:
             _curve_cache[pista] = []
     return _curve_cache[pista]
+
+
+_mappe_cache = {}
+
+
+def _mappa_pista(pista):
+    """g01c: la pista in piccolo con i numeri delle curve (ufficiali se la pista li ha), o None se il disegno non c'e'."""
+    if not pista:
+        return None
+    if pista not in _mappe_cache:
+        t = circuito.carica_tracciato(pista, os.path.join(cartella_dati(), "piste"))
+        _mappe_cache[pista] = curve_ufficiali.mappa_piccola(t) if t else None
+        if len(_mappe_cache) > 40:
+            _mappe_cache.pop(next(iter(_mappe_cache)))
+    return _mappe_cache[pista]
 
 
 def vista_tre(st, sez):
@@ -2256,7 +2275,10 @@ def vista_tre(st, sez):
     try:
         traccia = tracce_giri().carica(st.get("auto"), st.get("pista")) if st.get("collegato") and sez != "tempi" else None
         a = misure()
-        return vista_pista.costruisci(st, a.giri, a.sessione, _curve_pista(st.get("pista")), traccia, sez, _marche_di(st.get("auto"), st.get("pista")) if sez == "tempi" else None)
+        v = vista_pista.costruisci(st, a.giri, a.sessione, _curve_pista(st.get("pista")), traccia, sez, _marche_di(st.get("auto"), st.get("pista")) if sez == "tempi" else None)
+        if sez == "guida" and v.get("guida") and st.get("pista"):
+            v["guida"]["mappa"] = _mappa_pista(st.get("pista"))       # g01c: la mappa con i numeri, piccola, la apre Otto
+        return v
     except Exception:
         scrivi_log(traceback.format_exc())
         return {"ok": False}
@@ -3318,6 +3340,8 @@ class Gestore(BaseHTTPRequestHandler):
                 bx = circuito.carica_box(os.path.join(cartella_dati(), "piste"), nome)
                 if t and bx and bx.get("x"):
                     t = dict(t, box={"x": bx["x"], "z": bx["z"]})
+                if t:
+                    t = dict(t, **curve_ufficiali.per_json(t))
                 self._invia(200, json.dumps({"pista": t}), "application/json")
             elif self.path.startswith("/api/sessioni-gioco"):
                 # q29c: ogni sessione di gioco e' una riga (quando, pista, auto, giri, miglior giro)

@@ -795,7 +795,7 @@ function spark(v){if(!v||v.length<2)return'';const a=Math.min(...v),b=Math.max(.
 /* il disegno della pista, girato come l'ha scelto Otto per quella pista (q10) */
 const SAG={};
 function sagomaSvg(d,p){const R=ConfrontoSX.ruota(d.x,d.z,p?ConfrontoSX.rotGet(p):0),X=R[0],Z=R[1],mx=Math.min(...X),Mx=Math.max(...X),mz=Math.min(...Z),Mz=Math.max(...Z),k=200/Math.max(Mx-mx,Mz-mz,1);
- return`<svg viewBox="-8 -8 ${((Mx-mx)*k+16).toFixed(0)} ${((Mz-mz)*k+16).toFixed(0)}" style="width:100%;max-height:170px;display:block;margin:8px 0" aria-label="Disegno della pista"><polygon points="${X.map((x,i)=>((x-mx)*k).toFixed(1)+','+((Mz-Z[i])*k).toFixed(1)).join(' ')}" fill="none" stroke="#eef1f6" stroke-width="3" stroke-linejoin="round"/><rect x="${((X[0]-mx)*k-4).toFixed(1)}" y="${((Mz-Z[0])*k-4).toFixed(1)}" width="8" height="8" fill="#ff5a1f"/>${ConfrontoSX.numeriCurve(d.curve,X.length,i=>[(X[i]-mx)*k,(Mz-Z[i])*k],12)}</svg>`}
+ return`<svg viewBox="-8 -8 ${((Mx-mx)*k+16).toFixed(0)} ${((Mz-mz)*k+16).toFixed(0)}" style="width:100%;max-height:170px;display:block;margin:8px 0" aria-label="Disegno della pista"><polygon points="${X.map((x,i)=>((x-mx)*k).toFixed(1)+','+((Mz-Z[i])*k).toFixed(1)).join(' ')}" fill="none" stroke="#eef1f6" stroke-width="3" stroke-linejoin="round"/><rect x="${((X[0]-mx)*k-4).toFixed(1)}" y="${((Mz-Z[0])*k-4).toFixed(1)}" width="8" height="8" fill="#ff5a1f"/>${ConfrontoSX.numeriCurve(d.curve,X.length,i=>[(X[i]-mx)*k,(Mz-Z[i])*k],12,d.curve_et)}</svg>`}
 function sagoma(d,p){if(!d||!d.x||d.x.length<3)return'';if(p)SAG[p]=d;return`<div data-sag="${esc(p||'')}">${sagomaSvg(d,p)}</div>`}
 /* dopo un cambio di rotazione: si ridisegnano tutti i disegni di quella pista sulla pagina */
 function ridisegnaRot(p,solo){document.querySelectorAll('[data-sag]').forEach(x=>{if(x.dataset.sag===p&&SAG[p])x.innerHTML=sagomaSvg(SAG[p],p)});
@@ -1039,6 +1039,7 @@ function foglioHtmlT(f){
  const c=f.carburante||{},r=(k,v)=>`<div class="fRigaT"><span class="fKT">${sE(k)}</span><span>${v}</span></div>`;
  return `<div class="card foglioT"><b>Foglio di lavoro</b> <span class="mu">${sE(f.gioco)}</span>${f.gara?`<div class="fGaraT">Gara a breve: <b>${sE(f.gara.nome||'')}</b> (${sE(f.gara.quando||'')}). Il foglio prepara quella gara.</div>`:''}
  ${r('Auto','<b>'+sE(f.auto)+'</b>')}${r('Pista','<b>'+sE(f.pista)+'</b>')}${r('Meteo',sE(f.meteo))}${r('Nel gioco',sE(f.imposta))}${r('Carburante','<b>'+sE(c.testo)+'</b><br><span class="mu">'+sE(c.base||'')+'</span>')}${r('Gomme','<b>'+sE(f.gomme)+'</b>')}
+ ${f.mappa&&typeof ConfrontoSX!=='undefined'?'<div class="fRigaT"><span class="fKT">Curve della pista</span>'+ConfrontoSX.mappaCurve(f.mappa,f.pista_file||'')+'</div>':''}
  <div class="fRigaT"><span class="fKT">Run plan</span><ol>${(f.run||[]).map(x=>'<li><b>'+sE(x.nome)+':</b> '+sE(x.testo)+'</li>').join('')}</ol></div>
  <div class="fRigaT"><span class="fKT">Un solo obiettivo</span><span><b>${sE(f.obiettivo)}</b></span></div>
  ${f.piano?`<div class="fGaraT">Dal calendario: <b>${sE(f.piano.titolo)}</b>. ${sE(f.piano.motivo||'')}</div>`:''}

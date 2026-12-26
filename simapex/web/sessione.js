@@ -14,6 +14,7 @@ function sfFoglioHtml(f){
  if(f.gara)h+='<div class="fGara">Gara a breve: <b>'+sfE(f.gara.nome||"")+'</b> ('+sfE(f.gara.quando||"")+'). Il foglio prepara quella gara.</div>';
  h+=riga("Auto",'<b>'+sfE(f.auto)+'</b>')+riga("Pista",'<b>'+sfE(f.pista)+'</b>')+riga("Meteo",sfE(f.meteo))+riga("Da impostare nel gioco",sfE(f.imposta))+
    riga("Carburante",'<b>'+sfE(c.testo)+'</b><br><span class="mu">'+sfE(c.base||"")+'</span>')+riga("Gomme",'<b>'+sfE(f.gomme)+'</b>');
+ if(f.mappa&&typeof ConfrontoSX!=="undefined")h+=riga("Curve della pista",ConfrontoSX.mappaCurve(f.mappa,f.pista_file||""));
  h+='<div class="fRun"><span class="fK">Run plan</span><ol>'+(f.run||[]).map(r=>'<li><b>'+sfE(r.nome)+':</b> '+sfE(r.testo)+'</li>').join("")+'</ol></div>';
  h+='<div class="fOb"><span class="fK">Un solo obiettivo</span><p>'+sfE(f.obiettivo)+'</p></div>';
  if(f.focus)h+='<div class="fOb"><span class="fK">Focus del coach · gradino '+f.focus.gradino+' ('+sfE(f.focus.nome_gradino)+')</span><p>'+sfE(f.focus.testo)+'</p></div>';

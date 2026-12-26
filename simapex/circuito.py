@@ -53,8 +53,8 @@ def carica_tracciato(pista, cartella_utente):
             with open(os.path.join(base, nome_file(pista) + ".json"), "r", encoding="utf-8") as f:
                 t = json.load(f)
             if t.get("x") and len(t["x"]) == len(t["z"]):
-                if "curve" not in t:
-                    t["curve"] = trova_curve(t.get("v") or [])
+                from . import curve_ufficiali
+                t["curve"] = curve_ufficiali.abbina(nome_file(pista), t["curve"] if "curve" in t else trova_curve(t.get("v") or []))
                 return t
         except Exception:
             continue

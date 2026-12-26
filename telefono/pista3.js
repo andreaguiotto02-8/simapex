@@ -73,6 +73,7 @@ body:not(.p3on) .p3{height:auto;min-height:78dvh;border-radius:12px}
 .p3-delta{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;text-align:center}
 .p3-delta b{display:block;font-size:60px;line-height:1.05;font-weight:800;letter-spacing:.01em}
 .p3-delta .p3-k{margin-bottom:.2em}
+.p3-mappa{flex:none;text-align:center;margin-top:.5em}.p3-mappa button{font-size:.9em;padding:.45em 1em}
 .p3-riga{display:grid;grid-template-columns:repeat(2,1fr);gap:.6em;flex:none}
 .p3-box{background:#0d121a;border:1px solid #1b2230;border-radius:10px;padding:.5em .7em;min-width:0}
 .p3-box b{display:flex;align-items:center;gap:.4em;font-size:1.5em;font-weight:800;line-height:1.2;white-space:nowrap}
@@ -165,13 +166,17 @@ function guida(v){
   h='<div class="p3-delta"><span class="p3-k">Giro migliore</span><b class="p3-pari">'+(g.migliore&&g.migliore.txt?E(g.migliore.txt):"–:––.–––")+'</b>'+(g.obiettivo?'<div class="p3-ob"><span class="p3-k">Obiettivo prossima volta</span>'+E(g.obiettivo)+'</div>':'')+'</div><div class="p3-riga">';
   if(g.ultimo)h+='<div class="p3-box"><span class="p3-k">Ultimo giro</span><b>'+icona(g.ultimo.icona)+E(g.ultimo.txt)+'</b></div>';
   if(g.giri)h+='<div class="p3-box"><span class="p3-k">Giri</span><b>'+E(g.giri.txt)+'</b></div>';
-  return h+'<div class="p3-box"><span class="p3-k">Carburante</span><b>—</b></div><div class="p3-box p3-gomma"><span class="p3-k">Gomme</span><b>—</b></div></div>'}
+  return h+'<div class="p3-box"><span class="p3-k">Carburante</span><b>—</b></div><div class="p3-box p3-gomma"><span class="p3-k">Gomme</span><b>—</b></div></div>'+mappaGuida(g)}
  h='<div class="p3-delta"><span class="p3-k">Distacco dal tuo migliore</span><b class="p3-'+(d.segno||"pari")+'">'+(d.txt?E(d.txt):"–.–––")+'</b></div>'+(g.run?'<div class="p3-run">'+E(g.run)+'</div>':'')+'<div class="p3-riga">';
  if(g.ultimo)h+='<div class="p3-box"><span class="p3-k">Ultimo giro</span><b>'+icona(g.ultimo.icona)+E(g.ultimo.txt)+'</b></div>';
  if(g.migliore)h+='<div class="p3-box"><span class="p3-k">Migliore</span><b>'+icona("veloce")+E(g.migliore.txt)+'</b></div>';
  if(g.benzina)h+='<div class="p3-box"><span class="p3-k">Carburante</span><b>'+E(g.benzina.txt)+'<small>giri</small></b></div>';
  if(g.gomma)h+='<div class="p3-box p3-gomma"><span class="p3-k">Gomme</span><b>'+E(g.gomma.txt)+'</b></div>';
- return h+'</div>'}
+ return h+'</div>'+mappaGuida(g)}
+/* g01c: la mappa con i numeri delle curve, piccola e solo se la chiede Otto (tasto); non si apre e non si chiude da sola */
+function mappaGuida(g){
+ if(!g||!g.mappa||typeof ConfrontoSX==="undefined"||!ConfrontoSX.mappaCurve)return"";
+ return'<div class="p3-mappa"><button data-p3mappa="1" aria-pressed="'+(!!P3.mappaOn)+'">'+(P3.mappaOn?"Nascondi la mappa":"Mappa delle curve")+'</button>'+(P3.mappaOn?ConfrontoSX.mappaCurve(g.mappa,"",95,true):"")+'</div>'}
 function riga(r,s,veloci){
  const sp=r.icona==="separazione"?" p3-sep":r.icona==="sporco"?" p3-sp":"";
  let h='<tr class="'+sp.trim()+'"><td class="p3-g"><span class="p3-n">'+icona(r.icona)+E(r.n)+'</span>'+(r.motivo?'<span class="p3-m">'+E(r.motivo)+'</span>':'')+'</td><td class="p3-t">'+E(r.txt)+
@@ -245,6 +250,7 @@ const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,scelta:null,
    el.addEventListener("click",e=>{
     const t=e.target.closest("[data-p3]");if(t){P3.imposta(t.dataset.p3);return}
     P3.avvio=false;
+    if(e.target.closest("[data-p3mappa]")){P3.mappaOn=!P3.mappaOn;P3.ultimo="";P3.disegna();return}
     if(e.target.closest("[data-p3d]")){P3.torna();return}
     if(e.target.closest("[data-p3x]")){P3.chiudiElenco();return}
     if(e.target.closest("[data-p3rip]")){P3.apriElenco();return}
