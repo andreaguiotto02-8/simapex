@@ -43,10 +43,29 @@ class UfficialiTest(unittest.TestCase):
         self.assertIn("non ufficiali", cu.avviso(c))
 
     def test_pista_senza_fonte_chiara_non_e_ufficiale(self):
-        for nome in ("imola", "lmu_circuit_de_spa_francorchamps", "misano", "laguna_seca", "catalunya", "lmu_fuji_speedway", "lmu_algarve_international_circuit"):
+        for nome in ("misano", "laguna_seca", "catalunya", "lmu_fuji_speedway"):
             c = cu.abbina(nome, [0.1 * k for k in range(1, 8)])
             self.assertFalse(cu.e_ufficiale(c), nome)
             self.assertIn(nome, cu.NON_UFFICIALI)
+
+    def test_g05_imola_spa_portimao(self):
+        casi = {"lmu_autodromo_enzo_e_dino_ferrari": (7, "2-4 Variante Tamburello", "7 Tosa", "17-18 Rivazza"),
+                "imola": (7, "2-4 Variante Tamburello", "7 Tosa", "17-18 Rivazza"),
+                "lmu_circuit_de_spa_francorchamps": (8, "1 La Source", "8 Bruxelles", "18-19 Bus Stop"),
+                "spa": (8, "1 La Source", "5-6 Les Combes", "18-19 Bus Stop"),
+                "lmu_algarve_international_circuit": (8, "1", "5", "14")}
+        for nome, (n, primo, secondo, ultimo) in casi.items():
+            self.assertIn("http", cu.UFFICIALI[nome]["fonte"], nome)
+            self.assertNotIn(nome, cu.NON_UFFICIALI)
+            c = cu.abbina(nome, [0.1 * k for k in range(1, n + 1)])
+            self.assertTrue(cu.e_ufficiale(c), nome)
+            self.assertEqual(cu.num(c, 1), primo)
+            self.assertEqual(cu.num(c, n), ultimo)
+            self.assertEqual(cu.num(c, 3), secondo)
+            self.assertFalse(cu.e_ufficiale(cu.abbina(nome, [0.1] * (n - 1))), nome)
+        c = cu.abbina("imola", [0.1 * k for k in range(1, 8)])
+        self.assertEqual(cu.cv(c, 4), "curve 9-10")
+        self.assertEqual(cu.etichette(c)[3], {"n": 4, "num": "9-10", "nome": ""})
 
     def test_lista_semplice_funziona_come_prima(self):
         self.assertEqual(cu.cv([0.1, 0.2, 0.3], 2), "curva 2")
@@ -56,7 +75,7 @@ class UfficialiTest(unittest.TestCase):
     def test_ogni_voce_ufficiale_ha_numero_e_fonte(self):
         for nome, d in cu.UFFICIALI.items():
             self.assertTrue(d["fonte"].startswith("Formula1.com") or "http" in d["fonte"], nome)
-            self.assertTrue(d["voci"] and all(n and t for n, t in d["voci"]), nome)
+            self.assertTrue(d["voci"] and all(n for n, t in d["voci"]), nome)
 
     def test_carica_tracciato_da_monza(self):
         with tempfile.TemporaryDirectory() as cart:
