@@ -23,12 +23,13 @@
  const sel=$("ingSel");
  function ingStato(){return SIL.on?"appunti":(!ING.voce||(ST&&ST.radio_livello?ST.radio_livello:ING.rl)==="muto")?"muto":"parla"}
  window.ingScegli=async function(v){
-  if(v==="appunti"){silImposta(true);return}
+  if(v==="appunti"){silImposta(true);try{if(typeof tvDici==="function")tvDici({ing:"appunti"})}catch(e){}return}
   if(SIL.on)silImposta(false);
   if(v==="muto"){const f=$("ingFreq");if(f)f.value="muto";ING.rl="muto";if(ST)ST.radio_livello="muto";try{await api("/api/radio-livello",{livello:"muto"})}catch(e){}try{zittisci()}catch(e){}try{$("radioTxt").hidden=true}catch(e){}}
   else{ING.voce=true;try{localStorage.setItem("simapex_voce","1");$("ingVoce").checked=true}catch(e){}
    if(ING.rl==="muto"||(ST&&ST.radio_livello==="muto")){ING.rl="essenziale";if(ST)ST.radio_livello="essenziale";const f=$("ingFreq");if(f)f.value="minima";try{await api("/api/radio-livello",{livello:"essenziale"})}catch(e){}}}
-  try{disegnaIngBtn()}catch(e){}barraDisegna()};
+  try{disegnaIngBtn()}catch(e){}barraDisegna();try{if(typeof tvDici==="function")tvDici({ing:ingStato()})}catch(e){}};
+ window.ingStato=ingStato;
  sel.onchange=()=>window.ingScegli(sel.value);
  function barraDisegna(){
   const st=ingStato();if(document.activeElement!==sel&&sel.value!==st)sel.value=st;sel.className="ingSel "+st;

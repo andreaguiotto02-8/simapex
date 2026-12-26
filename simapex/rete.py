@@ -105,7 +105,7 @@ class Limitatore:
 
 # ---------- vista condivisa: cosa mostra il PC e a che passo si e' ----------
 
-CAMPI_VISTA = {"schermo": str, "gioco": str, "df_passo": int, "cruscotto": bool, "voce": bool, "segui": bool, "box": dict}
+CAMPI_VISTA = {"schermo": str, "gioco": str, "df_passo": int, "cruscotto": bool, "voce": bool, "segui": bool, "box": dict, "ing": str}
 SCHERMI = ("guida", "adesso", "dafare", "carriera", "setup", "confronto", "volante", "sessioni", "pronto", "impostazioni")
 
 
@@ -116,7 +116,7 @@ class Vista:
         self._c = threading.Condition()
         self.rev = 1
         self.d = {"schermo": "adesso", "gioco": "", "df_passo": -1, "cruscotto": False, "voce": True, "segui": False,
-                  "box": {}, "leggi": 0, "aggiorna": 0, "da": ""}
+                  "box": {}, "ing": "", "leggi": 0, "aggiorna": 0, "da": ""}
 
     def copia(self):
         with self._c:
@@ -144,6 +144,8 @@ class Vista:
                     if k == "schermo" and v not in SCHERMI:
                         continue
                     if k == "gioco" and v not in ("", "Le Mans Ultimate", "ACC", "F1 25"):
+                        continue
+                    if k == "ing" and v not in ("", "parla", "appunti", "muto"):      # h01: Ingegnere Parla / Solo appunti / Muto
                         continue
                 elif tipo is dict:
                     if not isinstance(v, dict):

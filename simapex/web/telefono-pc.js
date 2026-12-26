@@ -20,12 +20,13 @@ async function tvSetup(passo,leggi){if(!DF||!passiDaFare().length)await window.d
  const P=passiDaFare();dfPasso=Math.max(-1,Math.min(P.length-1,passo));if(DF)daFareMostra();
  if(leggi&&TV.voce&&P[dfPasso])daFareDi(P[dfPasso].voce)}
 function tvRicevi(v){const p=TV;TV=v;
- if(!p){/* appena aperta: non si ripetono domande vecchie. a01: e la schermata non cambia da sola (prima qui si apriva il cruscotto) */if(v.da!=="tel")tvDici({voce:ING.voce});return}
+ if(!p){/* appena aperta: non si ripetono domande vecchie. a01: e la schermata non cambia da sola (prima qui si apriva il cruscotto) */if(v.da!=="tel")tvDici({voce:ING.voce,ing:window.ingStato?window.ingStato():""});return}
  if(v.da!=="tel")return;
  tvApplico=true;
  try{
   if(v.gioco&&v.gioco!==p.gioco)impostaGioco(v.gioco,"tel");
   if(v.voce!==p.voce){ING.voce=v.voce;$("ingVoce").checked=v.voce;try{localStorage.setItem("simapex_voce",v.voce?"1":"0")}catch(e){}}
+  if(v.ing&&v.ing!==p.ing&&window.ingScegli&&(!window.ingStato||window.ingStato()!==v.ing))window.ingScegli(v.ing);   // h01: l'Ingegnere scelto dal telefono
   if(v.cruscotto!==p.cruscotto)cruscotto(v.cruscotto);
   if(v.segui&&!v.cruscotto&&(v.schermo!==p.schermo||v.cruscotto!==p.cruscotto||v.segui!==p.segui)&&v.schermo!==schermo){vai(v.schermo);okSchede()}
   if(v.leggi!==p.leggi||v.df_passo!==p.df_passo)tvSetup(v.df_passo,v.leggi!==p.leggi);

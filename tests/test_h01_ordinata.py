@@ -95,5 +95,15 @@ class TestTempiBenzinaNote(unittest.TestCase):
             self.assertEqual(b["litri"], "42 kg")
 
 
+class IngegnereDalTelefono(unittest.TestCase):
+    def test_ing_si_accetta_solo_se_valido(self):
+        from simapex import rete
+        v = rete.Vista()
+        self.assertEqual(v.copia()["ing"], "")
+        for ok in ("parla", "appunti", "muto"):
+            self.assertEqual(v.cambia({"ing": ok}, da="tel")["ing"], ok)
+        self.assertEqual(v.cambia({"ing": "urla"}, da="tel")["ing"], "muto")      # valore strano: si ignora
+
+
 if __name__ == "__main__":
     unittest.main()

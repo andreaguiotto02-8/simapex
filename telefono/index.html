@@ -80,9 +80,24 @@ nav.barra .tab svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-w
 nav.barra .tab[aria-current="page"]{color:var(--ac)}nav.barra .tab[aria-current="page"] svg{stroke-width:2.4}
 nav.barra .tab .punto{position:absolute;top:8px;left:calc(50% + 8px)}
 section[hidden]{display:none}[hidden]{display:none!important}
-.gsel{max-width:640px;margin:2px auto 0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-.gsel button{min-height:var(--tap);padding:.2em .3em;font-weight:700;color:var(--mu);background:transparent;border:1px solid var(--line);border-radius:12px}
-.gsel button[aria-pressed="true"]{color:var(--tx);background:var(--pill);border-color:var(--ac)}
+/* h01: testata compatta (~46 px) e menu a tendina */
+header.top{padding-top:calc(2px + env(safe-area-inset-top));padding-bottom:2px}
+.testa{min-height:40px;gap:6px}
+.testa .tt{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+.testa h1{font-size:18px;line-height:1.15;flex:none}
+.tsub{font-size:12px;color:var(--mu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}.tsub:empty{display:none}
+.pill.gp{margin:0;flex:none;font-size:12px;padding:.2em .6em}.pill.gp.si{background:var(--ok-bg);color:var(--ok-tx)}
+#col.pill{font-size:0;padding:0;width:9px;height:9px;margin:0 2px;flex:none}
+button.ind{min-width:36px;min-height:36px}
+button.tb{flex:none;min-width:36px;min-height:36px;padding:0 6px;border:0;background:transparent;font-size:19px;display:flex;align-items:center;gap:2px;border-radius:10px}
+button.tb small{font-size:10px;color:var(--mu);max-width:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}button.tb[aria-expanded="true"],button.rot[aria-expanded="true"]{background:var(--pill)}
+.mnT{position:absolute;right:max(8px,env(safe-area-inset-right));top:calc(46px + env(safe-area-inset-top));min-width:220px;max-width:calc(100vw - 16px);background:var(--pan);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.5);padding:4px;z-index:6}
+.mnT[hidden]{display:none}
+.mnT>button,.mnSub>button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:36px;padding:0 10px;border:0;background:transparent;border-radius:8px;text-align:left;font-size:15px}
+.mnT>button span{color:var(--mu);font-size:12px;white-space:nowrap}.mnT>button[aria-checked="true"]{background:var(--pill);border-left:3px solid var(--ac)}
+.mnH{padding:4px 10px;font-size:12px;color:var(--mu)}
+.mnSub{margin:0 0 4px 14px}.mnSub[hidden]{display:none}.mnSub button[aria-pressed="true"]{background:var(--pill);border-left:3px solid var(--ac)}.mnSub p{margin:2px 10px;font-size:12px;color:var(--mu)}
+#sub{display:none}
 /* tutorial (3 schede) e conferma con Annulla */
 .vela{position:fixed;inset:0;background:var(--velo);display:flex;align-items:flex-end;justify-content:center;z-index:50}
 .fg{width:100%;max-width:420px;background:var(--pan);border-radius:20px 20px 0 0;padding:24px 16px calc(16px + env(safe-area-inset-bottom));text-align:center}
@@ -137,13 +152,12 @@ nav.barra .tab .badge{position:absolute;top:4px;left:calc(50% + 6px)}.badge.n::a
 .gtR{display:grid;grid-template-columns:1fr 1fr;gap:8px}.gtR label{display:flex;flex-direction:column;font-size:.85em;min-width:0}.gtR input,.gtR select{width:100%;min-width:0;box-sizing:border-box;font-size:16px}.gtT{display:grid;grid-template-columns:auto 1fr;gap:4px 10px}.gtB{display:flex;gap:8px}.gtB button{flex:1}.gtL{padding-left:1.1em}
 /* c01: In pista a schermo pieno (Guida, Tempi, Telemetria) quando il gioco e' collegato; telefono girato = stessa vista, disposta in orizzontale */
 /* e1: rotellina in alto a destra, Pista dentro il menu a 4 voci, uguale in verticale e in orizzontale */
-button.rot{position:relative;flex:none;min-width:48px;min-height:48px;padding:0;border:0;background:transparent;color:var(--mu);display:flex;align-items:center;justify-content:center;border-radius:12px;margin-right:-8px}
-button.rot svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-button.rot[aria-current="page"]{color:var(--ac)}button.rot .punto,button.rot .badge{position:absolute;top:8px;right:8px}
+button.rot{position:relative;flex:none;min-width:36px;min-height:36px;padding:0;border:0;background:transparent;color:var(--mu);display:flex;align-items:center;justify-content:center;border-radius:10px;margin-right:-4px}
+button.rot svg{width:22px;height:22px;fill:currentColor;stroke:none}
+button.rot[aria-current="page"]{color:var(--ac)}button.rot .punto,button.rot .badge{position:absolute;top:2px;right:2px}
 #s-pista #p3Vista .p3{min-height:calc(100dvh - 230px)}
 @media (orientation:landscape) and (max-height:520px){
- header.top{display:flex;align-items:center;gap:8px;padding-top:calc(2px + env(safe-area-inset-top));padding-bottom:2px}
- .testa{display:contents}.testa h1,#sub{display:none}button.ind{order:1;min-height:40px}.gsel{order:2;flex:1;margin:0;max-width:none}.gsel button{min-height:36px}.pill{order:3}button.rot{order:4;min-height:40px}
+ .testa{max-width:none}.testa .tt{flex-direction:row;align-items:baseline;justify-content:flex-start;gap:10px}.tsub{font-size:13px}.mnT{top:calc(40px + env(safe-area-inset-top))}
  nav.barra .tab{min-height:44px;flex-direction:row;gap:8px;max-width:none}
  main{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
  #s-pista #p3Vista .p3{min-height:calc(100dvh - 110px)}}
@@ -152,8 +166,9 @@ body.p3on main{max-width:none;padding:0}
 body.p3on #p3Vista{height:100dvh}
 #p3Vista .p3{min-height:70dvh}body.p3on #p3Vista .p3{height:100dvh;min-height:0}
 </style></head><body>
-<header class="top"><div class="testa"><button class="ind" id="indietro" aria-label="Indietro" hidden>←</button><h1 id="titolo">Pista</h1><span class="pill" id="col" hidden></span><button class="rot" id="rotellina" aria-label="Impostazioni" data-u="rotellina"></button></div>
-<div class="gsel" id="gsel" role="group" aria-label="Gioco: tutto quello che vedi è di questo gioco"><button data-g="Le Mans Ultimate" aria-pressed="false">LMU</button><button data-g="ACC" aria-pressed="false">ACC</button><button data-g="F1 25" aria-pressed="false">F1 25</button></div></header>
+<header class="top"><div class="testa"><button class="ind" id="indietro" aria-label="Indietro" hidden>←</button><div class="tt"><h1 id="titolo">Pista</h1><span class="tsub" id="tsub"></span></div><span class="pill" id="col" hidden></span><span class="pill gp" id="gpill">non in gioco</span><button class="tb" id="ingBtn" aria-label="Ingegnere" aria-haspopup="true" aria-expanded="false" data-u="ingegnere">🎧<small id="ingSt"></small></button><button class="rot" id="rotellina" aria-label="Menu" aria-haspopup="true" aria-expanded="false" data-u="rotellina"></button></div>
+<div class="mnT" id="mnIng" role="menu" hidden><div class="mnH">Ingegnere</div><button role="menuitemradio" data-ing="parla">Parla<span>voce in cuffia</span></button><button role="menuitemradio" data-ing="appunti">Solo appunti<span>ascolta solo gli appunti</span></button><button role="menuitemradio" data-ing="muto">Muto<span>niente voce</span></button></div>
+<div class="mnT" id="mnMenu" role="menu" hidden><button role="menuitem" data-mn="ing">Ingegnere<span id="mnIngSt"></span></button><button role="menuitem" data-mn="gioco">Gioco<span id="mnGiocoSt"></span></button><div class="mnSub" id="mnGioco" hidden><button role="menuitemradio" data-g="Le Mans Ultimate" aria-pressed="false">LMU</button><button role="menuitemradio" data-g="ACC" aria-pressed="false">ACC</button><button role="menuitemradio" data-g="F1 25" aria-pressed="false">F1 25</button><p>Col gioco aperto si sceglie da solo.</p></div><button role="menuitem" data-mn="collega">Collega al PC<span id="mnColSt"></span></button><button role="menuitem" data-mn="lezione">Registra lezione<span>dal PC</span></button><button role="menuitem" data-mn="altro">Archivio</button><button role="menuitem" data-mn="imp">Impostazioni</button></div></header>
 <main id="corpo"><p class="sub" id="sub"></p><div id="msg"></div><div id="sezioni"></div></main>
 <nav class="barra" id="barra" aria-label="Sezioni"></nav>
 <div class="vela" id="tutorial" hidden><div class="fg" role="dialog" aria-label="Come funziona">
@@ -253,10 +268,10 @@ const giocoDi=x=>(x&&x.gioco)||giocoChiavi(x&&x.auto,x&&x.pista);
 const nomeGioco=g=>(GIOCHI_T.find(x=>x[0]===g)||[g,g])[1];
 function giocoOra(){if(GIOCO)return GIOCO;const c=typeof CONS!=='undefined'&&CONS,t=typeof TEL!=='undefined'&&TEL;
  return(c&&c.ultimo_gioco)||(t&&t.piste&&t.piste[0]&&giocoDi(t.piste[0]))||'Le Mans Ultimate'}
-function disegnaGsel(){const g=giocoOra();document.querySelectorAll('#gsel button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===g?'true':'false'))}
+function disegnaGsel(){const g=giocoOra();document.querySelectorAll('#mnGioco button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===g?'true':'false'));const n=(GIOCHI_T.find(x=>x[0]===g)||[0,g])[1];$('mnGiocoSt').textContent=n;disegnaTesta()}
 function scegliGioco(g,da){if(!GIOCHI_T.some(x=>x[0]===g))return;const cambia=g!==giocoOra();GIOCO=g;scrivo('sx_gioco',g);if(cambia){if(typeof P3!=='undefined')P3.azzera();GV.file='';GV.dati=null;GV.sel=[];GV.ris=false;IDX=null;if(TAB==='giri'&&!SUL_PC)setTimeout(()=>disegnaGiri(true),0)}if(da==='mano')ultimaMano=Date.now();disegnaGsel();if(!cambia)return;pvAzzera();if(typeof P3!=='undefined'){P3.cache={};if(TAB==='pista')P3.tick()}
  if(SUL_PC){AD=null;DF=null;dfK=null;VISTA.gioco=g;if(da!=='pc')comanda({gioco:g,aggiorna:1});mostraConsulta();apri(TAB)}else mostraConsulta();if(TAB==='cruscotto'&&typeof disegnaCruscotto==='function')disegnaCruscotto()}
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#gsel button');if(b){Uso.tasto('gioco');scegliGioco(b.dataset.g,'mano')}});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#mnGioco button');if(b){Uso.tasto('gioco');scegliGioco(b.dataset.g,'mano');menuT('')}});
 
 /* =================== STRUTTURA COMUNE =================== */
 const svg=(k,cl)=>`<svg viewBox="0 0 24 24" aria-hidden="true"${cl?' class="'+cl+'"':''}>${ICONE[k]}</svg>`;
@@ -264,12 +279,12 @@ function vuoto(ico,frase,cosa,tasto,attr,pieno){return`<div class="vuoto">${svg(
 function struttura(){$('sezioni').innerHTML=SEZ.map(k=>`<section id="s-${k}" hidden></section>`).join('');disegnaBarra();
  $('s-setupbox').addEventListener('change',clicSetupBox);$('s-setupbox').addEventListener('click',e=>{if(e.target.closest('button[data-sbazzera]'))clicSetupBox(e)});
  $('barra').onclick=e=>{const b=e.target.closest('.tab');if(b){Uso.tasto('barra-'+b.dataset.s);vai(b.dataset.s,true)}};
- $('indietro').onclick=()=>{Uso.tasto('indietro');indietro()};$('rotellina').onclick=()=>{Uso.tasto('rotellina');vai('imp',true)};
+ $('indietro').onclick=()=>{Uso.tasto('indietro');indietro()};
  $('s-richieste').addEventListener('click',clicRich);$('s-allena').addEventListener('click',clicAllena);$('s-giri').addEventListener('click',clicGiri);$('s-tcomm').addEventListener('click',clicTcomm);$('s-prepost').addEventListener('change',cambiaPrepostT);$('s-guidam').addEventListener('click',clicGuidaT);$('s-cruscotto').addEventListener('click',clicCru);$('s-tcomm').addEventListener('input',inputTcomm);
  $('corpo').addEventListener('click',clicComune);ConfrontoSX.legaRot($('sezioni'),ridisegnaRot)}
 const novitaNota=()=>typeof CONS!=='undefined'&&CONS&&CONS.nota_giochi&&leggo('sx_nota_g','')!==CONS.nota_giochi?CONS.nota_giochi:'';
 const novitaNuova=()=>leggo('sx_nov','')!==VER||!!novitaNota();
-function disegnaBarra(){const nuova=novitaNuova();const ro=$('rotellina');if(ro){ro.innerHTML=svg('imp')+(nRich()?'<i class="badge n" data-n="'+nRich()+'" title="Richieste da rispondere"></i>':nuova?'<i class="punto" title="Novità da leggere"></i>':'');if(TAB==='imp')ro.setAttribute('aria-current','page');else ro.removeAttribute('aria-current')}
+function disegnaBarra(){const nuova=novitaNuova();const ro=$('rotellina');if(ro){ro.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>'+(nRich()?'<i class="badge n" data-n="'+nRich()+'" title="Richieste da rispondere"></i>':nuova?'<i class="punto" title="Novità da leggere"></i>':'');if(TAB==='imp')ro.setAttribute('aria-current','page');else ro.removeAttribute('aria-current')}
  $('barra').innerHTML=PRINC.map(k=>`<button class="tab" data-s="${k}"${k===BASE?' aria-current="page"':''}>${svg(k)}${TIT[k]}</button>`).join('')}
 function vai(s,mio){s=VECCHIE[s]||s;if(!SEZ.includes(s))s='pista';
  if(!SUL_PC&&s==='setup')s='setupbox';            // da internet la lista delle modifiche è «Setup ai box» (stessi dati, anche a PC spento)
@@ -282,7 +297,32 @@ function vai(s,mio){s=VECCHIE[s]||s;if(!SEZ.includes(s))s='pista';
  if(s==='pista')disegnaPista();else if(s==='sessione')disegnaSessioneT();else if(s==='altro')disegnaAltro();else if(s==='profilo')disegnaProfilo();else if(s==='novita')disegnaNovita();else if(s==='imp')disegnaImp();else if(s==='collega')disegnaCollega();else if(s==='home')disegnaHome();else if(s==='setupbox')disegnaSetupBox();else if(s==='comeandata')disegnaComeAndata();else if(s==='passate')disegnaPassate();else if(s==='lezioni')caricaLezioni();else if(s==='allena')disegnaAllena();else if(s==='tcomm')disegnaTcomm();else if(s==='prepost')disegnaPrepostT();else if(s==='guidam')disegnaGuidaT();else if(s==='sessg')disegnaSessG();else if(s==='cruscotto')disegnaCruscotto();else if(s==='richieste'){disegnaRichieste();if(!SUL_PC)caricaRichieste()}else if(s==='giri'&&!SUL_PC)disegnaGiri(true);else if(s==='gare'&&!SUL_PC)caricaGare();else if(s==='rot')disegnaRot();
  if(SUL_PC){apri(s);if(s==='comanda'&&CHIAVE)Uso.inizia('chiedi-ingegnere')}
 }
-function testa(){const pv=TAB==='piste'&&!cfAperto,sub=cfAperto?'':pv?dovePiste():TAB==='giri'&&GV.file?bello(GV.pista)+(GV.auto?' · '+bello(GV.auto):''):(SUB[TAB]||'');$('titolo').textContent=cfAperto?'Confronto':pv?titoloPiste():TIT[TAB];$('indietro').hidden=!cfAperto&&PRINC.includes(TAB)&&!(TAB==='piste'&&PV.p);$('sub').textContent=sub}
+/* h01: testata compatta e menu a tendina (Ingegnere, Gioco, Collega al PC, Registra lezione, Archivio, Impostazioni) */
+let TSUB='';const ING_T={parla:'Parla',appunti:'Solo appunti',muto:'Muto'};
+function ingOra(){const v=VISTA&&VISTA.ing;if(ING_T[v])return v;return VISTA&&VISTA.voce===false?'muto':'parla'}
+function disegnaTesta(){const live=!!(STATO&&STATO.collegato&&STATO.gioco),g=live?(GIOCHI_T.find(x=>x[0]===STATO.gioco)||[0,STATO.gioco])[1]:'',gp=$('gpill');if(!gp)return;
+ gp.textContent=live?g+' · in diretta':'non in gioco';gp.className='pill gp'+(live?' si':'');
+ const t=$('tsub');let x=TSUB;if(!x&&live&&STATO.nome_pista)x=bello(STATO.nome_pista);if(t.textContent!==x)t.textContent=x;
+ const o=ingOra();$('ingSt').textContent=o==='parla'?'':ING_T[o];$('mnIngSt').textContent=ING_T[o];
+ document.querySelectorAll('#mnIng button').forEach(b=>b.setAttribute('aria-checked',b.dataset.ing===o?'true':'false'));
+ $('mnColSt').textContent=SUL_PC&&CHIAVE?'collegato':''}
+function menuT(k){const m={ing:$('mnIng'),menu:$('mnMenu')};for(const n in m)if(m[n]){const ap=n===k&&m[n].hidden;m[n].hidden=!ap}
+ $('ingBtn').setAttribute('aria-expanded',!$('mnIng').hidden?'true':'false');$('rotellina').setAttribute('aria-expanded',!$('mnMenu').hidden?'true':'false');if(k!=='menu'){$('mnGioco').hidden=true}}
+function scegliIng(v){menuT('');if(!ING_T[v])return;if(!CHIAVE||!(SUL_PC||LINK.c)){informa('L’ingegnere si comanda dal PC di casa: collega prima il telefono.');return}
+ VISTA=Object.assign({},VISTA,{ing:v,voce:v!=='muto'});disegnaTesta();comanda({ing:v}).then(disegnaTesta)}
+function menuVoce(a){const b=a.dataset.mn;Uso.tasto('menu-'+b);
+ if(b==='gioco'){const g=$('mnGioco');g.hidden=!g.hidden;return}
+ if(b==='ing'){menuT('ing');return}
+ menuT('');
+ if(b==='collega')vai('collega',true);else if(b==='altro')vai('altro',true);else if(b==='imp')vai('imp',true);
+ else if(b==='lezione')informa('Registra lezione si accende dal PC (Simapex › menu ⋮): qui sul telefono non c’è. Il riassunto lo trovi poi in Archivio › Lezioni.')}
+document.addEventListener('click',e=>{const t=e.target;if(t.closest('#ingBtn')){Uso.tasto('ingegnere');menuT('ing');return}
+ if(t.closest('#rotellina')){Uso.tasto('rotellina');menuT('menu');return}
+ const i=t.closest('#mnIng button[data-ing]');if(i){scegliIng(i.dataset.ing);return}
+ const m=t.closest('#mnMenu button[data-mn]');if(m){menuVoce(m);return}
+ if(!t.closest('.mnT')&&(!$('mnIng').hidden||!$('mnMenu').hidden))menuT('')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menuT('')});
+function testa(){const pv=TAB==='piste'&&!cfAperto,sub=cfAperto?'':pv?dovePiste():TAB==='giri'&&GV.file?bello(GV.pista)+(GV.auto?' · '+bello(GV.auto):''):(SUB[TAB]||'');$('titolo').textContent=cfAperto?'Confronto':pv?titoloPiste():TIT[TAB];$('indietro').hidden=!cfAperto&&PRINC.includes(TAB)&&!(TAB==='piste'&&PV.p);$('sub').textContent=sub;TSUB=sub;disegnaTesta()}
 function indietro(){if(TAB==='sessg'&&SG.id){SG.id=0;disegnaSessG();window.scrollTo(0,0);return}if(TAB==='giri'&&(GV.ris||GV.file)){if(GV.ris)GV.ris=false;else{GV.file='';GV.dati=null;GV.sel=[]}disegnaGiri();testa();window.scrollTo(0,0);return}
  if(cfAperto&&TAB==='piste'){cfAperto=false;disegnaPiste();testa();window.scrollTo(0,0);return}
  if(TAB==='piste'&&PV.p){if(PV.s){PV.s=0;PV.l=''}else if(PV.det)PV.det=false;else if(PV.sv)PV.sv=0;else if(PV.a)PV.a='';else PV.p='';PV.tutte=false;PV.auto='';disegnaPiste();testa();window.scrollTo(0,0);return}vai(BASE===TAB?'pista':BASE,true)}
@@ -453,7 +493,7 @@ async function api(url,corpo){
  try{const r=await fetch(url,{method:corpo!==undefined?'POST':'GET',headers:{'X-Simapex':CHIAVE},body:corpo!==undefined?JSON.stringify(corpo):undefined,cache:'no-store',signal:ctl.signal});
   if(r.status===401){chiaveKo();throw new Error('chiave')}return await r.json()}finally{clearTimeout(t)}}
 function chiaveKo(){if(ES){ES.close();ES=null}stato(false);Uso.errore('chiave');avviso('Questo telefono non è più abbinato. Sul PC apri Impostazioni › Telefono e inquadra di nuovo il codice.',true,'Riprova','data-az="ricarica"')}
-function stato(si){const c=$('col');c.hidden=false;c.className='pill '+(si?'si':'no');c.textContent=si?'● PC collegato':'● Cerco il PC…';const h=$('homeDove');if(h)h.textContent=si?dove():'Cerco il PC…'}
+function stato(si){const c=$('col');c.hidden=false;c.className='pill '+(si?'si':'no');c.textContent=si?'● PC collegato':'● Cerco il PC…';c.title=c.textContent;disegnaTesta();const h=$('homeDove');if(h)h.textContent=si?dove():'Cerco il PC…'}
 function comanda(patch){return api('/api/m/vista',patch).then(v=>{VISTA=v;stato(true)}).catch(()=>{stato(false)})}
 function collega(){if(ES)ES.close();ES=new EventSource('/api/m/eventi?t='+encodeURIComponent(CHIAVE));ultimoEvento=Date.now();
  ES.addEventListener('vista',e=>{ultimoEvento=Date.now();stato(true);ricevi(JSON.parse(e.data))});
@@ -463,7 +503,7 @@ function collega(){if(ES)ES.close();ES=new EventSource('/api/m/eventi?t='+encode
  ES.onerror=()=>stato(false);
  if(primaVolta){primaVolta=false;if(HASH.get('gl'))return;/* 0.91.3: aperta solo per consegnare una gara condivisa: non cambia lo schermo del PC */comanda({segui:false})}}
 setInterval(()=>{if(PAGINA_PC&&CHIAVE&&!document.hidden&&Date.now()-ultimoEvento>6000){stato(false);collega()}},3000);
-function ricevi(v){const passo=VISTA.df_passo;VISTA=v;
+function ricevi(v){const passo=VISTA.df_passo;VISTA=v;disegnaTesta();
  if(v.gioco){if((v.gioco!==giocoOra()||!GIOCO)&&Date.now()-ultimaMano>1500)scegliGioco(v.gioco,'pc')}else if(GIOCO&&!spinto){spinto=true;comanda({gioco:GIOCO})}
  if(v.box&&v.box.id===domandaId&&v.box.r){const r=$('boxRisp');if(r)r.textContent=v.box.r}
  if(v.df_passo!==passo)disegnaSetup();
@@ -494,7 +534,7 @@ function creaBox(){$('s-comanda').innerHTML=`<div class="card" id="boxSes">Un at
   const id=domandaId;setTimeout(()=>{if(domandaId===id&&$('boxRisp').textContent==='Un attimo…'){Uso.errore('ingegnere');$('boxRisp').textContent='Il PC non ha risposto: controlla che Simapex sia aperto e chiedi di nuovo.'}},12000)};
  $('s-comanda').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.q)chiedi(b.dataset.q);else if(b.dataset.cmd)comanda({box:{cmd:b.dataset.cmd,id:String(Date.now())}});else if(b.id==='boxVai'){chiedi($('boxTxt').value);$('boxTxt').value=''}};
  $('boxTxt').onkeydown=e=>{if(e.key==='Enter'){Uso.tasto('chiedi-scritto');chiedi(e.target.value);e.target.value='';e.target.blur()}}}
-function disegnaLive(){const el=$('boxSes');const h=$('homeDove');if(h)h.textContent=dove();if(!el)return;const t=AD&&AD.titolo,live=STATO.collegato;
+function disegnaLive(){disegnaTesta();const el=$('boxSes');const h=$('homeDove');if(h)h.textContent=dove();if(!el)return;const t=AD&&AD.titolo,live=STATO.collegato;
  metti(el,`<span class="pill ${live?'si':''}">${esc(dove())}</span>${live&&STATO.giro!=null?`<span class="pill">Giri fatti ${esc(STATO.giro)}</span>`:''}${t?`<div style="margin-top:8px;font-weight:700">${esc(bello(t.pista))} · ${esc(bello(t.auto))}</div><div class="mu">${esc(t.gioco)} · Sessione ${esc(t.sessione)} · ${esc(t.tappa||'')}</div><div class="mu">Setup: ${esc(t.setup||'senza nome')}</div>`:''}`)}
 async function caricaAdesso(){if(STATO.in_pista&&AD){disegnaCarriera();return}try{AD=await api('/api/adesso?g='+encodeURIComponent(giocoOra()));adKo=false;disegnaLive();disegnaCarriera()}
  catch(e){adKo=true;Uso.errore('pc');if(!AD)disegnaCarriera()}}
