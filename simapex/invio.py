@@ -70,8 +70,17 @@ def _richiesta(metodo, url, token=None, corpo=None):
 
 
 @_conta
-def carica_file(repo, token, percorso, testo, messaggio, ramo=None):
-    """Scrive un file nel deposito. Se GitHub risponde 409/422 (il file è cambiato nel frattempo) rilegge e riprova."""
+def carica_file(repo, token, percorso, testo, messaggio, ramo=None, veloce=False):
+    """Scrive un file nel deposito. Se GitHub risponde 409/422 (il file è cambiato nel frattempo) rilegge e riprova.
+    veloce=True (i01, invio durante il gioco): un solo tentativo e non aspetta piu' di TEMPO_MAX secondi un altro invio in corso."""
+    if veloce:
+        if not _LOCK.acquire(timeout=TEMPO_MAX):
+            raise RuntimeError("un altro invio e' ancora in corso")
+        try:
+            _carica_una_volta(repo, token, percorso, testo, messaggio, ultimo=True, ramo=ramo)
+        finally:
+            _LOCK.release()
+        return
     with _LOCK:
         for tentativo in range(TENTATIVI):
             if _carica_una_volta(repo, token, percorso, testo, messaggio, ultimo=tentativo == TENTATIVI - 1, ramo=ramo):
@@ -149,13 +158,13 @@ def sha_git(testo):
     return hashlib.sha1(b"blob %d\0" % len(b) + b).hexdigest()
 
 
-def carica_se_diverso(repo, token, percorso, testo, messaggio):
+def carica_se_diverso(repo, token, percorso, testo, messaggio, veloce=False):
     """Come carica_file, ma non scrive niente se nel deposito c'e gia lo stesso contenuto. True = scritto."""
     url = "%s/repos/%s/contents/%s" % (base_api(), repo, percorso)
     codice, info = _richiesta("GET", url, token)
     if codice == 200 and isinstance(info, dict) and info.get("sha") == sha_git(testo):
         return False
-    carica_file(repo, token, percorso, testo, messaggio)
+    carica_file(repo, token, percorso, testo, messaggio, veloce=veloce)
     return True
 
 
@@ -209,3 +218,15 @@ def controlla_aggiornamenti(versione_attuale):
         "ultima": nuova,
         "scarica": "https://github.com/%s/releases/latest/download/Simapex.exe" % DEPOSITO_PROGRAMMA,
     }
+
+
+def priorita_bassa():
+    """i01: il thread corrente passa a priorita' leggermente bassa (Windows); altrove non fa nulla."""
+    import sys
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            k = ctypes.windll.kernel32
+            k.SetThreadPriority(k.GetCurrentThread(), -1)   # THREAD_PRIORITY_BELOW_NORMAL
+        except Exception:
+            pass

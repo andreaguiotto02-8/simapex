@@ -4545,16 +4545,20 @@ def _nome_auto(giri, auto):
     return next((x.get("nome_auto") for x in reversed(giri or []) if x.get("auto") == auto and x.get("nome_auto")), "")
 
 
-def _invio_giri(imp, fatti):
+def _invio_giri(imp, fatti, subito=False, solo=None):
     """q09: i giri da scegliere e confrontare dal telefono, anche fuori casa (pc/giri/). Solo i file cambiati,
-    al massimo 3 per giro del ciclo, e mai mentre si guida."""
+    al massimo 3 per giro del ciclo, e mai mentre si guida.
+    i01: con subito=True (thread a parte, bassa priorita') non guarda se si guida e non ha il limite di 3;
+    solo=(auto, pista) manda solo il file di quella pista (piu' l'indice)."""
     try:
         repo, tok = imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"]
         tr, giri = tracce_giri(), registro_stile().giri
         indice = confronto.indice_giri(tr, giri)
         scritti = 0
         for x in indice:
-            if in_pista_ora() or scritti >= 3:
+            if solo and (x["auto"], x["pista"]) != tuple(solo):
+                continue
+            if not subito and (in_pista_ora() or scritti >= 3):
                 return
             try:
                 m = os.path.getmtime(tr._file(x["auto"], x["pista"]))
@@ -4564,16 +4568,122 @@ def _invio_giri(imp, fatti):
                 continue
             d = confronto.giri_da_scegliere(tr, x["auto"], x["pista"], x["gioco"], os.path.join(cartella_dati(), "piste"), _nome_auto(giri, x["auto"]), giri, _marche_di(x["auto"], x["pista"]))
             if invio.carica_se_diverso(repo, tok, "pc/giri/" + x["file"], json.dumps(d, separators=(",", ":")),
-                                       "giri " + x["file"] + " " + time.strftime("%Y-%m-%d_%H%M")):
+                                       "giri " + x["file"] + " " + time.strftime("%Y-%m-%d_%H%M"), veloce=subito):
                 scritti += 1
             fatti[x["file"]] = m
-        if not in_pista_ora():
+        if subito or not in_pista_ora():
             testo = json.dumps({"piste": indice}, ensure_ascii=False, separators=(",", ":"))
             if fatti.get("indice") != testo:
-                invio.carica_se_diverso(repo, tok, "pc/giri/indice.json", testo, "giri: indice " + time.strftime("%Y-%m-%d_%H%M"))
+                invio.carica_se_diverso(repo, tok, "pc/giri/indice.json", testo, "giri: indice " + time.strftime("%Y-%m-%d_%H%M"), veloce=subito)
                 fatti["indice"] = testo
     except Exception as e:
         scrivi_log("giri per il telefono: invio non riuscito (%s)" % e)
+        if subito:
+            raise
+
+
+OGNI_GIRO_SUBITO = 60       # i01: al massimo un invio dei giri ogni 60 secondi, anche col gioco aperto e in pista
+TEMPO_MAX_INVIO = 20        # i01: un invio che non finisce in 20 secondi viene lasciato indietro, il resto va avanti
+_giri_mandati = {}          # file giri gia' mandati (il ciclo normale e quello veloce lo condividono)
+_giri_veloci = {"firma": None, "t": 0.0, "errori": 0, "ultimo_ms": None}
+
+
+def _con_tempo_max(f, secondi=None):
+    """i01: esegue f in un thread a bassa priorita' e aspetta al massimo `secondi`. True = finito (anche con errore: lo scrive nel registro),
+    False = ancora in corso (resta indietro da solo, nessun altro invio resta bloccato)."""
+    esito = {"errore": None}
+    secondi = TEMPO_MAX_INVIO if secondi is None else secondi
+
+    def corpo():
+        invio.priorita_bassa()
+        try:
+            f()
+        except Exception as e:
+            esito["errore"] = e
+    th = threading.Thread(target=corpo, daemon=True, name="sx-invio-giri")
+    th.start()
+    th.join(secondi)
+    if th.is_alive():
+        return False
+    if esito["errore"] is not None:
+        raise esito["errore"]
+    return True
+
+
+def _firma_giri():
+    """Cambia a ogni giro finito (giri del registro + ultimo giro). Costa quasi niente."""
+    g = registro_stile().giri
+    return (len(g), (g[-1].get("ts") if g else None), (g[-1].get("tempo_ms") if g else None))
+
+
+def _giro_in_uso():
+    """auto e pista dell'ultimo giro registrato (la pista in uso)."""
+    g = registro_stile().giri
+    return (g[-1].get("auto"), g[-1].get("pista")) if g and g[-1].get("auto") and g[-1].get("pista") else None
+
+
+def _invio_giri_subito_passo(imp, ora=None):
+    """i01: un passo del thread veloce. Se c'e' un giro nuovo e sono passati 60 s dall'ultimo invio, manda il file giri della pista
+    in uso e l'indice. Ritorna True se ha mandato (o provato). Mai un'eccezione fuori."""
+    ora = time.time() if ora is None else ora
+    if not imp.get("gh_token"):
+        return False
+    firma = _firma_giri()
+    if firma == _giri_veloci["firma"] or ora - _giri_veloci["t"] < OGNI_GIRO_SUBITO:
+        return False
+    _giri_veloci["t"] = ora
+    t0 = time.perf_counter()
+    try:
+        fine = _con_tempo_max(lambda: _invio_giri(imp, _giri_mandati, subito=True, solo=_giro_in_uso()))
+    except Exception as e:
+        fine = None
+        _giri_veloci["errori"] += 1
+        if _giri_veloci["errori"] in (1, 20):
+            scrivi_log("giri subito: invio non riuscito (%s)" % e)
+    if fine is False:
+        scrivi_log("giri subito: invio oltre %d secondi, lasciato indietro" % TEMPO_MAX_INVIO)
+    if fine:
+        _giri_veloci["firma"] = firma
+        _giri_veloci["errori"] = 0
+    _giri_veloci["ultimo_ms"] = round((time.perf_counter() - t0) * 1000)
+    return True
+
+
+def _invio_giri_subito():
+    """i01: thread separato a bassa priorita': a ogni giro finito (al massimo uno ogni 60 s) manda i giri della pista in uso, anche in gioco."""
+    invio.priorita_bassa()
+    _fermati.wait(10)
+    while not _fermati.wait(5):
+        try:
+            _invio_giri_subito_passo(carica_impostazioni())
+        except Exception as e:
+            scrivi_log("giri subito: " + str(e))
+
+
+def _recupero_avvio():
+    """i01: all'avvio manda subito i giri rimasti indietro (anche di giorni fa), poi il riassunto per il telefono appena non si guida."""
+    invio.priorita_bassa()
+    if _fermati.wait(5):
+        return
+    fatto_giri = fatto_riass = False
+    ultimo = [None]
+    for _ in range(120):          # per al massimo ~1 ora, poi ci pensano i cicli normali
+        try:
+            imp = carica_impostazioni()
+            if imp.get("gh_token"):
+                if not fatto_giri:
+                    fatto_giri = _con_tempo_max(lambda: _invio_giri(imp, _giri_mandati, subito=True), 60)
+                if not fatto_riass and not in_pista_ora():
+                    fatto_riass = _con_tempo_max(lambda: _invio_riassunto(imp, ultimo))
+            else:
+                return
+        except Exception as e:
+            scrivi_log("recupero all'avvio: invio non riuscito (%s)" % e)
+        if fatto_giri and fatto_riass:
+            scrivi_log("recupero all'avvio: giri e riassunto mandati")
+            return
+        if _fermati.wait(30):
+            return
 
 
 _rot_online = {"cambiate": True, "letto": 0.0}
@@ -4850,6 +4960,19 @@ def _invio_rete(imp, stato):
         scrivi_log("rete per il telefono: invio non riuscito (%s)" % e)
 
 
+def _invio_riassunto(imp, ultimo):
+    """Il riassunto per il telefono (telefono.json), solo se e' cambiato. Usato dal ciclo normale e dal recupero all'avvio."""
+    d = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE, giri_pieni=giri_completi())
+    if not d["piste"]:
+        return
+    conf = json.dumps({k: v for k, v in d.items() if k != "aggiornato"}, sort_keys=True)
+    if conf == ultimo[0]:
+        return
+    invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], telefono.FILE_DATI,
+                      json.dumps(d, ensure_ascii=False), "telefono " + time.strftime("%Y-%m-%d_%H%M"))
+    ultimo[0] = conf
+
+
 def _invio_telefono():
     """Ogni ~2,5 minuti manda il riassunto per il telefono al deposito dati (solo se cambia). Non disturba mai il resto."""
     rete_stato = {}
@@ -4860,7 +4983,7 @@ def _invio_telefono():
     ultimo = [None]
     errore = [0]
     ultima_consulta = [None]
-    giri_mandati = {}
+    giri_mandati = _giri_mandati
     liv = {}
     while not _fermati.wait(150):
         try:
@@ -4894,15 +5017,7 @@ def _invio_telefono():
                 _invio_appunti(imp, _stato_appunti)      # g01: gli appunti a voce nei dati privati
             if not in_pista_ora():
                 _invio_verifica(imp)      # y01: controllo delle prove e risposte di Otto
-            d = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE, giri_pieni=giri_completi())
-            if not d["piste"]:
-                continue
-            conf = json.dumps({k: v for k, v in d.items() if k != "aggiornato"}, sort_keys=True)
-            if conf == ultimo[0]:
-                continue
-            invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], telefono.FILE_DATI,
-                              json.dumps(d, ensure_ascii=False), "telefono " + time.strftime("%Y-%m-%d_%H%M"))
-            ultimo[0] = conf
+            _invio_riassunto(imp, ultimo)
             errore[0] = 0
         except Exception as e:
             errore[0] += 1
@@ -5213,6 +5328,8 @@ def main(apri_browser=True):
     threading.Thread(target=_guardiano, daemon=True).start()
     avvia_rete()
     threading.Thread(target=_invio_telefono, daemon=True).start()
+    threading.Thread(target=_invio_giri_subito, daemon=True).start()      # i01: giri al telefono a ogni giro finito, anche in gioco
+    threading.Thread(target=_recupero_avvio, daemon=True).start()      # i01: recupero degli invii rimasti indietro
     threading.Thread(target=_canale_gare_ascolto, daemon=True).start()      # q24: gare condivise dal telefono, subito, anche fuori casa
     threading.Thread(target=_aggiorna_livelli, daemon=True).start()
     threading.Thread(target=_campionatore, daemon=True).start()
