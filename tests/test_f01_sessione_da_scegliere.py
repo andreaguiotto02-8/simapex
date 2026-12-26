@@ -53,8 +53,8 @@ class TestCodice(unittest.TestCase):
         cls.pc = leggi("simapex", "web", "pistapc.js")
 
     def test_versione_1_1_2(self):
-        self.assertEqual(versione.VERSIONE, "1.2.0")
-        self.assertIn("const VER='1.2.0'", self.t)
+        self.assertEqual(versione.VERSIONE, "1.3.0")
+        self.assertIn("const VER='1.3.0'", self.t)
         self.assertIn("1.1.3:", self.t.split("const NOVITA=[")[1].split("]")[0])
 
     def test_elenco_nello_stesso_file_di_pc_e_telefono(self):

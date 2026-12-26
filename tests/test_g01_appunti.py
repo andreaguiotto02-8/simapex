@@ -248,7 +248,7 @@ class TestPagina(unittest.TestCase):
         self.assertIn("ev.appunto||ev.appunto_no", a)
 
     def test_versione_e_novita(self):
-        self.assertEqual(versione.VERSIONE, "1.2.0")
+        self.assertEqual(versione.VERSIONE, "1.3.0")
         self.assertIn("1.2.0: Appunti a voce", self.leggi("web", "app.js").split("const NOVITA=[")[1])
 
 
