@@ -22,4 +22,5 @@ function silImposta(on){SIL.on=!!on;try{localStorage.setItem("simapex_muto",on?"
  b.onclick=()=>silImposta(!SIL.on);const ing=$("ingBtn");if(ing&&ing.parentNode)ing.parentNode.insertBefore(b,ing.nextSibling);
  const c=document.createElement("button");c.id="silCrusc";c.className="silBtn";c.onclick=()=>silImposta(!SIL.on);document.body.appendChild(c)}
 /* all'avvio: se era accesa resta accesa (anche dopo un aggiornamento), e il programma lo sa */
-if(SIL.on)silImposta(true);else silDisegna();
+/* f02: all'avvio si ricorda soltanto lo stato: la schermata NON cambia da sola (a01), niente cruscotto, niente riga nel registro */
+SIL_ACCESO_PRIMA=SIL.on;silDisegna();if(SIL.on)api("/api/silenzioso",{on:true,avvio:true}).catch(()=>{});

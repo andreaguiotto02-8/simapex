@@ -44,7 +44,7 @@ class TestPcUnaSolaApp(unittest.TestCase):
 
     def test_pista_apre_e_usa_pista3(self):
         self.assertIn('<section id="s-inpista"', self.h)
-        self.assertIn('<script src="/pistapc.js"></script>', self.h)
+        self.assertIn('<script src="/pistapc.js?v=__VERSIONE__"></script>', self.h)
         self.assertIn("P3.monta($(\"p3Vista\")", self.p)
         self.assertIn("/api/confronto/indice", self.p)
         self.assertIn("/api/m/inpista", self.p)

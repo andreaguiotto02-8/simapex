@@ -2958,6 +2958,15 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": registra_uso(c)}), "application/json")
             except Exception:
                 self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/m/diag":      # f02: il motivo vero di un errore di schermata va nel registro (una riga, senza dati personali)
+            try:
+                c = self._corpo_json() if int(self.headers.get("Content-Length") or 0) <= 2000 else {}
+                t = " ".join(str(c.get("t") or "").split())[:300]
+                if t:
+                    scrivi_log("schermata: " + t)
+                self._invia(200, json.dumps({"ok": bool(t)}), "application/json")
+            except Exception:
+                self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path in ("/api/m/guida_schermo", "/api/guida/schermo"):      # q30: una lettura dello schermo, solo se richiesta
             try:
                 c = self._corpo_json() if int(self.headers.get("Content-Length") or 0) <= 2000 else {}
@@ -2996,6 +3005,8 @@ class Gestore(BaseHTTPRequestHandler):
             return
         _ultima_richiesta[0] = time.time()
         try:
+            if ".js?v=" in self.path:      # f02: gli script della pagina hanno ?v=VERSIONE (niente vecchie copie in memoria): il file e' lo stesso
+                self.path = self.path.split("?", 1)[0]
             if self._rete_get():
                 return
             if self.path in ("/", "/index.html"):
@@ -3460,12 +3471,15 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/silenzioso":
             try:
-                on = bool(self._corpo_json().get("on"))
+                corpo = self._corpo_json()
+                on = bool(corpo.get("on"))
                 imp = carica_impostazioni()
                 imp["silenzioso"] = on
                 salva_impostazioni(imp)
+                era = bool(_silenzio[0])
                 _silenzio[0] = on
-                scrivi_log("modalità silenziosa " + ("accesa" if on else "spenta"))
+                if on != era and not corpo.get("avvio"):      # f02: nel registro solo quando Otto lo cambia davvero
+                    scrivi_log("modalità silenziosa " + ("accesa" if on else "spenta"))
                 self._invia(200, json.dumps({"ok": True, "on": on}), "application/json")
             except Exception:
                 scrivi_log(traceback.format_exc())
@@ -4062,7 +4076,7 @@ class GestoreRete(Gestore):
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
               "/api/coach", "/api/garage", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
-               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/tasto", "/api/m/cruscotto", "/api/m/piano", "/api/m/calendario", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid", "/api/gara-link")
+               "/api/assistente/f1", "/api/assistente/esito", "/api/m/vista", "/api/m/uso", "/api/m/diag", "/api/m/tasto", "/api/m/cruscotto", "/api/m/piano", "/api/m/calendario", "/api/richieste/risposta", "/api/rotazioni", "/api/allenamento", "/api/simgrid", "/api/gara-link")
 
     def _controlla(self, metodo):
         from urllib.parse import parse_qs, urlparse
@@ -4095,7 +4109,7 @@ class GestoreRete(Gestore):
         if not (u.path in ok if metodo == "POST" else any(u.path == x or u.path.startswith(x) for x in ok)):
             self._invia(403, "non permesso", "text/plain")
             return False
-        if metodo == "POST" and u.path.startswith("/api/m/") and u.path not in ("/api/m/vista", "/api/m/uso", "/api/m/tasto", "/api/m/cruscotto", "/api/m/piano", "/api/m/calendario"):
+        if metodo == "POST" and u.path.startswith("/api/m/") and u.path not in ("/api/m/vista", "/api/m/uso", "/api/m/diag", "/api/m/tasto", "/api/m/cruscotto", "/api/m/piano", "/api/m/calendario"):
             self._invia(403, "non permesso", "text/plain")
             return False
         if ip not in _rete["visti"]:

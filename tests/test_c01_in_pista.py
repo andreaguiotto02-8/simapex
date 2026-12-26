@@ -233,7 +233,7 @@ class TestCodice(unittest.TestCase):
             self.assertNotIn("orientationchange", s)
 
     def test_pc_e_telefono_usano_lo_stesso_file(self):
-        self.assertIn('<script src="/pista3.js"></script>', leggi("simapex", "web", "index.html"))
+        self.assertIn('<script src="/pista3.js?v=__VERSIONE__"></script>', leggi("simapex", "web", "index.html"))
         self.assertIn('<script src="pista3.js"></script>', leggi("telefono", "index.html"))
         self.assertIn("./pista3.js", leggi("telefono", "sw.js"))
         srv = leggi("simapex", "server.py")

@@ -37,7 +37,7 @@ class TestSilenzioso(unittest.TestCase):
         cart = os.path.join(os.path.dirname(server.__file__), "web")
         self.assertTrue(os.path.exists(os.path.join(cart, "silenzioso.js")))
         with open(os.path.join(cart, "index.html"), encoding="utf-8") as f:
-            self.assertIn('src="/silenzioso.js"', f.read())
+            self.assertIn('src="/silenzioso.js?v=__VERSIONE__"', f.read())
 
 
 if __name__ == "__main__":

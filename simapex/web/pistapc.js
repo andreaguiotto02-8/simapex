@@ -61,12 +61,19 @@ async function ppCarica(sez,sc){
  if(!sc){try{const j=await api("/api/m/inpista?minuti="+(typeof SF!=="undefined"?SF.min:60)+"&sez="+sez),v=j&&j.v;
   if(v&&v.ok&&v.collegato){const m=/(\d+:\d\d(?::\d\d)?)\s*$/.exec((v.barra&&v.barra.dx)||"");if(v.barra&&m)v.barra.tempo=m[1];
    if(v.guida&&j.etichetta&&j.in_pista)v.guida.run=j.etichetta+(j.prossimo?" · "+String(j.prossimo).replace(/^Run \d+:\s*/,""):"");return v}}catch(e){}}
- try{return await ppSalvata(sez,sc)}catch(e){return{ok:false}}}
+ try{return await ppSalvata(sez,sc)}catch(e){ppDiag("Pista salvata: sessione non letta ("+ppMsg(e)+")");return{ok:false}}}
 /* f01: elenco delle sessioni salvate del gioco scelto, dalla piu' recente. Gioco acceso: si vede l'ultimo elenco letto, altrimenti «Sei in pista» (non pesa sul gioco). */
+/* f02: il motivo vero di un errore va nel registro di Simapex (stessa riga al massimo una volta al minuto), senza dati personali */
+const PPD={};
+function ppDiag(t){t=String(t||"").replace(/\s+/g," ").slice(0,300);const n=Date.now();if(PPD[t]&&n-PPD[t]<60000)return;PPD[t]=n;
+ try{fetch("/api/m/diag",{method:"POST",body:JSON.stringify({t})}).catch(()=>{})}catch(e){}}
+const ppMsg=e=>String(e&&e.message||e||"?");
 async function ppElenco(){
- try{const idx=await ppIndice();if(!idx)return{stato:"occupato"};
-  const A=await Promise.all(idx.map(async x=>{const d=await ppDati(x);return d?P3.sessioni(d,x,ppBello):[]}));
-  if(!A.some(a=>a.length)&&idx.length)return{stato:"occupato"};
-  return{stato:"ok",righe:[].concat(...A).sort((a,b)=>b.ts-a.ts).slice(0,60)}}catch(e){return{stato:"errore"}}}
-P3.monta($("p3Vista"),{ogni:1000,alto:true,attivo:()=>schermo==="inpista",carica:ppCarica,elenco:ppElenco,vivo:()=>!!(ST&&ST.collegato)});
+ let idx;try{idx=await ppIndice()}catch(e){ppDiag("Pista salvata: indice non letto ("+ppMsg(e)+")");return{stato:"errore"}}
+ if(!idx)return{stato:"occupato"};
+ const R=await Promise.allSettled(idx.map(async x=>{const d=await ppDati(x);return d?P3.sessioni(d,x,ppBello):[]})),A=[];let rotti=0;
+ R.forEach((r,i)=>{if(r.status==="fulfilled")A.push(r.value);else{rotti++;ppDiag("Pista salvata: file "+(idx[i]&&idx[i].file||"?")+" non letto ("+ppMsg(r.reason)+")")}});
+ if(!A.some(a=>a.length)&&idx.length)return{stato:rotti?"errore":"occupato"};
+ return{stato:"ok",righe:[].concat(...A).sort((a,b)=>b.ts-a.ts).slice(0,60)}}
+P3.monta($("p3Vista"),{ogni:1000,diag:ppDiag,msgErrore:"Non riesco a leggere le sessioni salvate.<br><small>Tocca Riprova.</small>",alto:true,attivo:()=>schermo==="inpista",carica:ppCarica,elenco:ppElenco,vivo:()=>!!(ST&&ST.collegato)});
 function disegnaPista(){P3.disegna();P3.tick()}

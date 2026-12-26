@@ -103,7 +103,7 @@ function elencoHtml(L,scelta,vivo){
  let h='<div class="p3 p3-el"><div class="p3-bar"><button class="p3-ind" data-p3x="1" aria-label="Chiudi elenco">‹ Indietro</button><span class="p3-dx">Scegli la sessione</span></div><div class="p3-corpo" role="list">';
  if(!L||L.stato==="carico")h+='<div class="p3-vuoto">Un attimo: cerco le sessioni…</div>';
  else if(L.stato==="occupato")h+='<div class="p3-vuoto">Sei in pista.<br><small>Le sessioni si leggono ai box, per non pesare sul gioco.</small></div>';
- else if(L.stato!=="ok")h+='<div class="p3-vuoto">Non riesco a leggere le sessioni.<br><small>Controlla la rete e riprova.</small></div>';
+ else if(L.stato!=="ok")h+='<div class="p3-vuoto">'+((P3.cfg&&P3.cfg.msgErrore)||'Non riesco a leggere le sessioni.<br><small>Controlla la rete e riprova.</small>')+'<br><button class="p3-rs p3-rip" data-p3rip="1"><span><b>Riprova</b></span></button></div>';
  else{
   if(vivo)h+='<button class="p3-rs" data-p3d="1"><span><b>In diretta</b><small>Il gioco è acceso</small></span></button>';
   if(!L.righe.length)h+='<div class="p3-vuoto">Ancora nessuna sessione salvata.<br><small>Compare dopo la prima sessione.</small></div>';
@@ -173,11 +173,14 @@ const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,scelta:null,
  pagina,icona,sessioni,
  /* f01: la sessione scelta resta finche' non ne scegli un'altra; riaprendo l'app si riparte dall'ultima (sta solo in memoria) */
  azzera(){P3.cache={};P3.scelta=null;P3.elenco=false;P3.nl++;P3.lista=null;P3.ultimo="";P3.avvio=true;P3.disegna()},
+ /* f02: un errore non resta muto: si riprova una volta dopo 2 s e, se l'elenco resta vuoto, c'e' il tasto «Riprova». Il motivo vero va nel registro (cfg.diag). */
+ diag(t){try{if(P3.cfg&&P3.cfg.diag)P3.cfg.diag(String(t))}catch(e){}},
  apriElenco(){
   if(!P3.cfg||!P3.cfg.elenco)return;
   P3.elenco=true;P3.lista={stato:"carico"};P3.disegna();
-  const k=++P3.nl;
-  Promise.resolve().then(()=>P3.cfg.elenco()).then(r=>{if(k===P3.nl){P3.lista=r&&r.stato?r:{stato:"errore"};P3.disegna()}}).catch(()=>{if(k===P3.nl){P3.lista={stato:"errore"};P3.disegna()}})},
+  const k=++P3.nl,leggi=()=>Promise.resolve().then(()=>P3.cfg.elenco()).catch(e=>{P3.diag("elenco: eccezione "+(e&&e.message||e));return{stato:"errore"}}),
+   ok=r=>r&&r.stato?r:{stato:"errore"};
+  leggi().then(r=>ok(r).stato!=="errore"?r:new Promise(f=>setTimeout(f,2000)).then(()=>k===P3.nl?leggi():r)).then(r=>{if(k===P3.nl){P3.lista=ok(r);P3.disegna()}})},
  chiudiElenco(){P3.elenco=false;P3.nl++;P3.disegna()},
  vaiA(i){const r=P3.lista&&P3.lista.righe&&P3.lista.righe[i];if(!r)return;
   P3.scelta={file:r.file,auto:r.auto,pista:r.pista,s:r.s};P3.elenco=false;P3.nl++;P3.cache={};P3.ultimo="";P3.disegna();P3.tick()},
@@ -192,6 +195,7 @@ const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,scelta:null,
     P3.avvio=false;
     if(e.target.closest("[data-p3d]")){P3.torna();return}
     if(e.target.closest("[data-p3x]")){P3.chiudiElenco();return}
+    if(e.target.closest("[data-p3rip]")){P3.apriElenco();return}
     const r=e.target.closest("[data-p3r]");if(r){P3.vaiA(+r.dataset.p3r);return}
     if(e.target.closest("[data-p3menu]"))P3.apriElenco()})}
   P3.disegna();P3.tick();

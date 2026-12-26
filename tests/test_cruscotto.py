@@ -100,7 +100,7 @@ class TestPagina(unittest.TestCase):
                         celle.add((a, b))
 
     def test_file_collegati_e_servibili(self):
-        self.assertIn('src="/cruscotto.js"', self.leggi("index.html"))
+        self.assertIn('src="/cruscotto.js?v=__VERSIONE__"', self.leggi("index.html"))
         self.assertIn('data-s="crusc"', self.leggi("index.html"))
         self.assertIn('"/cruscotto.js"', open(server.__file__, encoding="utf-8").read())
         self.assertIn("/api/m/cruscotto", open(server.__file__, encoding="utf-8").read())
@@ -123,7 +123,7 @@ class TestRete(unittest.TestCase):
         t = os.path.join(os.path.dirname(server.__file__), "..", "telefono", "index.html")
         with open(t, encoding="utf-8") as f:
             h = f.read()
-        self.assertIn("const VER='1.1.2'", h)
+        self.assertIn("const VER='1.1.3'", h)
         self.assertIn("disegnaCruscotto", h)
         self.assertIn("cruscotto:'Cruscotto di guida'", h)
 
