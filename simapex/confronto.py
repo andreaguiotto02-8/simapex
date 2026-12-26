@@ -56,7 +56,7 @@ def settori_veri(registro, auto, pista):
     return out
 
 
-def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto="", registro=None):
+def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto="", registro=None, marche=None):
     """Tutti i giri salvati di un'auto su una pista (ultimi 50 + il migliore di sempre), con le tracce in numeri interi,
     per scegliere e confrontare dal telefono quelli che si vuole (anche di sessioni e giorni diversi)."""
     d = tr.carica(auto, pista)
@@ -103,6 +103,7 @@ def giri_da_scegliere(tr, auto, pista, gioco="", cartella_piste=None, nome_auto=
     except Exception:
         punti = []
     return {"auto": auto, "pista": pista, "gioco": gioco, "giri": out, "nome_auto": str(nome_auto or "")[:60],
+            "marche": [{"ts": int(m["ts"]), "tipo": m["tipo"]} for m in marche or []],      # g02: «inizio passo gara» detto in radio (solo per i blocchi di Tempi)
             "scheda": {"deboli": punti},
             "lunghezza_m": (pista_d or {}).get("lunghezza_m") or 0,
             "disegno": {"x": [round(a) for a in pista_d["x"]], "z": [round(a) for a in pista_d["z"]], "curve": pista_d.get("curve") or []} if pista_d else None}

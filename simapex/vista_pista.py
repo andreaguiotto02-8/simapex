@@ -4,6 +4,7 @@
 Qui ci sono solo calcoli su numeri GIA' letti (stato del gioco, giri salvati, tracce): nessuna lettura in piu' dal gioco, niente rete.
 Regola: un dato che il gioco non da' non c'e' (la casella manca, mai numeri finti).
 """
+from . import blocchi as bl
 from . import box_radio
 from . import risposte_radio as rr
 
@@ -158,15 +159,17 @@ def guida(st, giri, sessione, rif_tr):
     return out
 
 
-def tempi(st, giri, curve):
-    """Tabella dal giro piu' recente. Settori solo se il gioco li da' (tutti e tre)."""
+def tempi(st, giri, curve, marche=None):
+    """Tabella dal giro piu' recente. Settori solo se il gioco li da' (tutti e tre).
+    g02: i giri sono anche divisi in blocchi (giri veloci / passo gara, giro di separazione in mezzo): solo un calcolo per vedere, i giri sono gli stessi."""
     best = migliore_pulito(giri)
     migliori_s = [None, None, None]
     for k in range(3):
         v = [g["settori"][k] for g in giri if pulito(g) and isinstance(g.get("settori"), list) and len(g["settori"]) == 3 and _num(g["settori"][k])]
         migliori_s[k] = min(v) if v else None
-    righe, ha_s = [], False
+    ha_s = False
     n_tot = len(giri)
+    righe = {}
     for i in range(n_tot - 1, max(-1, n_tot - 1 - MAX_GIRI), -1):
         g = giri[i]
         s = g.get("settori") if isinstance(g.get("settori"), list) and len(g.get("settori")) == 3 else None
@@ -176,8 +179,24 @@ def tempi(st, giri, curve):
             ha_s = True
             r["s"] = [settore(x) for x in s]
             r["s_viola"] = [bool(pulito(g) and migliori_s[k] is not None and s[k] == migliori_s[k]) for k in range(3)]
-        righe.append(r)
-    return {"giri": righe, "ha_settori": ha_s}
+        righe[i] = r
+    out = {"giri": [righe[i] for i in sorted(righe, reverse=True)], "ha_settori": ha_s}
+    try:
+        gi = [{"ms": g["tempo_ms"], "ts": g.get("ts") or 0, "sp": not pulito(g), "sess": g.get("sess")} for g in giri]
+        blocchi = []
+        for b in reversed(bl.dividi(gi, marche)):
+            if b["k"] == "sep":
+                if b["i"] in righe:
+                    r = dict(righe[b["i"]], icona="separazione", motivo="Giro di separazione")
+                    blocchi.append({"sep": True, "giri": [r]})
+                continue
+            rr = [righe[i] for i in reversed(b["i"]) if i in righe]
+            if rr:
+                blocchi.append({"tipo": b["tipo"], "titolo": bl.titolo(gi, b), "giri": rr})
+        out["blocchi"] = blocchi
+    except Exception:
+        pass            # i blocchi sono solo una comodita': senza, la tabella resta quella di prima
+    return out
 
 
 def _tratto(tr):
@@ -236,7 +255,7 @@ def telemetria(st, giri, traccia):
     return out
 
 
-def costruisci(st, tutti, sessione, curve=None, traccia=None, sez="guida"):
+def costruisci(st, tutti, sessione, curve=None, traccia=None, sez="guida", marche=None):
     """La vista per `sez` (guida | tempi | telemetria). tutti = giri salvati, sessione = giri della sessione in corso.
     Mai un errore: i dati mancanti non ci sono."""
     st = st or {}
@@ -245,7 +264,7 @@ def costruisci(st, tutti, sessione, curve=None, traccia=None, sez="guida"):
         return out
     tutti, sessione = giri_di(tutti, st), giri_di(sessione, st)
     if sez == "tempi":
-        out["tempi"] = tempi(st, sessione, curve or [])
+        out["tempi"] = tempi(st, sessione, curve or [], marche)
     elif sez == "telemetria":
         out["tel"] = telemetria(st, tutti, traccia)
     else:

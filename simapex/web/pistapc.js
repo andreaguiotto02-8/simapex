@@ -16,9 +16,10 @@ function ppCalcola(dati,riga,sez,sel){
  const ic=(g,v)=>g.sp?"sporco":v?"veloce":"pulito";
  if(sez==="tempi"){
   const mS=[0,1,2].map(k=>{const v=ok.filter(g=>g.sx).map(g=>g.sx[k]);return v.length?Math.min(...v):null});let haS=false;
-  const giri=sess.map((g,i)=>{const r={n:i+1,txt:ppTP(g.tempo_ms),icona:ic(g,mig&&g===mig),motivo:g.sp?(g.sm||"Giro sporco"):null};
-   if(g.sx){haS=true;r.s=g.sx.map(ppTS);r.s_viola=g.sx.map((x,k)=>!!(pul(g)&&mS[k]!=null&&x===mS[k]))}return r}).reverse().slice(0,40);
-  return Object.assign(base,{tempi:{giri,ha_settori:haS}})}
+  const righe=sess.map((g,i)=>{const r={n:i+1,txt:ppTP(g.tempo_ms),icona:ic(g,mig&&g===mig),motivo:g.sp?(g.sm||"Giro sporco"):null};
+   if(g.sx){haS=true;r.s=g.sx.map(ppTS);r.s_viola=g.sx.map((x,k)=>!!(pul(g)&&mS[k]!=null&&x===mS[k]))}return r}),giri=righe.slice().reverse().slice(0,40);
+  const blocchi=typeof P3Blocchi!=="undefined"?P3Blocchi.costruisci(sess.map(g=>({ms:g.tempo_ms,ts:g.ts,sp:!!g.sp})),righe,dati.marche):null;
+  return Object.assign(base,{tempi:Object.assign({giri,ha_settori:haS},blocchi&&blocchi.length?{blocchi}:{})})}
  if(sez==="telemetria"){
   const tr=g=>g&&g.v&&g.v.length?g:null,u=tr(sess.slice().reverse().find(g=>g.v&&g.v.length));if(!u)return Object.assign(base,{tel:{ok:false}});
   const rif=tr(tutti.filter(pul).filter(g=>g!==u&&g.k!==u.k).reduce((m,g)=>!m||g.tempo_ms<m.tempo_ms?g:m,null));

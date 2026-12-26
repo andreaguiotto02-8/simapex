@@ -7,10 +7,51 @@ const SEZ=[["guida","Guida"],["tempi","Tempi"],["telemetria","Telemetria"]];
 const E=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 /* icone discrete: 16 px, linea sottile (approvate da Otto) */
 const IC={
+ separazione:'<svg class="p3-ic" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="#6b7587" stroke-width="1.5" stroke-linecap="round" role="img" aria-label="Giro di separazione"><path d="M3 8h10"/></svg>',
  veloce:'<svg class="p3-ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Giro veloce"><circle cx="8" cy="9.3" r="5.4"/><path d="M8 9.3V6.4"/><path d="M6.3 1.4H9.7M8 1.4V3.6"/><path d="M12.4 4.2L13.3 3.3"/></svg>',
  pulito:'<svg class="p3-ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="#8a93a3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Giro pulito"><path d="M4 8.6L7 11.4L12.2 5.4"/></svg>',
  sporco:'<svg class="p3-ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="#e5484d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Giro sporco o nullo"><path d="M5 5L11 11M11 5L5 11"/></svg>'};
 const icona=k=>IC[k]||"";
+/* g02: i giri divisi in BLOCCHI (giri veloci / passo gara, con il giro di separazione in mezzo). E' lo stesso calcolo di simapex/blocchi.py (i test lo
+   confrontano): solo per VEDERE i giri, non cambia i giri salvati ne' come si contano. Giro di separazione = oltre +15% sul migliore del blocco
+   (da 2 minuti in su bastano +12%), mai il migliore e mai nelle medie; i box (oltre 1,6 giri mancanti) e la voce di Otto aprono un blocco nuovo. */
+const BL={rel:115,lungo:120000,relLungo:112,gara:8,boxS:25,mancanti:1.6};
+const blLento=(ms,rif)=>!!rif&&!!ms&&(ms*100>rif*BL.rel||(ms>=BL.lungo&&ms*100>rif*BL.relLungo));
+const blBox=(a,g)=>{if(g.sess!=null&&a.sess!=null&&g.sess!==a.sess)return true;if(!g.ts||!a.ts)return false;return(g.ts-a.ts)-g.ms/1000>Math.max(BL.boxS,g.ms/1000*BL.mancanti)};
+function blDividi(gi,marche){
+ const mm=(marche||[]).filter(m=>m&&typeof m.ts==="number"&&(m.tipo==="giri veloci"||m.tipo==="passo gara")).sort((a,b)=>a.ts-b.ts),out=[];
+ let cur=[],best=null,dich=null,mi=0;
+ const chiudi=()=>{if(cur.length)out.push({k:"blocco",i:cur,tipo:null,dich:dich});cur=[];best=null};
+ gi.forEach((g,i)=>{
+  let nuova=null;while(mi<mm.length&&mm[mi].ts<=(g.ts||0)){nuova=mm[mi].tipo;mi++}
+  if(nuova!==null&&nuova!==dich){chiudi();dich=nuova}else if(i>0&&blBox(gi[i-1],g))chiudi();
+  if(!g.sp){
+   if(best!==null&&blLento(g.ms,best)){chiudi();out.push({k:"sep",i});return}
+   if(!cur.length&&i+1<gi.length&&!gi[i+1].sp&&!blBox(g,gi[i+1])&&blLento(g.ms,gi[i+1].ms)){out.push({k:"sep",i});return}
+   best=best===null?g.ms:Math.min(best,g.ms)}
+  cur.push(i)});
+ chiudi();
+ out.forEach(b=>{if(b.k==="blocco"){const v=b.i.filter(j=>!gi[j].sp).length;b.tipo=b.dich||(v>=BL.gara?"passo gara":"giri veloci")}});
+ return out}
+const blT1=ms=>{const d=Math.round(ms/100);return Math.floor(d/600)+":"+String(Math.floor(d%600/10)).padStart(2,"0")+"."+(d%10)};
+function blTitolo(gi,b){
+ const tutti=b.i.map(j=>gi[j]),v=tutti.filter(g=>!g.sp).map(g=>g.ms),n=tutti.length;
+ let t=(b.tipo==="passo gara"?"Passo gara":"Giri veloci")+" · "+n+(n===1?" giro":" giri");
+ if(!v.length)return t+" · nessun giro pulito";
+ if(b.tipo==="passo gara"){const m=v.reduce((a,x)=>a+x,0)/v.length;t+=" · media "+blT1(m);
+  if(v.length>=2){const sd=Math.sqrt(v.reduce((a,x)=>a+(x-m)*(x-m),0)/v.length)/1000;t+=", costanza ±"+sd.toFixed(1).replace(".",",")}return t}
+ return t+" · migliore "+blT1(Math.min(...v))}
+/* rows = le righe di Tempi in ordine di tempo (come i giri di `gi`); ritorna i blocchi dal piu' recente, come nel calcolo del PC */
+function blCostruisci(gi,rows,marche){
+ try{const out=[];
+  blDividi(gi,marche).reverse().forEach(b=>{
+   if(b.k==="sep"){if(rows[b.i])out.push({sep:true,giri:[Object.assign({},rows[b.i],{icona:"separazione",motivo:"Giro di separazione"})]});return}
+   const rr=b.i.slice().reverse().map(j=>rows[j]).filter(Boolean);if(rr.length)out.push({tipo:b.tipo,titolo:blTitolo(gi,b),giri:rr})});
+  let resto=40;const fin=[];      /* come la tabella di sempre: al massimo gli ultimi 40 giri */
+  for(const b of out){if(resto<=0)break;const g=b.giri.slice(0,resto);resto-=g.length;fin.push(Object.assign({},b,{giri:g}))}
+  return fin}catch(e){return null}}
+window.P3Blocchi={dividi:blDividi,titolo:blTitolo,costruisci:blCostruisci};
+
 const CSS=`
 .p3{display:flex;flex-direction:column;height:100%;background:#05070a;color:#f2f5f8;font-variant-numeric:tabular-nums;font-family:inherit;box-sizing:border-box;overflow:hidden}
 body:not(.p3on) .p3{height:auto;min-height:78dvh;border-radius:12px}
@@ -48,10 +89,13 @@ body:not(.p3on) .p3{height:auto;min-height:78dvh;border-radius:12px}
 .p3-tab .p3-t{font-weight:800;font-size:1.15em;white-space:nowrap}
 .p3-tab .p3-s{color:#c3cbd8;white-space:nowrap}.p3-tab .p3-s.p3-viola{color:#c084fc;font-weight:700}
 .p3-tab tr.p3-sp .p3-t{color:#9aa6b6;font-weight:600}
+.p3-tab tr.p3-bl th{position:static;background:#0d121a;color:#f2f5f8;text-transform:none;letter-spacing:0;font-size:.95em;font-weight:800;padding:.55em .5em;border-top:1px solid #1b2230;text-align:left}
+.p3-tab tr.p3-sep td{color:#7d8798}.p3-tab tr.p3-sep .p3-t{color:#9aa6b6;font-weight:600}.p3-tab tr.p3-sep .p3-m{margin-left:0;display:inline;margin-left:.5em}
+.p3-tab .p3-ss{display:none;color:#c3cbd8;font-size:.62em;font-weight:500;margin-top:.1em}
 .p3-ic{flex:none;display:inline-block;vertical-align:middle}
 .p3-leg{flex:none;display:flex;flex-wrap:wrap;gap:.4em 1.2em;padding:.5em 0 0;color:#9aa6b6;font-size:.8em;border-top:1px solid #1b2230;margin-top:.4em}
 .p3-leg span{display:inline-flex;align-items:center;gap:.4em}
-@media (max-width:600px) and (orientation:portrait){.p3-tab .p3-s,.p3-tab th.p3-s{display:none}}
+@media (max-width:600px) and (orientation:portrait){.p3-tab .p3-s,.p3-tab th.p3-s{display:none}.p3-tab .p3-ss{display:block}}
 /* TELEMETRIA */
 .p3-gr{flex:1;min-height:120px;position:relative;background:#0a0e14;border:1px solid #1b2230;border-radius:10px;overflow:hidden}
 .p3-gr svg{position:absolute;inset:0;width:100%;height:100%}
@@ -128,16 +172,24 @@ function guida(v){
  if(g.benzina)h+='<div class="p3-box"><span class="p3-k">Carburante</span><b>'+E(g.benzina.txt)+'<small>giri</small></b></div>';
  if(g.gomma)h+='<div class="p3-box p3-gomma"><span class="p3-k">Gomme</span><b>'+E(g.gomma.txt)+'</b></div>';
  return h+'</div>'}
+function riga(r,s,veloci){
+ const sp=r.icona==="separazione"?" p3-sep":r.icona==="sporco"?" p3-sp":"";
+ let h='<tr class="'+sp.trim()+'"><td class="p3-g"><span class="p3-n">'+icona(r.icona)+E(r.n)+'</span>'+(r.motivo?'<span class="p3-m">'+E(r.motivo)+'</span>':'')+'</td><td class="p3-t">'+E(r.txt)+
+  (veloci&&r.s?'<span class="p3-ss">'+r.s.map(E).join(" · ")+'</span>':'')+'</td>';
+ if(s)for(let k=0;k<3;k++)h+='<td class="p3-s'+(r.s_viola&&r.s_viola[k]?' p3-viola':'')+'">'+(r.s&&r.s[k]?E(r.s[k]):"")+'</td>';
+ return h+'</tr>'}
 function tempi(v){
  const t=v.tempi;if(!t)return"";
  const leg='<div class="p3-leg"><span>'+icona("veloce")+'Giro veloce</span><span>'+icona("pulito")+'Pulito</span><span>'+icona("sporco")+'Sporco o nullo</span></div>';
  if(!t.giri.length)return'<div class="p3-vuoto">Nessun giro ancora.<br><small>Compaiono dopo il primo giro completo.</small></div>'+leg;
  const s=t.ha_settori;
  let h='<table class="p3-tab"><thead><tr><th>Giro</th><th>Tempo</th>'+(s?'<th class="p3-s">S1</th><th class="p3-s">S2</th><th class="p3-s">S3</th>':'')+'</tr></thead><tbody>';
- t.giri.forEach(r=>{
-  h+='<tr class="'+(r.icona==="sporco"?"p3-sp":"")+'"><td class="p3-g"><span class="p3-n">'+icona(r.icona)+E(r.n)+'</span>'+(r.motivo?'<span class="p3-m">'+E(r.motivo)+'</span>':'')+'</td><td class="p3-t">'+E(r.txt)+'</td>';
-  if(s)for(let k=0;k<3;k++)h+='<td class="p3-s'+(r.s_viola&&r.s_viola[k]?' p3-viola':'')+'">'+(r.s&&r.s[k]?E(r.s[k]):"")+'</td>';
-  h+='</tr>'});
+ if(t.blocchi&&t.blocchi.length){      /* g02: un titolo per blocco, il giro di separazione tra due blocchi */
+  t.blocchi.forEach(b=>{
+   if(b.sep){b.giri.forEach(r=>{h+=riga(r,s,false)});return}
+   h+='<tr class="p3-bl"><th colspan="'+(s?5:2)+'" scope="colgroup">'+E(b.titolo)+'</th></tr>';
+   b.giri.forEach(r=>{h+=riga(r,s,b.tipo==="giri veloci")})})}
+ else t.giri.forEach(r=>{h+=riga(r,s,false)});
  return'<div style="flex:1;min-height:0;overflow:auto">'+h+'</tbody></table></div>'+leg}
 function grafico(tel){
  const W=1000,H=300,u=tel.ultimo.v,r=tel.rif&&tel.rif.v;

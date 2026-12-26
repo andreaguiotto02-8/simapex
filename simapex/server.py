@@ -20,7 +20,7 @@ from .telemetria import Lettore
 from . import debriefing, ing_setup
 from . import punteggi, gradini
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google, piano
-from . import vista_pista, inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win, verifica_prove, appunti
+from . import vista_pista, inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win, verifica_prove, appunti, blocchi
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -2126,6 +2126,44 @@ def appunti_dati():
     return appunti.Appunti(_file_radio("appunti.json"))
 
 
+def marche_dati():
+    """g02: le volte che Otto ha detto «inizio passo gara» / «ora qualifica» (file privato blocchi.json: solo momento, auto, pista, tipo)."""
+    return blocchi.Marche(_file_radio("blocchi.json"))
+
+
+def _marche_di(auto, pista):
+    try:
+        return marche_dati().per(auto, pista)
+    except Exception:
+        return []
+
+
+def radio_blocco(tipo, st=None, ora=None):
+    """g02: Otto ha detto «inizio passo gara» / «ora qualifica». Si segna solo il momento e il tipo (mai la frase), con auto e pista del gioco acceso.
+    Senza gioco collegato non c'e' niente da dividere: non si segna."""
+    st = st if st is not None else _stato_appunto()
+    try:
+        if not st.get("collegato"):
+            return None
+        return marche_dati().aggiungi(tipo, st.get("auto"), st.get("pista"), ora)
+    except Exception:
+        scrivi_log("radio: blocco non segnato: " + traceback.format_exc().splitlines()[-1])
+        return None
+
+
+def _blocco_ora(st):
+    """g02: in che blocco della sessione si e' adesso («giri veloci» / «passo gara»), per l'appunto detto a voce. None se non ci sono ancora giri."""
+    giri = [g for g in vista_pista.giri_di(misure().sessione, st) if g.get("ts")]
+    if not giri:
+        return None
+    gi = [{"ms": g["tempo_ms"], "ts": g["ts"], "sp": not vista_pista.pulito(g), "sess": g.get("sess")} for g in giri]
+    bl = [b for b in blocchi.dividi(gi, _marche_di(st.get("auto"), st.get("pista"))) if b["k"] == "blocco"]
+    return bl[-1]["tipo"] if bl else None
+
+
+appunti.BLOCCO[0] = _blocco_ora
+
+
 def _stato_appunto():
     """Lo stato del gioco quando Otto ha premuto il tasto radio (se e' di pochi secondi fa), altrimenti quello di adesso."""
     s, _snap_ptt["st"] = _snap_ptt.get("st"), None
@@ -2218,7 +2256,7 @@ def vista_tre(st, sez):
     try:
         traccia = tracce_giri().carica(st.get("auto"), st.get("pista")) if st.get("collegato") and sez != "tempi" else None
         a = misure()
-        return vista_pista.costruisci(st, a.giri, a.sessione, _curve_pista(st.get("pista")), traccia, sez)
+        return vista_pista.costruisci(st, a.giri, a.sessione, _curve_pista(st.get("pista")), traccia, sez, _marche_di(st.get("auto"), st.get("pista")) if sez == "tempi" else None)
     except Exception:
         scrivi_log(traceback.format_exc())
         return {"ok": False}
@@ -2371,6 +2409,26 @@ def radio_veloce(wav, info, ident, esito, solo=False):
             yield {"frase": frase}
             yield {"fine": {"box": None, "tipo": "errore"}}
             return
+    tb = blocchi.riconosci(testo) if testo else None
+    if tb:                                       # g02: «inizio passo gara», «ora qualifica»: i blocchi di Tempi, vale la parola di Otto
+        esito["fatto"] = True
+        ok_b = bool(radio_blocco(tb, st0))
+        modo = "bip" if solo else conferma_appunto()
+        ms = int((time.time() - t0) * 1000)
+        _registra_radio({"id": ident, "ora": voce["ora"], "tipo": "locale", "codice": "blocco", "via": via, "capito": "", "ms_totale": ms,
+                         "radio": appunti.CONFERMA_VOCE if (ok_b and modo == "voce") else "", "salvata": ok_b, "contesto": voce["contesto"],
+                         "s_audio": voce["s_audio"], "microfono": voce["microfono"], "volume": voce["volume"]})
+        yield {"id": ident}
+        if ok_b and modo == "voce":
+            yield {"frase": appunti.CONFERMA_VOCE}
+        elif ok_b:
+            yield {"appunto": {"conferma": "bip"}}
+        elif modo == "voce":
+            yield {"frase": "Non sono riuscito a segnarlo."}
+        else:
+            yield {"appunto_no": True}
+        yield {"fine": {"box": None, "tipo": "blocco", "ms": ms}}
+        return
     ap = _testo_appunto(cod_g, testo) if testo else None
     if ap:                                       # g01: appunto a voce
         esito["fatto"] = True
@@ -3018,7 +3076,7 @@ class Gestore(BaseHTTPRequestHandler):
                 return True
             auto, pista = unquote((q.get("auto") or [""])[0]), unquote((q.get("pista") or [""])[0])
             gioco = next((x["gioco"] for x in confronto.indice_giri(tracce_giri(), registro_stile().giri, 99) if x["auto"] == auto and x["pista"] == pista), "")
-            self._invia(200, json.dumps(confronto.giri_da_scegliere(tracce_giri(), auto, pista, gioco, os.path.join(cartella_dati(), "piste"), _nome_auto(registro_stile().giri, auto), registro_stile().giri),
+            self._invia(200, json.dumps(confronto.giri_da_scegliere(tracce_giri(), auto, pista, gioco, os.path.join(cartella_dati(), "piste"), _nome_auto(registro_stile().giri, auto), registro_stile().giri, _marche_di(auto, pista)),
                                         separators=(",", ":")), "application/json")
         elif p == "/api/confronto":
             if in_pista_ora():
@@ -4315,7 +4373,7 @@ def _invio_giri(imp, fatti):
                 continue
             if fatti.get(x["file"]) == m:
                 continue
-            d = confronto.giri_da_scegliere(tr, x["auto"], x["pista"], x["gioco"], os.path.join(cartella_dati(), "piste"), _nome_auto(giri, x["auto"]), giri)
+            d = confronto.giri_da_scegliere(tr, x["auto"], x["pista"], x["gioco"], os.path.join(cartella_dati(), "piste"), _nome_auto(giri, x["auto"]), giri, _marche_di(x["auto"], x["pista"]))
             if invio.carica_se_diverso(repo, tok, "pc/giri/" + x["file"], json.dumps(d, separators=(",", ":")),
                                        "giri " + x["file"] + " " + time.strftime("%Y-%m-%d_%H%M")):
                 scritti += 1
