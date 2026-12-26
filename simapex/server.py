@@ -2391,6 +2391,22 @@ def _mappa_pista(pista):
     return _mappe_cache[pista]
 
 
+def _note_giri(st):
+    """h01: i giri (di questa auto e pista) che hanno un appunto, per il segno 📝 nella tabella."""
+    try:
+        out = {"tempi": set(), "giri": set()}
+        for v in appunti_dati().elenco():
+            if v.get("auto") != st.get("auto") or v.get("pista") != st.get("pista") or v.get("tolto"):
+                continue
+            if isinstance(v.get("tempo_giro_ms"), int) and not isinstance(v.get("tempo_giro_ms"), bool):
+                out["tempi"].add(v["tempo_giro_ms"])
+            elif isinstance(v.get("giro"), int) and not isinstance(v.get("giro"), bool):
+                out["giri"].add(v["giro"])
+        return out
+    except Exception:
+        return None
+
+
 def vista_tre(st, sez):
     """c01: Guida / Tempi / Telemetria (una alla volta, quella che Otto sta guardando). Solo numeri gia' letti."""
     if sez not in ("guida", "tempi", "telemetria"):
@@ -2398,7 +2414,8 @@ def vista_tre(st, sez):
     try:
         traccia = tracce_giri().carica(st.get("auto"), st.get("pista")) if st.get("collegato") and sez != "tempi" else None
         a = misure()
-        v = vista_pista.costruisci(st, a.giri, a.sessione, _curve_pista(st.get("pista")), traccia, sez, _marche_di(st.get("auto"), st.get("pista")) if sez == "tempi" else None)
+        v = vista_pista.costruisci(st, a.giri, a.sessione, _curve_pista(st.get("pista")), traccia, sez, _marche_di(st.get("auto"), st.get("pista")) if sez == "tempi" else None,
+                                   _note_giri(st) if sez in ("tempi", "guida") else None)
         if sez == "guida" and v.get("guida") and st.get("pista"):
             v["guida"]["mappa"] = _mappa_pista(st.get("pista"))       # g01c: la mappa con i numeri, piccola, la apre Otto
         return v
@@ -3465,7 +3482,7 @@ class Gestore(BaseHTTPRequestHandler):
             elif self.path.startswith("/api/adesso"):
                 from urllib.parse import parse_qs, urlparse
                 self._invia(200, json.dumps(adesso((parse_qs(urlparse(self.path).query).get("g") or [""])[0][:40])), "application/json")
-            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js", "/guida.js", "/sessgioco.js", "/sessione.js", "/pistapc.js", "/scuola.js", "/piano.js", "/garage.js"):
+            elif self.path in ("/app.css", "/app.js", "/voce.js", "/corso.js", "/allenamento.js", "/carriera.js", "/dafare.js", "/confronto-pc.js", "/telefono-pc.js", "/silenzioso.js", "/tutor.js", "/lezione.js", "/migliora.js", "/cruscotto.js", "/prepost.js", "/guida.js", "/sessgioco.js", "/sessione.js", "/pistapc.js", "/scuola.js", "/piano.js", "/garage.js", "/barra.js"):
                 self._invia_web(self.path[1:])
             elif self.path.startswith("/api/mappe?"):
                 from urllib.parse import unquote
@@ -3894,6 +3911,12 @@ class Gestore(BaseHTTPRequestHandler):
             try:
                 radio_detto(self._corpo_json().get("testo"))
                 self._invia(200, json.dumps({"ok": True}), "application/json")
+            except Exception:
+                self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/tasti-interruttore":
+            try:
+                on = bool(self._corpo_json().get("on"))
+                self._invia(200, json.dumps({"ok": True, "attiva": _scorciatoie.imposta(on)}), "application/json")
             except Exception:
                 self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/tasti":

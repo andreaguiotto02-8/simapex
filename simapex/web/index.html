@@ -6,12 +6,26 @@
 </head><body>
 <header id="top">
  <b class="logo">SIMAPEX</b>
-<span class="v" id="ver">v__VERSIONE__</span><span class="v" id="costoApi" title="Costo stimato dell'API di Claude da inizio mese">API: $0.00</span>
- <span class="pill" id="acc">Gioco non collegato</span><span class="pill on" id="teleP" hidden>Telecomando acceso</span><span class="pill" id="tastiP" title="Un tocco di Maiusc (o F9) accende e spegne i tasti di Simapex">Tasti (F9)</span>
- <button id="ingBtn" class="ingBtn" title="Tocca per zittire o riaccendere l'ingegnere">Ingegnere</button>
- <div id="giocoSel" class="giocoSel" role="group" aria-label="Gioco: tutti i dati che vedi sono di questo gioco"><button data-g="Le Mans Ultimate" title="Le Mans Ultimate">LMU</button><button data-g="ACC" title="Assetto Corsa Competizione">ACC</button><button data-g="F1 25" title="F1 25">F1 25</button></div>
+ <nav class="barra" id="barra" aria-label="Sezioni principali">
+ <button class="tab" data-s="inpista" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 20c0-6 4-8 8-8s5-2 5-5-2-4-5-4"/><path d="M14 20h7"/><circle cx="6" cy="20" r="0.5"/></svg>Pista</button>
+ <button class="tab" data-s="sessione"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Sessione</button>
+ <button class="tab" data-s="community"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario</button>
+ <button class="tab" data-s="setup"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Garage</button>
+</nav>
+ <span class="sp"></span>
+ <span class="pill" id="acc">non in gioco</span>
+ <select id="ingSel" class="ingSel" aria-label="Ingegnere: come parla" title="L'ingegnere: parla, ascolta solo gli appunti, oppure è muto (solo sicurezza)"><option value="parla">Ingegnere: Parla</option><option value="appunti">Ingegnere: Solo appunti</option><option value="muto">Ingegnere: Muto</option></select>
+ <button id="menuBtn" class="menuBtn rotella" aria-label="Menu" aria-haspopup="true" aria-expanded="false" aria-controls="nav" title="Menu: gioco, telefono, impostazioni, archivio"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.8" fill="currentColor" stroke="none"/></svg><span id="menuNome"></span></button>
  <nav id="nav">
-  <button data-s="impostazioni" class="princ">Impostazioni</button>
+  <div class="mnGioco"><span>Gioco</span><div id="giocoSel" class="giocoSel" role="group" aria-label="Gioco: tutti i dati che vedi sono di questo gioco"><button data-g="Le Mans Ultimate" title="Le Mans Ultimate">LMU</button><button data-g="ACC" title="Assetto Corsa Competizione">ACC</button><button data-g="F1 25" title="F1 25">F1 25</button></div></div>
+  <p class="mnNota" id="mnGiocoNota">In automatico col gioco aperto.</p>
+  <button id="mnTel" data-s="impostazioni">Collega telefono<span class="mnSt" id="mnTelSt"></span></button>
+  <span id="mnLez"></span>
+  <button id="mnTasti" role="switch" aria-checked="false">Tasti del volante<span class="mnSt" id="mnTastiSt">…</span></button>
+  <span id="mnIntero"></span>
+  <span class="navsep mnLinea"></span>
+  <button id="mnArch" aria-expanded="false" aria-controls="mnArchLista">Archivio e altre schermate<span class="mnSt">▸</span></button>
+  <div id="mnArchLista" hidden>
   <span class="navsep">Archivio: le schermate di prima, funzionano come sempre</span>
   <button data-s="carriera" class="arch">Progressi</button>
   <button data-s="adesso" class="arch">Prima della pista</button>
@@ -39,20 +53,19 @@
   <button data-s="pronto" class="arch">Controllo</button>
   <button data-s="comandi" class="arch solo-acc">Comandi</button>
   <button data-s="aiuto" class="arch">Aiuto</button>
+ </div>
+  <button data-s="impostazioni" class="princ">Impostazioni</button>
+  <button id="mnNovita">Novità<span class="mnSt" id="mnVer"></span></button>
+  <span class="navsep mnLinea"></span>
+  <span id="mnChiudi"></span>
+  <div class="mnPie"><span class="v" id="costoApi" title="Costo stimato dell'API di Claude da inizio mese">API: $0.00</span></div>
  </nav>
- <span class="sp"></span>
- <button id="menuBtn" class="menuBtn rotella" aria-label="Impostazioni e archivio" aria-haspopup="true" aria-expanded="false" aria-controls="nav" title="Impostazioni e archivio"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></svg><span id="menuNome"></span></button>
- <button id="intero" title="Schermo intero">⛶</button>
- <button id="chiudi">Chiudi</button>
+ <div id="vecchi" hidden><span class="v" id="ver">v__VERSIONE__</span><span class="pill on" id="teleP" hidden>Telecomando acceso</span><span class="pill" id="tastiP">Tasti (F9)</span><button id="ingBtn" class="ingBtn">Ingegnere</button>
+ <button id="intero" title="Schermo intero">Schermo intero</button><button id="chiudi">Chiudi Simapex</button></div>
 </header>
 <div id="titoloSes" hidden></div>
 <div id="menuVelo" hidden></div>
-<nav class="barra" id="barra" aria-label="Sezioni principali">
- <button class="tab" data-s="inpista" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 20c0-6 4-8 8-8s5-2 5-5-2-4-5-4"/><path d="M14 20h7"/><circle cx="6" cy="20" r="0.5"/></svg>Pista</button>
- <button class="tab" data-s="sessione"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Sessione</button>
- <button class="tab" data-s="community"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario</button>
- <button class="tab" data-s="setup"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Garage</button>
-</nav>
+
 <button id="cruscEsci" hidden>✕ Torna a Simapex</button>
 <div id="agg" class="banner" hidden><b>Versione nuova: <span id="aggv"></span></b> <button class="pri" id="aggb">Scarica</button></div>
 
@@ -484,4 +497,5 @@
 <script src="/piano.js?v=__VERSIONE__"></script>
 <script src="/garage.js?v=__VERSIONE__"></script>
 <script src="/guida.js?v=__VERSIONE__"></script>
+<script src="/barra.js?v=__VERSIONE__"></script>
 </body></html>

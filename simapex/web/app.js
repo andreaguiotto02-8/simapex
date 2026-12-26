@@ -167,7 +167,7 @@ $("giochiLista").onclick=e=>{const b=e.target.closest("button[data-g]");if(!b)re
 $("giocoSel").onclick=e=>{const b=e.target.closest("button[data-g]");if(b)impostaGioco(b.dataset.g,"mano")};
 $("percorsoLista").onclick=e=>{const b=e.target.closest("button[data-tappa]");if(!b||!GSEL)return;tappaSet(GSEL,+b.dataset.tappa);disegnaPercorso()};
 document.querySelectorAll("#barra .tab[data-s]").forEach(b=>b.onclick=()=>vai(b.dataset.s));$("giochiVai").onclick=()=>vai("guida");
-$("nav").onclick=e=>{const b=e.target.closest("button");if(b)vai(b.dataset.s)};
+$("nav").onclick=e=>{const b=e.target.closest("button[data-s]");if(b)vai(b.dataset.s)};
 // Menu a tre lineette: l'elenco completo delle sezioni si apre sotto il tasto (mouse, touch, tastiera, telecomando)
 const menuAperto=()=>$("nav").classList.contains("aperto");
 const VOCI4={inpista:1,sessione:1,community:1,setup:1};
@@ -231,7 +231,7 @@ function seguiGiocoAperto(){const a=ST.collegato?ST.gioco:(ST.gioco_aperto||"");
  if(a===ULTIMO_APERTO)return;ULTIMO_APERTO=a;
  if(GIOCHI3.includes(a)&&GSEL!==a)impostaGioco(a,"auto")}
 async function giro(){try{ST=await api("/api/stato");seguiGiocoAperto();if(GSEL&&ST.collegato&&ST.gioco!==GSEL){ST.altro_gioco=ST.gioco;ST.collegato=false;ST.gioco=GSEL}FUN=ST.funzioni||FUN;try{monitorFreno()}catch(e){}
- const a=$("acc");a.textContent=ST.collegato?(ST.gioco||"ACC")+" collegato":ST.altro_gioco?ST.altro_gioco+" è attivo, ma hai scelto "+GSEL:ST.gioco_aperto&&(!GSEL||ST.gioco_aperto===GSEL)?ST.gioco_aperto+" aperto: in attesa dei dati (entra in pista)":"Gioco non collegato";a.className="pill"+(ST.collegato||ST.gioco_aperto?" on":"");{const tp=$("teleP");if(tp)tp.hidden=!ST.tele_acceso}$("ver").textContent="v"+ST.versione;{const F=F1G(),n=$("f1Nota");if(n)n.hidden=!F;["assFile","assBase","assVai","assPress","accNota"].forEach(i=>{const e=$(i);if(e)e.style.display=ACCG()?"":"none"})}
+ const a=$("acc");{const C={"Le Mans Ultimate":"LMU"},g=x=>C[x]||x;a.textContent=ST.collegato?g(ST.gioco||"ACC")+" · in diretta":ST.altro_gioco?g(ST.altro_gioco)+" attivo, hai scelto "+g(GSEL):ST.gioco_aperto&&(!GSEL||ST.gioco_aperto===GSEL)?g(ST.gioco_aperto)+" · aperto, entra in pista":"non in gioco";a.title=ST.collegato?"Il gioco manda i dati: tutto in diretta":"Il gioco non sta mandando dati"}a.className="pill"+(ST.collegato||ST.gioco_aperto?" on":"");{const tp=$("teleP");if(tp)tp.hidden=!ST.tele_acceso}$("ver").textContent="v"+ST.versione;{const F=F1G(),n=$("f1Nota");if(n)n.hidden=!F;["assFile","assBase","assVai","assPress","accNota"].forEach(i=>{const e=$(i);if(e)e.style.display=ACCG()?"":"none"})}
  if(schermo==="guida")disegnaGuida();try{spotter();radioPtt()}catch(e){}}catch(e){}}
 let sigSetup=null;
 async function giroSetup(){try{SETUP=await api("/api/setup?g="+encodeURIComponent(GSEL||""));riempiAss();listaSetup();if(ST.invio_configurato){const sg=(SETUP.file||[]).map(f=>f.auto+f.pista+f.nome+f.modificato).join("|");if(sigSetup===null||sg!==sigSetup)autoInvia();sigSetup=sg}}catch(e){}}

@@ -156,11 +156,13 @@ def guida(st, giri, sessione, rif_tr):
     out["migliore"] = {"txt": tempo(b["tempo_ms"])} if b else None
     gi = rr.giri_di_benzina(st) if st.get("collegato") else None
     out["benzina"] = {"txt": "%.1f" % gi} if _num(gi) and gi < 1000 else None
+    if out["benzina"] and _num(st.get("carburante")) and 0 <= st["carburante"] < 1000:       # h01: anche quanti litri (kg in F1) ci sono dentro
+        out["benzina"]["litri"] = "%.0f %s" % (st["carburante"], "kg" if st.get("gioco") == "F1 25" else "L")
     out["gomma"] = gomma_critica(st)
     return out
 
 
-def tempi(st, giri, curve, marche=None):
+def tempi(st, giri, curve, marche=None, note=None):
     """Tabella dal giro piu' recente. Settori solo se il gioco li da' (tutti e tre).
     g02: i giri sono anche divisi in blocchi (giri veloci / passo gara, giro di separazione in mezzo): solo un calcolo per vedere, i giri sono gli stessi."""
     best = migliore_pulito(giri)
@@ -169,6 +171,7 @@ def tempi(st, giri, curve, marche=None):
         v = [g["settori"][k] for g in giri if pulito(g) and isinstance(g.get("settori"), list) and len(g["settori"]) == 3 and _num(g["settori"][k])]
         migliori_s[k] = min(v) if v else None
     ha_s = False
+    ha_b = False
     n_tot = len(giri)
     righe = {}
     for i in range(n_tot - 1, max(-1, n_tot - 1 - MAX_GIRI), -1):
@@ -176,12 +179,17 @@ def tempi(st, giri, curve, marche=None):
         s = g.get("settori") if isinstance(g.get("settori"), list) and len(g.get("settori")) == 3 else None
         veloce = best is not None and pulito(g) and g["tempo_ms"] == best["tempo_ms"]
         r = {"n": g.get("giro") if _num(g.get("giro")) else i + 1, "txt": tempo(g["tempo_ms"]), "icona": icona(g, veloce), "motivo": motivo(g, curve)}
+        if _num(g.get("carburante")) and g["carburante"] >= 0:        # h01: la benzina rimasta a fine giro, solo se il gioco la da'
+            r["b"] = "%.1f" % g["carburante"]
+            ha_b = True
+        if note and (g["tempo_ms"] in note.get("tempi", ()) or r["n"] in note.get("giri", ())):       # h01: c'e' un appunto di quel giro
+            r["nota"] = True
         if s:
             ha_s = True
             r["s"] = [settore(x) for x in s]
             r["s_viola"] = [bool(pulito(g) and migliori_s[k] is not None and s[k] == migliori_s[k]) for k in range(3)]
         righe[i] = r
-    out = {"giri": [righe[i] for i in sorted(righe, reverse=True)], "ha_settori": ha_s}
+    out = {"giri": [righe[i] for i in sorted(righe, reverse=True)], "ha_settori": ha_s, "ha_benzina": ha_b}
     try:
         gi = [{"ms": g["tempo_ms"], "ts": g.get("ts") or 0, "sp": not pulito(g), "sess": g.get("sess")} for g in giri]
         blocchi = []
@@ -256,7 +264,7 @@ def telemetria(st, giri, traccia):
     return out
 
 
-def costruisci(st, tutti, sessione, curve=None, traccia=None, sez="guida", marche=None):
+def costruisci(st, tutti, sessione, curve=None, traccia=None, sez="guida", marche=None, note=None):
     """La vista per `sez` (guida | tempi | telemetria). tutti = giri salvati, sessione = giri della sessione in corso.
     Mai un errore: i dati mancanti non ci sono."""
     st = st or {}
@@ -265,9 +273,15 @@ def costruisci(st, tutti, sessione, curve=None, traccia=None, sez="guida", march
         return out
     tutti, sessione = giri_di(tutti, st), giri_di(sessione, st)
     if sez == "tempi":
-        out["tempi"] = tempi(st, sessione, curve or [], marche)
+        out["tempi"] = tempi(st, sessione, curve or [], marche, note)
     elif sez == "telemetria":
         out["tel"] = telemetria(st, tutti, traccia)
     else:
         out["guida"] = guida(st, tutti, sessione, (traccia or {}).get("migliore"))
+        try:        # h01: «Ultimi giri» sotto i riquadri della Guida (gli stessi numeri di Tempi, solo gli ultimi 6)
+            u = tempi(st, sessione[-6:], curve or [], None, note)
+            u.pop("blocchi", None)
+            out["guida"]["ultimi"] = u
+        except Exception:
+            pass
     return out

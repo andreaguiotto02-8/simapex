@@ -128,6 +128,44 @@ body:not(.p3on) .p3-el{height:auto;min-height:78dvh}
 .p3-rs small{display:block;color:#9aa6b6;font-size:.8em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .p3-rs .p3-mg{flex:none;display:inline-flex;align-items:center;gap:.4em;font-weight:800;font-size:1.1em;color:#c084fc;white-space:nowrap}
 .p3-rs .p3-mg.p3-no{color:#9aa6b6;font-weight:600}
+/* h01: sul PC le schede (Guida/Tempi/Telemetria) e il contesto stanno su una riga sola, sottile */
+.p3-alto{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.p3-alto .p3-tasti{order:0;grid-column:1;grid-row:1;display:flex;border-bottom:1px solid #1b2230;padding:0}
+.p3-alto .p3-tasti button{min-height:38px;padding:0 1.3em;font-size:.95em;border-right:0}
+.p3-alto .p3-tasti button[aria-selected=true]{box-shadow:inset 0 -3px 0 var(--ac,#ff5a1f);background:transparent}
+.p3-alto .p3-bar{order:0;grid-column:2;grid-row:1;min-height:38px;padding:.2em .9em;font-size:.95em;font-weight:600;justify-content:flex-end;gap:1em}
+.p3-alto .p3-bar .p3-sx,.p3-alto .p3-bar .p3-sg{flex:0 1 auto}
+.p3-alto .p3-corpo{order:0;grid-column:1 / span 2;grid-row:2;min-height:0}
+@media (max-width:600px) and (orientation:portrait){
+ .p3-alto{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+ .p3-alto .p3-bar{grid-column:1;grid-row:1;justify-content:space-between;min-height:44px;font-size:1.05em}
+ .p3-alto .p3-tasti{grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(3,1fr)}
+ .p3-alto .p3-tasti button{justify-content:center;padding:0;min-height:40px}
+ .p3-alto .p3-corpo{grid-column:1;grid-row:3}
+}
+/* h01: Guida ordinata (distacco | questo giro, sotto gli ultimi giri) e tabella con Benzina e Note. Misure normali, niente tasti giganti. */
+.p3-gtop{flex:none;display:grid;grid-template-columns:1fr;gap:.6em}
+.p3-gtop .p3-delta{flex:none;border:1px solid #1b2230;border-radius:10px;background:#0a0e14;padding:.6em .5em}
+.p3-gtop .p3-dl-meglio{background:#0b1f15;border-color:#1f6b43}.p3-gtop .p3-dl-peggio{background:#241012;border-color:#6b2a2e}
+.p3-giro{display:flex;flex-direction:column;gap:.35em;min-width:0}
+.p3-giro .p3-riga{grid-template-columns:repeat(2,1fr)}
+.p3-ult{flex:none;margin-top:.7em}.p3-ult .p3-k{margin-bottom:.2em}
+.p3-tab .p3-b{white-space:nowrap;color:#c3cbd8}.p3-tab .p3-nt{color:#9aa6b6;font-size:.9em}
+.p3-tab .p3-no-x{color:#e5484d;margin-right:.6em}.p3-tab .p3-no-n{margin-right:.3em}
+.p3-tab .p3-nm{display:none;margin-left:.4em}
+.p3-tab .p3-t.p3-vl{color:#c084fc}
+.p3-tab .p3-s.p3-viola{color:#3ddc84;font-weight:700}
+.p3-vd{display:inline-block;width:.8em;height:.8em;border-radius:2px;background:#3ddc84}
+@media (min-width:900px) and (min-height:560px){
+ .p3-gtop{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:stretch}
+ .p3-gtop .p3-delta b{font-size:76px}
+ .p3-giro .p3-riga{grid-template-columns:repeat(2,1fr);gap:.5em}
+ .p3-giro .p3-box b{font-size:1.5em}
+ .p3-tab td{padding:.3em .4em}.p3-tab .p3-t{font-size:1.05em}
+ .p3-tab .p3-g .p3-m{display:none}
+}
+@media (orientation:landscape) and (max-height:520px){.p3-gtop{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.p3-gtop .p3-delta b{font-size:56px}.p3-tab .p3-g .p3-m{display:none}}
+@media (max-width:600px) and (orientation:portrait){.p3-tab .p3-b,.p3-tab th.p3-b,.p3-tab .p3-nt,.p3-tab th.p3-nt{display:none}.p3-tab .p3-nm{display:inline}.p3-gtop .p3-delta b{font-size:52px}.p3-tab .p3-g .p3-m{display:block}}
 `;
 let st=document.getElementById("p3css");if(!st){st=document.createElement("style");st.id="p3css";st.textContent=CSS;document.head.appendChild(st)}
 
@@ -163,39 +201,49 @@ function guida(v){
  const d=g.delta||{};
  let h;
  if(v.salvato){
-  h='<div class="p3-delta"><span class="p3-k">Giro migliore</span><b class="p3-pari">'+(g.migliore&&g.migliore.txt?E(g.migliore.txt):"–:––.–––")+'</b>'+(g.obiettivo?'<div class="p3-ob"><span class="p3-k">Obiettivo prossima volta</span>'+E(g.obiettivo)+'</div>':'')+'</div><div class="p3-riga">';
+  h='<div class="p3-gtop"><div class="p3-delta"><span class="p3-k">Giro migliore</span><b class="p3-pari">'+(g.migliore&&g.migliore.txt?E(g.migliore.txt):"–:––.–––")+'</b>'+(g.obiettivo?'<div class="p3-ob"><span class="p3-k">Obiettivo prossima volta</span>'+E(g.obiettivo)+'</div>':'')+'</div><div class="p3-giro"><span class="p3-k">Questa sessione</span><div class="p3-riga">';
   if(g.ultimo)h+='<div class="p3-box"><span class="p3-k">Ultimo giro</span><b>'+icona(g.ultimo.icona)+E(g.ultimo.txt)+'</b></div>';
   if(g.giri)h+='<div class="p3-box"><span class="p3-k">Giri</span><b>'+E(g.giri.txt)+'</b></div>';
-  return h+'<div class="p3-box"><span class="p3-k">Carburante</span><b>—</b></div><div class="p3-box p3-gomma"><span class="p3-k">Gomme</span><b>—</b></div></div>'+mappaGuida(g)}
- h='<div class="p3-delta"><span class="p3-k">Distacco dal tuo migliore</span><b class="p3-'+(d.segno||"pari")+'">'+(d.txt?E(d.txt):"–.–––")+'</b></div>'+(g.run?'<div class="p3-run">'+E(g.run)+'</div>':'')+'<div class="p3-riga">';
- if(g.ultimo)h+='<div class="p3-box"><span class="p3-k">Ultimo giro</span><b>'+icona(g.ultimo.icona)+E(g.ultimo.txt)+'</b></div>';
+  return h+'</div></div></div>'+mappaGuida(g)+ultimiGiri(g.ultimi)}
+ h='<div class="p3-gtop"><div class="p3-delta p3-dl-'+(d.segno||"pari")+'"><span class="p3-k">Distacco dal tuo migliore</span><b class="p3-'+(d.segno||"pari")+'">'+(d.txt?E(d.txt):"–.–––")+'</b></div><div class="p3-giro"><span class="p3-k">Questo giro</span><div class="p3-riga">';
+ if(g.ultimo)h+='<div class="p3-box"><span class="p3-k">Ultimo</span><b>'+icona(g.ultimo.icona)+E(g.ultimo.txt)+'</b></div>';
  if(g.migliore)h+='<div class="p3-box"><span class="p3-k">Migliore</span><b>'+icona("veloce")+E(g.migliore.txt)+'</b></div>';
- if(g.benzina)h+='<div class="p3-box"><span class="p3-k">Carburante</span><b>'+E(g.benzina.txt)+'<small>giri</small></b></div>';
+ if(g.benzina)h+='<div class="p3-box"><span class="p3-k">Benzina</span><b>'+E(g.benzina.txt)+'<small>giri'+(g.benzina.litri?' · '+E(g.benzina.litri):'')+'</small></b></div>';
  if(g.gomma)h+='<div class="p3-box p3-gomma"><span class="p3-k">Gomme</span><b>'+E(g.gomma.txt)+'</b></div>';
- return h+'</div>'+mappaGuida(g)}
+ return h+'</div></div></div>'+(g.run?'<div class="p3-run">'+E(g.run)+'</div>':'')+mappaGuida(g)+ultimiGiri(g.ultimi)}
 /* g01c: la mappa con i numeri delle curve, piccola e solo se la chiede Otto (tasto); non si apre e non si chiude da sola */
 function mappaGuida(g){
  if(!g||!g.mappa||typeof ConfrontoSX==="undefined"||!ConfrontoSX.mappaCurve)return"";
  return'<div class="p3-mappa"><button data-p3mappa="1" aria-pressed="'+(!!P3.mappaOn)+'">'+(P3.mappaOn?"Nascondi la mappa":"Mappa delle curve")+'</button>'+(P3.mappaOn?ConfrontoSX.mappaCurve(g.mappa,"",95,true):"")+'</div>'}
-function riga(r,s,veloci){
+function riga(r,s,veloci,bz,note){
  const sp=r.icona==="separazione"?" p3-sep":r.icona==="sporco"?" p3-sp":"";
- let h='<tr class="'+sp.trim()+'"><td class="p3-g"><span class="p3-n">'+icona(r.icona)+E(r.n)+'</span>'+(r.motivo?'<span class="p3-m">'+E(r.motivo)+'</span>':'')+'</td><td class="p3-t">'+E(r.txt)+
+ const nt=(r.motivo?'<span class="p3-no-x">'+(r.icona==="sporco"?"✕ ":"")+E(r.motivo)+'</span>':"")+(r.nota?'<span class="p3-no-n" title="C’è un appunto su questo giro">📝</span>':"");
+ let h='<tr class="'+sp.trim()+'"><td class="p3-g"><span class="p3-n">'+icona(r.icona)+E(r.n)+(r.nota?'<span class="p3-nm" aria-label="appunto">📝</span>':'')+'</span>'+(r.motivo?'<span class="p3-m">'+E(r.motivo)+'</span>':'')+'</td><td class="p3-t'+(r.icona==="veloce"?' p3-vl':'')+'">'+E(r.txt)+
   (veloci&&r.s?'<span class="p3-ss">'+r.s.map(E).join(" · ")+'</span>':'')+'</td>';
  if(s)for(let k=0;k<3;k++)h+='<td class="p3-s'+(r.s_viola&&r.s_viola[k]?' p3-viola':'')+'">'+(r.s&&r.s[k]?E(r.s[k]):"")+'</td>';
+ if(bz)h+='<td class="p3-b">'+(r.b!=null?E(r.b):"")+'</td>';
+ if(note)h+='<td class="p3-nt">'+nt+'</td>';
  return h+'</tr>'}
+/* h01: la tabella dei giri (Giro, Tempo, S1-S3, Benzina, Note). Con `blocchi` e' quella di Tempi, senza e' «Ultimi giri» nella Guida */
+function tabella(t,blocchi){
+ const s=t.ha_settori,bz=!!t.ha_benzina,nt=true,nc=2+(s?3:0)+(bz?1:0)+(nt?1:0);
+ let h='<table class="p3-tab"><thead><tr><th>Giro</th><th>Tempo</th>'+(s?'<th class="p3-s">S1</th><th class="p3-s">S2</th><th class="p3-s">S3</th>':'')+(bz?'<th class="p3-b">Benzina</th>':'')+'<th class="p3-nt">Note</th></tr></thead><tbody>';
+ if(blocchi&&t.blocchi&&t.blocchi.length){      /* g02: un titolo per blocco, il giro di separazione tra due blocchi */
+  t.blocchi.forEach(b=>{
+   if(b.sep){b.giri.forEach(r=>{h+=riga(r,s,false,bz,nt)});return}
+   h+='<tr class="p3-bl"><th colspan="'+nc+'" scope="colgroup">'+E(b.titolo)+'</th></tr>';
+   b.giri.forEach(r=>{h+=riga(r,s,b.tipo==="giri veloci",bz,nt)})})}
+ else t.giri.forEach(r=>{h+=riga(r,s,!blocchi,bz,nt)});
+ return h+'</tbody></table>'}
 function tempi(v){
  const t=v.tempi;if(!t)return"";
- const leg='<div class="p3-leg"><span>'+icona("veloce")+'Giro veloce</span><span>'+icona("pulito")+'Pulito</span><span>'+icona("sporco")+'Sporco o nullo</span></div>';
+ const leg='<div class="p3-leg"><span>'+icona("veloce")+'Giro veloce</span><span>'+icona("pulito")+'Pulito</span><span>'+icona("sporco")+'Sporco o nullo</span><span><i class="p3-vd"></i>Miglior settore</span></div>';
  if(!t.giri.length)return'<div class="p3-vuoto">Nessun giro ancora.<br><small>Compaiono dopo il primo giro completo.</small></div>'+leg;
- const s=t.ha_settori;
- let h='<table class="p3-tab"><thead><tr><th>Giro</th><th>Tempo</th>'+(s?'<th class="p3-s">S1</th><th class="p3-s">S2</th><th class="p3-s">S3</th>':'')+'</tr></thead><tbody>';
- if(t.blocchi&&t.blocchi.length){      /* g02: un titolo per blocco, il giro di separazione tra due blocchi */
-  t.blocchi.forEach(b=>{
-   if(b.sep){b.giri.forEach(r=>{h+=riga(r,s,false)});return}
-   h+='<tr class="p3-bl"><th colspan="'+(s?5:2)+'" scope="colgroup">'+E(b.titolo)+'</th></tr>';
-   b.giri.forEach(r=>{h+=riga(r,s,b.tipo==="giri veloci")})})}
- else t.giri.forEach(r=>{h+=riga(r,s,false)});
- return'<div style="flex:1;min-height:0;overflow:auto">'+h+'</tbody></table></div>'+leg}
+ return'<div style="flex:1;min-height:0;overflow:auto">'+tabella(t,true)+'</div>'+leg}
+/* h01: «Ultimi giri» sotto i riquadri della Guida (gli ultimi 6, dal piu' recente) */
+function ultimiGiri(u){
+ if(!u||!u.giri||!u.giri.length)return"";
+ return'<div class="p3-ult"><span class="p3-k">Ultimi giri</span>'+tabella(Object.assign({},u,{giri:u.giri.slice(0,6)}),false)+'</div>'}
 function grafico(tel){
  const W=1000,H=300,u=tel.ultimo.v,r=tel.rif&&tel.rif.v;
  const vm=Math.max(60,...u,...(r||[0])),top=Math.ceil(vm/50)*50;

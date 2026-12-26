@@ -79,6 +79,12 @@ class Scorciatoie:
             self._c_era_gioco, self._scelta = gioco, None
         return (not gioco) if self._scelta is None else self._scelta
 
+    def imposta(self, acceso):
+        """h01: l'interruttore del menu ⋮ fa quello che fa un tocco di Maiusc o F9 (vale finché non si apre o chiude un gioco)."""
+        self.attiva
+        self._scelta = bool(acceso)
+        return self.attiva
+
     def passo(self):
         p = set()
         if self._giu:

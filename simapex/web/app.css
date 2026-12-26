@@ -435,7 +435,7 @@ nav#nav .arch{opacity:.9}nav#nav button.arch{font-size:.95em}
  nav.barra .tab svg{width:1.3em;height:1.3em}
 }
 /* e02: la rotellina resta sempre in alto a destra, anche quando la testata va a capo */
-header#top{padding-right:4.2em}
+header#top{padding-right:.8em}
 .menuBtn.rotella{position:absolute;right:.8em;top:.4em;z-index:2}
 .menuBtn.rotella #menuNome{display:none}
 /* g03: appunti a voce resi utili (PC e telefono) */
@@ -453,3 +453,61 @@ header#top{padding-right:4.2em}
 .apPrima{background:#141922;border:1px solid #262d3a;border-radius:12px;padding:8px 14px;margin:0 0 10px}
 .apPrima>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600}
 .apNota{margin:10px 0 0;font-size:12px}
+
+/* h01 (1.3.0): barra ordinata. Una riga sola in alto (~46 px), menu a tendina ⋮ per tutto quello che non serve spesso. */
+header#top{flex-wrap:nowrap;padding:0 .8em;min-height:46px;height:46px;gap:.5em;row-gap:0;align-items:stretch}
+header#top .logo{align-self:center;font-size:1em;margin-right:.6em}
+header#top #acc{align-self:center;white-space:nowrap}
+#acc:not(.on){color:var(--mu)}
+.ingSel{align-self:center;width:auto;min-height:32px;padding:.2em .6em;border-radius:8px;font-size:.92em;max-width:14em}
+.ingSel.muto,.ingSel.appunti{color:var(--mu)}
+header#top .menuBtn.rotella{position:static;align-self:center;min-height:34px;width:34px;padding:0;justify-content:center;border-radius:8px}
+header#top .menuBtn.rotella svg{width:1.3em;height:1.3em}
+@media (min-width:901px){
+ header#top nav.barra{position:static;flex:0 0 auto;align-self:stretch;margin:0;padding:0;gap:.2em;border:0;background:transparent;display:flex}
+ header#top nav.barra .tab{min-height:0;height:100%;padding:0 .9em;border-radius:0;background:transparent;border:0;border-bottom:3px solid transparent;color:var(--mu);font-size:.95em;font-weight:600}
+ header#top nav.barra .tab svg{display:none}
+ header#top nav.barra .tab:hover{color:var(--tx)}
+ header#top nav.barra .tab[aria-current="page"]{background:transparent;color:var(--tx);border-bottom-color:var(--ac)}
+}
+@media (max-width:900px){
+ header#top{height:auto;min-height:46px;padding:.3em .6em}
+ header#top .logo{margin-right:auto}
+ .ingSel{max-width:9em}
+}
+/* menu ⋮ a tendina, a destra */
+nav#nav{left:auto;right:.6em;width:min(22em,calc(100vw - 1em));gap:.1em;padding:.4em}
+nav#nav button,nav#nav button:not(.princ){display:flex;justify-content:space-between;align-items:center;gap:.8em;min-height:36px;padding:.45em .7em;font-size:.95em;font-weight:500;background:transparent;border:0}
+nav#nav button.princ{font-size:.95em;font-weight:500}
+nav#nav button.act{background:var(--ac);color:#fff}
+nav#nav .mnSt{color:var(--mu);font-size:.85em;font-weight:500}nav#nav button.acceso .mnSt{color:var(--ok)}
+nav#nav button.act .mnSt{color:#fff}
+nav#nav .mnGioco{display:flex;justify-content:space-between;align-items:center;gap:.8em;padding:.3em .7em 0}
+nav#nav .giocoSel{margin:0}
+nav#nav .giocoSel button{justify-content:center;min-height:30px;padding:.3em .7em;font-size:.9em;font-weight:700}
+nav#nav .giocoSel button.act{background:var(--ac);color:#fff}
+nav#nav .mnNota{margin:.1em .7em .3em;color:var(--mu);font-size:.8em}
+nav#nav .mnLinea{display:block;height:1px;margin:.3em .2em;padding:0;border:0;border-top:1px solid var(--line);background:transparent}
+nav#nav .mnPie{padding:.2em .7em 0;text-align:right}
+nav#nav #mnArchLista{display:flex;flex-direction:column;border-left:2px solid var(--line);margin:.1em 0 .2em .7em;padding-left:.2em}
+nav#nav #mnArchLista[hidden]{display:none}
+nav#nav #mnArchLista button{font-size:.9em;min-height:32px}
+nav#nav #mnArchLista .navsep{border-top:0;margin:.4em .2em 0;padding:.2em .5em 0}
+#mnLez,#mnIntero,#mnChiudi{display:contents}
+nav#nav button.silBtn,nav#nav button.lezBtn{border:0}
+nav#nav button.lezBtn.rec{color:var(--ko)}
+nav#nav button[data-n]::before{display:none}
+nav#nav .giocoSel button{white-space:nowrap}
+nav#nav .giocoSel{flex:0 0 auto}
+/* h01: riga sottile delle schede di sezione (Sessione) */
+.sezTab{display:flex;align-items:stretch;gap:0;border-bottom:1px solid var(--line);margin:-.6em -.6em .6em;padding:0 .8em;position:sticky;top:-.6em;z-index:3;background:var(--bg)}
+.sezTab button{background:transparent;border:0;border-radius:0;border-bottom:3px solid transparent;color:var(--mu);font-weight:600;min-height:38px;padding:0 1.2em}
+.sezTab button[aria-selected=true]{color:var(--tx);border-bottom-color:var(--ac)}
+.sezTab .sezCtx{margin-left:auto;align-self:center;color:var(--tx);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#p3Vista .p3{min-height:calc(100dvh - 6em)}
+.p3-tab .p3-sep .p3-no-x{color:#7d8798}
+@media (max-width:600px){
+ .ingSel{font-size:.82em;padding:.15em .3em;max-width:10.5em}
+ header#top{gap:.35em}
+ header#top #acc{font-size:.72em;padding:.12em .55em}
+}
