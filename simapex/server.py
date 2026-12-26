@@ -20,7 +20,7 @@ from .telemetria import Lettore
 from . import debriefing, ing_setup
 from . import punteggi, gradini
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google, piano
-from . import vista_pista, inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win, verifica_prove
+from . import vista_pista, inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win, verifica_prove, appunti
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -1093,7 +1093,19 @@ ing_setup.OSSERVA[0] = lambda creato, leggibile, intatto: verifica_prove.RACCOLT
 _riconoscitore = riconoscimento_win.Riconoscitore(os.path.join(cartella_dati(), "riconoscimento"), log=lambda m: scrivi_log(m))     # r02
 _lezione = lezione.Registratore(lambda: cartella_dati(), gioco=lambda: _gioco_ora())     # q23: «Registra lezione» (processo a parte, priorità bassa)
 _lez_lavoro = {"nome": "", "avanza": "", "errore": "", "prossima": 0, "saltate": {}}
-_ptt.alla_pressione = lambda: None if silenzioso() else (_radio.premuto(), radio_scalda())
+_snap_ptt = {"t": 0.0, "st": None}      # g01: lo stato del gioco alla pressione del tasto radio (li' e' dove Otto dice l'appunto)
+
+
+def _snap_pressione():
+    try:
+        _snap_ptt.update(t=time.time(), st=dict(_lettore.stato()))
+    except Exception:
+        pass
+
+
+# g01: col Silenzioso il tasto radio ascolta SOLO per gli appunti (niente risposte, niente suoni di inizio/fine, niente avvisi a voce)
+_radio.muto = lambda: silenzioso()
+_ptt.alla_pressione = lambda: (_snap_pressione(), _radio.premuto(), radio_scalda())
 # se F11 è anche il tasto radio scelto vale sempre: niente avviso «tasti spenti»
 _scorciatoie.parla_spenta = lambda: not silenzioso() and _ptt.tasto != 1000 + scorciatoie.TASTI["parla"][0] and _radio.subito(lambda: _radio.avvisa("spenti"))
 
@@ -2060,7 +2072,7 @@ def _dati_radio():
     return st
 
 
-def _curva_vicina(st):
+def _curva_vicina(st, soglia=0.03):
     """Numero della curva (come sulla mappa) dove si trova l'auto adesso, se la pista è nota e si è a meno del 3% di giro da una curva."""
     try:
         pos = st.get("pos_norm")
@@ -2072,7 +2084,7 @@ def _curva_vicina(st):
             return None
         j = min(range(len(curve)), key=lambda i: min(abs(curve[i] - pos), 1 - abs(curve[i] - pos)))
         d = abs(curve[j] - pos)
-        return j + 1 if min(d, 1 - d) <= 0.03 else None
+        return j + 1 if min(d, 1 - d) <= soglia else None
     except Exception:
         return None
 
@@ -2107,6 +2119,39 @@ def radio_segnala(codice, testo=""):
     except Exception:
         scrivi_log("radio: segnalazione non salvata: " + traceback.format_exc().splitlines()[-1])
         return False
+
+
+def appunti_dati():
+    """g01: gli appunti detti a voce in pista (dati privati: file appunti.json sul PC, copia in simapex-data pc/appunti.json)."""
+    return appunti.Appunti(_file_radio("appunti.json"))
+
+
+def _stato_appunto():
+    """Lo stato del gioco quando Otto ha premuto il tasto radio (se e' di pochi secondi fa), altrimenti quello di adesso."""
+    s, _snap_ptt["st"] = _snap_ptt.get("st"), None
+    if s is not None and 0 <= time.time() - _snap_ptt.get("t", 0) < appunti.VITA_PRESSIONE_S:
+        return s
+    return dict(_lettore.stato())
+
+
+def radio_appunto(testo, st=None, via="", ora=None):
+    """Salva l'appunto detto a voce con il momento esatto (giro, punto del giro, curva piu' vicina entro il 5% di giro, tempi). Ritorna la voce salvata o None.
+    Il testo di Otto va solo nei dati privati: nel registro radio e nel log non finisce."""
+    st = st if st is not None else _stato_appunto()
+    try:
+        curve = _curve_pista(st.get("pista")) if st.get("collegato") else []
+        sess = st.get("sessione")
+        tipo = programma.tipo_da_numero(sess) if isinstance(sess, int) and not isinstance(sess, bool) else None
+        voce = appunti.costruisci(testo, st, curve, ora, giri=registro_stile().giri, pausa=sessioni_gioco.PAUSA_GIOCO_S, via=via, tipo_sessione=tipo)
+        return appunti_dati().aggiungi(voce)
+    except Exception:
+        scrivi_log("radio: appunto non salvato: " + traceback.format_exc().splitlines()[-1])
+        return None
+
+
+def conferma_appunto():
+    """«voce» = «Segnato.» (ingegnere a voce); «bip» = un bip corto (livello Muto o Silenzioso)."""
+    return "bip" if (silenzioso() or _regia.livello == "muto") else "voce"
 
 
 def radio_risposta(codice=None, testo=None, da="tasto", ident=None, extra=None, t0=None):
@@ -2240,9 +2285,36 @@ def _rete_viva():
         return False
 
 
-def _risposta_tardi(cod, testo):
+def _testo_appunto(codice, testo):
+    """g01: il testo dell'appunto se la frase detta lo e'. Prima le regole locali (prefisso «appunto:», «nota per me», «ricordami», consiglio a se stesso),
+    poi il codice «appunto» dato da Gemini; altrimenti None (mai inventato)."""
+    t = appunti.riconosci(testo)
+    if t is None and codice == appunti.CODICE:
+        t = appunti.da_codice(testo)
+    return t
+
+
+def _appunto_tardi(testo_ap, st):
+    """Un appunto che arriva dopo il «Ripeti» (Gemini lento): si salva lo stesso, con lo stato di quando e' stato detto."""
+    voce = radio_appunto(testo_ap, st, via="gemini-tardi")
+    if voce is None:
+        return
+    if conferma_appunto() == "voce":
+        _regia.proponi({"tipo": "appunto", "priorita": 2, "chiave": "appunto", "testo": appunti.CONFERMA_VOCE, "richiesto": True,
+                        "valore": "appunto|%d" % int(time.time() * 1000)})
+    else:
+        _radio.subito(lambda: _radio.suono("bip"))
+
+
+def _risposta_tardi(cod, testo, st=None):
     """d01: Gemini ha risposto dopo il «Ripeti, non ti ho sentito» ma entro 6 secondi: la risposta si dice lo stesso (via regia, come richiesta del pilota).
-    Solo i codici fissi: una domanda libera dopo il «ripeti» non si rincorre."""
+    Solo i codici fissi: una domanda libera dopo il «ripeti» non si rincorre. g01: un appunto invece si salva."""
+    ap = _testo_appunto(cod, testo)
+    if ap:
+        _appunto_tardi(ap, st if st is not None else dict(_lettore.stato()))
+        return
+    if silenzioso():
+        return
     if cod not in risposte_radio.CODICI:
         return
     ris = radio_risposta(cod, testo, da="gemini-tardi")
@@ -2251,20 +2323,22 @@ def _risposta_tardi(cod, testo):
                         "valore": "%s|%d" % (cod, int(time.time() * 1000))})
 
 
-def radio_veloce(wav, info, ident, esito):
+def radio_veloce(wav, info, ident, esito, solo=False):
     """r02: domande fisse e segnalazioni con risposta locale. Prima il riconoscimento di Windows (frasi fisse), poi Gemini solo per
-    trascrivere e dare il codice. Eventi per la finestra; `esito['fatto']` = vero se la richiesta è chiusa (altrimenti: domanda libera)."""
+    trascrivere e dare il codice. Eventi per la finestra; `esito['fatto']` = vero se la richiesta è chiusa (altrimenti: domanda libera).
+    g01: un appunto detto a voce si salva con il momento esatto; con `solo` (Silenzioso) la radio ascolta SOLO per gli appunti: niente risposte."""
     t0 = time.time()
+    st0 = _stato_appunto()
     voce = {"id": ident, "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "tipo": "locale", "via": "", "contesto": _foto(_lettore.stato()),
             "s_audio": round(max(0, len(wav) - 44) / 32000.0, 1), "microfono": str(info.get("mic") or "")[:60], "volume": info.get("picco")}
-    codice, testo, via = None, "", ""
+    codice, testo, via, cod_g = None, "", "", None
     r = _riconoscitore.riconosci(wav) if _riconoscitore.pronto else None
     if r:
         codice, testo, via = r[0], r[2], "windows"
     elif chiave_radio():
         tent = voce["tentativi"] = []
         try:
-            cod, testo = radio_ai.codifica(chiave_radio(), wav, tentativi=tent, tardi=_risposta_tardi)
+            cod, testo = radio_ai.codifica(chiave_radio(), wav, tentativi=tent, tardi=lambda c, t: _risposta_tardi(c, t, st0))
             via = "gemini"
             if cod == "niente":
                 voce.update(via=via, radio="", ms_totale=int((time.time() - t0) * 1000))
@@ -2272,11 +2346,19 @@ def radio_veloce(wav, info, ident, esito):
                 _registra_radio(voce)
                 esito["fatto"] = True
                 yield {"id": ident}
-                yield {"bip": True}
+                if not solo:
+                    yield {"bip": True}
                 yield {"fine": {"box": None, "tipo": "niente"}}
                 return
+            cod_g = cod
             codice = cod if cod in risposte_radio.CODICI else None
         except radio_ai.Errore as e:
+            if solo:                             # g01: col Silenzioso niente frasi: solo il bip basso «non l'ho segnato»
+                esito["fatto"] = True
+                yield {"id": ident}
+                yield {"appunto_no": True}
+                yield {"fine": {"box": None, "tipo": "errore"}}
+                return
             if e.codice == "chiave":
                 return                           # la strada lunga dice «la chiave non va»
             senza_rete = e.codice == "rete" or (e.codice == "scaduto" and not _rete_viva())
@@ -2289,6 +2371,32 @@ def radio_veloce(wav, info, ident, esito):
             yield {"frase": frase}
             yield {"fine": {"box": None, "tipo": "errore"}}
             return
+    ap = _testo_appunto(cod_g, testo) if testo else None
+    if ap:                                       # g01: appunto a voce
+        esito["fatto"] = True
+        voce_s = radio_appunto(ap, st0, via=via)
+        modo = "bip" if solo else conferma_appunto()
+        ms = int((time.time() - t0) * 1000)
+        _registra_radio({"id": ident, "ora": voce["ora"], "tipo": "locale", "codice": appunti.CODICE, "via": via, "capito": "", "ms_totale": ms,
+                         "radio": appunti.CONFERMA_VOCE if (voce_s and modo == "voce") else "", "salvata": bool(voce_s), "contesto": voce["contesto"],
+                         "s_audio": voce["s_audio"], "microfono": voce["microfono"], "volume": voce["volume"]})
+        yield {"id": ident}
+        if voce_s and modo == "voce":
+            yield {"frase": appunti.CONFERMA_VOCE}
+        elif voce_s:
+            yield {"appunto": {"conferma": "bip"}}
+        elif modo == "voce":
+            yield {"frase": "Non sono riuscito a segnarlo."}
+        else:
+            yield {"appunto_no": True}
+        yield {"fine": {"box": None, "tipo": "appunto", "ms": ms}}
+        return
+    if solo:                                     # Silenzioso: se non e' un appunto non si risponde a niente
+        esito["fatto"] = True
+        yield {"id": ident}
+        yield {"appunto_no": True}
+        yield {"fine": {"box": None, "tipo": "niente"}}
+        return
     if not codice:
         return                                   # domanda libera: la strada lunga (r03)
     esito["fatto"] = True
@@ -2305,9 +2413,10 @@ def radio_ai_eventi(wav, info):
     t0 = time.time()
     ident = int(t0 * 1000)
     esito = {}
-    for ev in radio_veloce(wav, info, ident, esito):
+    solo = bool(info.get("solo_appunti")) or silenzioso()      # g01: Silenzioso = la radio ascolta solo per gli appunti
+    for ev in radio_veloce(wav, info, ident, esito, solo):
         yield ev
-    if esito.get("fatto"):
+    if esito.get("fatto") or solo:
         return
     testo, in_pista, titolo, st = _contesto_radio()
     voce = {"id": ident, "ora": time.strftime("%Y-%m-%d %H:%M:%S"), "gioco": st.get("gioco"), "in_pista": in_pista,
@@ -4414,6 +4523,27 @@ def _invio_prepost(imp, stato):
         scrivi_log("prima e dopo per il telefono: invio non riuscito (%s)" % e)
 
 
+_stato_appunti = {}
+FILE_APPUNTI_ONLINE = "pc/appunti.json"
+
+
+def _invio_appunti(imp, stato):
+    """g01: gli appunti detti a voce vanno nei dati privati (pc/appunti.json), come gli altri dati di Otto. Solo se cambiano; mai in pista.
+    Il testo degli appunti non finisce mai nel registro: qui solo l'esito (quanti)."""
+    try:
+        d = appunti_dati().per_copia()
+        if not d["appunti"]:
+            return
+        testo = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
+        if testo == stato.get("firma"):
+            return
+        invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], FILE_APPUNTI_ONLINE, testo,
+                          "appunti " + time.strftime("%Y-%m-%d_%H%M"))
+        stato["firma"] = testo
+    except Exception as e:
+        scrivi_log("appunti: copia online non riuscita (%s)" % e)
+
+
 def _invio_livelli(imp, stato):
     """q17: la copia dei tempi della community va nei dati privati (pc/community_lmu.json), cosi il telefono la consulta anche fuori casa.
     Si scrive solo quando la copia e' nuova (al massimo una volta a settimana); mai mentre si guida."""
@@ -4509,6 +4639,8 @@ def _invio_telefono():
                 _invio_livelli(imp, liv)
             if not in_pista_ora():
                 _invio_prepost(imp, _stato_prepost)
+            if not in_pista_ora():
+                _invio_appunti(imp, _stato_appunti)      # g01: gli appunti a voce nei dati privati
             if not in_pista_ora():
                 _invio_verifica(imp)      # y01: controllo delle prove e risposte di Otto
             d = telefono.costruisci(cartella_dati(), registro_stile().giri, VERSIONE, giri_pieni=giri_completi())

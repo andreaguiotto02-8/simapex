@@ -27,11 +27,13 @@ class TestSilenzioso(unittest.TestCase):
         server._silenzio[0] = None
         self.assertTrue(server.silenzioso())
 
-    def test_tasto_radio_muto(self):
+    def test_tasto_radio_ascolta_solo_per_gli_appunti(self):
+        """g01 (1.2.0): col Silenzioso il tasto radio parte (per dettare appunti); muti restano suoni, risposte e avvisi (vedi test_g01_appunti)."""
         server._silenzio[0] = True
-        with mock.patch.object(server._radio, "premuto") as p:
+        with mock.patch.object(server._radio, "premuto") as p, mock.patch.object(server, "radio_scalda"):
             server._ptt.alla_pressione()
-            p.assert_not_called()
+            p.assert_called_once()
+        self.assertTrue(server._radio.muto())
 
     def test_file_della_pagina(self):
         cart = os.path.join(os.path.dirname(server.__file__), "web")

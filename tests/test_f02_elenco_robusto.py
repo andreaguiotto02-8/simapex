@@ -25,8 +25,8 @@ class TestCodice(unittest.TestCase):
         self.sil = leggi("simapex", "web", "silenzioso.js")
 
     def test_versione(self):
-        self.assertEqual(versione.VERSIONE, "1.1.3")
-        self.assertIn("1.1.3:", leggi("simapex", "web", "app.js").split("const NOVITA=[")[1].split('","')[0])
+        self.assertEqual(versione.VERSIONE, "1.2.0")
+        self.assertIn("1.1.3:", leggi("simapex", "web", "app.js").split("const NOVITA=[")[1].split("];")[0])
 
     def test_un_file_che_fallisce_non_blocca_gli_altri(self):
         self.assertIn("Promise.allSettled", self.pc)

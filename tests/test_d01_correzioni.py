@@ -234,7 +234,7 @@ class TestRipeti(unittest.TestCase):
 
     def test_il_server_usa_la_risposta_tardi(self):
         src = leggi("simapex", "server.py")
-        self.assertIn("tardi=_risposta_tardi", src)
+        self.assertIn("_risposta_tardi(c, t, st0)", src)      # g01: con lo stato di quando e' stato detto
         self.assertIn('"chiave": "risposta_tardi"', src)
 
 

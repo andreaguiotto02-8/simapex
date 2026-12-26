@@ -163,6 +163,7 @@ class Radio:
         self._risposta = 0          # cambia a ogni notizia dalla finestra
         self._fine = 0.0
         self.info = ""
+        self.muto = lambda: False   # g01: col Silenzioso il tasto radio ascolta solo per gli appunti: niente note di inizio/fine, niente avvisi a voce
 
     def premuto(self):
         """Chiamata a ogni pressione del tasto radio: non blocca chi legge i tasti."""
@@ -198,9 +199,13 @@ class Radio:
         if codice == "ascolto":
             self.log("radio: in ascolto")
             self.scritta("", 0)        # niente scritte sopra il gioco: bastano le due note in cuffia
-            self.subito(lambda: self.suono("ascolto"))
+            if not self.muto():
+                self.subito(lambda: self.suono("ascolto"))
             return
         self._fine = time.time()
+        if self.muto():
+            self.log("radio: " + codice + " (silenzioso: niente suoni)")
+            return
         if codice in ("capito", "annullato"):
             self.log("radio: " + ("ho capito" if codice == "capito" else "annullato"))
             self.scritta("", 0)
@@ -215,6 +220,8 @@ class Radio:
     def avvisa(self, codice):
         testo, frase = GUASTI.get(codice, GUASTI["errore"])
         self.log("radio: %s (codice %s)" % (frase, codice))
+        if self.muto():
+            return
         self.scritta(testo, 4)
         try:
             self.suono("guasto")
