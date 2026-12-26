@@ -100,8 +100,8 @@ class UfficialiTest(unittest.TestCase):
         c = cu.abbina(MONZA, POS6)
         st = {"collegato": True, "pos_norm": 0.45, "giri_completati": 2, "gioco": "lmu"}
         v = appunti.costruisci("appunto frena più tardi", st, c)
-        self.assertEqual(v["curva"], 3)
-        self.assertEqual(v["curva_et"], "6 Lesmo 1")
+        self.assertEqual((v["curva"], v["giro_intero"]), (None, True))
+        self.assertEqual((v["curva_suggerita"], v["curva_suggerita_et"]), (3, "6 Lesmo 1"))
 
 
 if __name__ == "__main__":

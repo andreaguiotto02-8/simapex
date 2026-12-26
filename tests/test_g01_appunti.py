@@ -62,7 +62,8 @@ class TestDati(unittest.TestCase):
                   giro_corrente_ms=41200, ultimo_giro_ms=99800)
         giri = [{"ts": 1000 + i * 100, "auto": "auto_x", "pista": "pista_y", "tempo_ms": 99000} for i in range(4)]
         v = A.costruisci("Tenere il ritmo", st, CURVE, ora=1450, giri=giri, pausa=3600, via="gemini", tipo_sessione="qualifica")
-        self.assertEqual((v["giro"], v["pos_norm"], v["curva"], v["tipo"], v["sessione"]), (5, 0.5321, 3, "qualifica", 1))
+        self.assertEqual((v["giro"], v["pos_norm"], v["curva"], v["tipo"], v["sessione"]), (5, 0.5321, None, "qualifica", 1))
+        self.assertEqual((v["giro_intero"], v["curva_suggerita"]), (True, 3))      # g01d: nessuna curva detta = giro intero, la curva passata e' solo un suggerimento
         self.assertEqual((v["giro_corrente_ms"], v["ultimo_giro_ms"], v["sessione_id"]), (41200, 99800, 1000))
         self.assertEqual((v["gioco"], v["auto"], v["pista"]), ("Le Mans Ultimate", "auto_x", "pista_y"))
         self.assertIn("blocco", v)
@@ -126,7 +127,8 @@ class TestPercorsoRadio(Base2):
         self.assertEqual([e["frase"] for e in ev if "frase" in e], ["Segnato."])
         self.assertFalse(any("bip" in e or "appunto" in e or "capito" in e for e in ev))
         (v,) = self.salvati()
-        self.assertEqual((v["testo"], v["giro"], v["curva"], v["pos_norm"], v["tipo"]), ("Tenere la linea larga all'uscita", 4, 2, 0.31, "qualifica"))
+        self.assertEqual((v["testo"], v["giro"], v["curva"], v["pos_norm"], v["tipo"]), ("Tenere la linea larga all'uscita", 4, None, 0.31, "qualifica"))
+        self.assertEqual((v["giro_intero"], v["curva_suggerita"]), (True, 2))
         self.assertEqual((v["giro_corrente_ms"], v["ultimo_giro_ms"], v["via"]), (30000, 101000, "gemini"))
 
     def test_livello_muto_solo_un_bip(self):
@@ -134,7 +136,7 @@ class TestPercorsoRadio(Base2):
         self.srv = google_finto(0.05, "libera|nota per me guardare lontano")
         ev, esito = self.corri2()
         self.assertEqual([e for e in ev if "frase" in e], [])
-        self.assertIn({"appunto": {"conferma": "bip"}}, ev)
+        self.assertIn({"appunto": {"conferma": "bip", "scritta": "📝 giro intero"}}, ev)
         self.assertEqual(self.salvati()[0]["testo"], "Guardare lontano")
 
     def test_silenzioso_solo_un_bip_e_nessuna_risposta(self):
@@ -142,7 +144,7 @@ class TestPercorsoRadio(Base2):
         self.srv = google_finto(0.05, "libera|ricordami di respirare piano")
         ev, esito = self.corri2(solo=True)
         self.assertEqual([e for e in ev if "frase" in e or "capito" in e], [])
-        self.assertIn({"appunto": {"conferma": "bip"}}, ev)
+        self.assertIn({"appunto": {"conferma": "bip", "scritta": "📝 giro intero"}}, ev)
         self.assertEqual(self.salvati()[0]["testo"], "Respirare piano")
 
     def test_silenzioso_una_domanda_non_ha_risposta(self):
@@ -190,7 +192,7 @@ class TestPercorsoRadio(Base2):
         self.srv = google_finto(0.05, "appunto|nota per me guardare il cielo")
         self.corri2()
         v = self.salvati()[0]
-        self.assertEqual((v["giro"], v["curva"]), (2, 4))
+        self.assertEqual((v["giro"], v["curva"], v["curva_suggerita"]), (2, None, 4))
 
     def test_gemini_lento_l_appunto_si_salva_lo_stesso(self):
         with mock.patch.object(radio_ai, "CODIFICA_SCADENZA", 0.3):

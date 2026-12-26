@@ -2185,7 +2185,13 @@ def radio_appunto(testo, st=None, via="", ora=None, confermare=False):
         sess = st.get("sessione")
         tipo = programma.tipo_da_numero(sess) if isinstance(sess, int) and not isinstance(sess, bool) else None
         voce = appunti.costruisci(testo, st, curve, ora, giri=registro_stile().giri, pausa=sessioni_gioco.PAUSA_GIOCO_S, via=via, tipo_sessione=tipo, confermare=confermare)
-        return appunti_dati().aggiungi(voce)
+        arch = appunti_dati()
+        salvata = arch.aggiungi(voce)
+        try:
+            arch.completa(registro_stile().giri)       # g01d: il tempo del giro delle note precedenti, se il giro e' finito
+        except Exception:
+            pass
+        return salvata
     except Exception:
         scrivi_log("radio: appunto non salvato: " + traceback.format_exc().splitlines()[-1])
         return None
@@ -2357,7 +2363,7 @@ def _appunto_tardi(testo_ap, st, confermare=False):
     if voce is None or confermare:
         return
     if conferma_appunto() == "voce":
-        _regia.proponi({"tipo": "appunto", "priorita": 2, "chiave": "appunto", "testo": appunti.CONFERMA_VOCE, "richiesto": True,
+        _regia.proponi({"tipo": "appunto", "priorita": 2, "chiave": "appunto", "testo": appunti.frase_conferma(voce), "richiesto": True,
                         "valore": "appunto|%d" % int(time.time() * 1000)})
     else:
         _radio.subito(lambda: _radio.suono("bip"))
@@ -2460,13 +2466,13 @@ def radio_veloce(wav, info, ident, esito, solo=False):
         modo = "bip" if solo else conferma_appunto()
         ms = int((time.time() - t0) * 1000)
         _registra_radio({"id": ident, "ora": voce["ora"], "tipo": "locale", "codice": appunti.CODICE, "via": via, "capito": "", "ms_totale": ms,
-                         "radio": appunti.CONFERMA_VOCE if (voce_s and modo == "voce") else "", "salvata": bool(voce_s), "contesto": voce["contesto"],
+                         "radio": appunti.frase_conferma(voce_s) if (voce_s and modo == "voce") else "", "salvata": bool(voce_s), "contesto": voce["contesto"],
                          "s_audio": voce["s_audio"], "microfono": voce["microfono"], "volume": voce["volume"]})
         yield {"id": ident}
         if voce_s and modo == "voce":
-            yield {"frase": appunti.CONFERMA_VOCE}
+            yield {"frase": appunti.frase_conferma(voce_s)}
         elif voce_s:
-            yield {"appunto": {"conferma": "bip"}}
+            yield {"appunto": {"conferma": "bip", "scritta": appunti.scritta_conferma(voce_s)}}
         elif modo == "voce":
             yield {"frase": "Non sono riuscito a segnarlo."}
         else:
@@ -4615,6 +4621,10 @@ def _invio_appunti(imp, stato):
     """g01: gli appunti detti a voce vanno nei dati privati (pc/appunti.json), come gli altri dati di Otto. Solo se cambiano; mai in pista.
     Il testo degli appunti non finisce mai nel registro: qui solo l'esito (quanti)."""
     try:
+        try:
+            appunti_dati().completa(registro_stile().giri)
+        except Exception:
+            pass
         d = appunti_dati().per_copia()
         if not d["appunti"]:
             return

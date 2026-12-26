@@ -43,17 +43,19 @@ NON_UFFICIALI = {
 class Curve(list):
     """Le posizioni delle curve (0..1) come prima, piu' i numeri ufficiali se la pista li ha. Si usa come una lista qualsiasi."""
     ufficiali = None      # [(numero, nome)] una per curva, oppure None
+    totale = None         # g01d: quante curve ha il circuito (anche quelle veloci che Simapex non conta), solo se ufficiali
 
-    def __init__(self, posizioni=(), ufficiali=None):
+    def __init__(self, posizioni=(), ufficiali=None, totale=None):
         list.__init__(self, posizioni)
         self.ufficiali = list(ufficiali) if ufficiali else None
+        self.totale = totale if ufficiali else None
 
 
 def abbina(nome_file_pista, posizioni):
     """Curve(posizioni) con i numeri ufficiali se la pista e' abbinata e il conto torna, altrimenti Curve senza."""
     d = UFFICIALI.get(nome_file_pista)
     if d and len(posizioni) == len(d["voci"]):
-        return Curve(posizioni, d["voci"])
+        return Curve(posizioni, d["voci"], d.get("totale"))
     return Curve(posizioni)
 
 

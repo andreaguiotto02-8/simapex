@@ -87,7 +87,7 @@ class TestPercorso(Base2):
         self.srv = google_finto(0.05, "libera|frenare più tardi alla curva tre")
         ev, esito = self.corri2()
         self.assertTrue(esito["fatto"])
-        self.assertEqual([e["frase"] for e in ev if "frase" in e], ["Segnato."])
+        self.assertEqual([e["frase"] for e in ev if "frase" in e], ["Segnato, curva 3."])
         (v,) = self.salvati()
         self.assertEqual((v["testo"], v["confermare"], v["giro"]), ("Frenare più tardi alla curva tre", False, 4))
 
@@ -132,7 +132,7 @@ class TestPercorso(Base2):
         self.srv = google_finto(0.05, "libera|il ponte è ingannevole con il sole basso")
         ev, esito = self.corri2(solo=True)
         self.assertTrue(esito["fatto"])
-        self.assertIn({"appunto": {"conferma": "bip"}}, ev)
+        self.assertIn({"appunto": {"conferma": "bip", "scritta": "📝 giro intero"}}, ev)
         self.assertEqual([e for e in ev if "frase" in e or "capito" in e], [])
         (v,) = self.salvati()
         self.assertTrue(v["confermare"])

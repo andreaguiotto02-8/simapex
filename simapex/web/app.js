@@ -759,7 +759,7 @@ async function aiChiedi(audio,mic,t0,daTasto,gen,picco){let ctl=new AbortControl
  const evento=ev=>{if(gen!==AIR.gen)return;
   if(ev.id)id=ev.id;
   else if(ev.bip){ferma();finito=true;bip(740,70)}
-  else if(ev.appunto||ev.appunto_no){ferma();finito=true;try{bipAppunto(!ev.appunto_no)}catch(e){}}      /* g01: appunto segnato = bip corto (livello Muto), appunto non segnato = bip basso */
+  else if(ev.appunto||ev.appunto_no){ferma();finito=true;try{bipAppunto(!ev.appunto_no)}catch(e){}try{if(ev.appunto&&ev.appunto.scritta)scrittaNota(ev.appunto.scritta)}catch(e){}}      /* g01: appunto segnato = bip corto (livello Muto), appunto non segnato = bip basso */
   else if(ev.capito!=null){capito=ev.capito;if(capito&&comandiVoce(capito,true)){ferma();finito=true;misura({comando:true});ctl.abort()}}
   else if(ev.frase){ferma();frasi.push(ev.frase);emetti.ultimo=Date.now();
    aiDici(ev.frase,gen,()=>{if(!detto){detto=true;misura({ms:Date.now()-t0,tasto:daTasto,ricevuto})}})}
@@ -1258,3 +1258,8 @@ $("tcClassi").onclick=e=>{const b=e.target.closest("button[data-tcc]");if(b&&TCM
 $("tcPista").onchange=e=>{TCM.p=e.target.value;tcmRis()};
 $("tcQ").oninput=e=>{if(!TCM.d)return;TCM.q=e.target.value;const piste=tcmPiste();if(!piste.includes(TCM.p))TCM.p=piste[0];
  $("tcPista").innerHTML=piste.map(x=>`<option${x===TCM.p?" selected":""}>${esc(x)}</option>`).join("");tcmRis()};
+
+/* g01d: conferma di un appunto nei livelli Muto e Solo appunti: una scritta piccola per 3 secondi in basso, senza cambiare schermata */
+window.scrittaNota=function(t){try{let e=document.getElementById("notaScritta");if(!e){e=document.createElement("div");e.id="notaScritta";e.setAttribute("role","status");e.setAttribute("aria-live","polite");
+ e.style.cssText="position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(20,24,32,.92);color:#fff;padding:5px 12px;border-radius:14px;font-size:13px;z-index:9999;pointer-events:none;display:none";document.body.appendChild(e)}
+ e.textContent=String(t||"");e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>{e.style.display="none"},3000)}catch(x){}};

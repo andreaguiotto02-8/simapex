@@ -21,7 +21,7 @@ if(typeof SIL_ORIG.chiedi==="function")window.aiChiedi=async function(audio,mic,
   const l=r.body.getReader(),dec=new TextDecoder();let resto="";
   for(;;){const{value,done}=await l.read();if(done)break;resto+=dec.decode(value,{stream:true});let i;
    while((i=resto.indexOf("\n"))>=0){const riga=resto.slice(0,i);resto=resto.slice(i+1);if(!riga.trim())continue;let ev=null;try{ev=JSON.parse(riga)}catch(e){continue}
-    if(ev.appunto)esito=true;else if(ev.appunto_no||(ev.errore&&ev.errore!=="niente")){if(esito===null)esito=false}}}
+    if(ev.appunto){esito=true;try{if(ev.appunto.scritta&&window.scrittaNota)window.scrittaNota(ev.appunto.scritta)}catch(e){}}else if(ev.appunto_no||(ev.errore&&ev.errore!=="niente")){if(esito===null)esito=false}}}
  }catch(e){if(esito===null)esito=false}
  clearTimeout(tm);if(esito!==null)window.bipAppunto(esito)};
 function silDisegna(){document.body.classList.toggle("silenzioso",SIL.on);

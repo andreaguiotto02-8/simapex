@@ -6,6 +6,10 @@ giro, punto del giro, curva piu' vicina, tempi. A fine sessione Otto ritrova cos
 g01b (26/12/2026): niente parola chiave. Ogni frase detta in radio si classifica (`classifica`): domanda, comando, problema dell'auto, appunto sicuro o
 appunto «da confermare» (dubbio: campo `confermare` vero; a fine sessione Otto lo tiene o lo scarta). Meglio un appunto in piu' che uno perso.
 
+g01d (26/12/2026): ogni nota e' legata a UNA curva (o al «giro intero»), a UN giro, al tempo di QUEL giro e al tipo (sessione, blocco): non e' una regola
+generale. La curva e' quella detta da Otto (numero o nome); se non torna con dove si trova l'auto (oltre 3 curve prima) si salvano tutte e due e si chiede
+conferma a fine sessione, mai in pista. Se non nomina nessuna curva: «giro intero», con la curva passata da poco come suggerimento.
+
 Solo dati privati: file `appunti.json` sul PC (e copia in simapex-data, pc/appunti.json). Il testo dell'appunto non va mai nei registri,
 nei test o nei commit. Niente IA qui: riconoscimento con regole; se la regola non basta decide lo stesso giro di Gemini (codice «appunto»)."""
 import json
@@ -177,6 +181,188 @@ def curva_vicina(curve, pos, soglia=SOGLIA_CURVA):
         return None
 
 
+# ---- g01d: la curva di cui parla l'appunto ----
+_NUMERI = {"uno": 1, "una": 1, "prima": 1, "due": 2, "seconda": 2, "tre": 3, "terza": 3, "quattro": 4, "quarta": 4, "cinque": 5, "quinta": 5,
+           "sei": 6, "sesta": 6, "sette": 7, "settima": 7, "otto": 8, "ottava": 8, "nove": 9, "nona": 9, "dieci": 10, "decima": 10,
+           "undici": 11, "dodici": 12, "tredici": 13, "quattordici": 14, "quindici": 15, "sedici": 16, "diciassette": 17, "diciotto": 18,
+           "diciannove": 19, "venti": 20, "ventuno": 21, "ventidue": 22, "ventitre": 23, "ventiquattro": 24}
+_PAROLE_NUM = "|".join(sorted(_NUMERI, key=len, reverse=True))
+# «curva 7», «curva sette», «alla curva numero 7», «curve 1 e 2»; «tornante 3» non conta: solo la parola curva
+_RX_CURVA = re.compile(r"\bcurv[ae]\s+(?:numero\s+|n\s+)?(\d{1,2}|" + _PAROLE_NUM + r")\b")
+INDIETRO_MAX = 3             # una nota puo' arrivare qualche curva dopo: fino a 3 curve prima della posizione torna
+AVANTI_MAX = 1               # oppure la curva subito davanti (la nota detta mentre ci si avvicina)
+SUGGERIMENTO_GIRO = 0.15     # per il «giro intero»: la curva passata da poco = a meno del 15% di giro dietro l'auto
+
+
+def _intervallo(numero):
+    """«6» -> (6, 6); «8-10» -> (8, 10); altro -> None."""
+    m = re.fullmatch(r"(\d+)(?:-(\d+))?", str(numero or "").strip())
+    if not m:
+        return None
+    a = int(m.group(1))
+    return a, int(m.group(2) or a)
+
+
+def _nome_corto(nome):
+    return re.sub(r"^curva\s+", "", risposte_radio.normalizza(nome))
+
+
+def curva_detta(testo, curve):
+    """Cosa dice Otto della curva: {"numero": «7» (o None se ha detto un nome), "nomi": [indici delle curve con quel nome]} oppure None se non nomina
+    nessuna curva. Il numero e' quello dei circuiti ufficiali se la pista li ha, altrimenti quello di Simapex (punti piu' lenti dalla partenza).
+    Se la pista ha i nomi ufficiali basta anche il nome («Lesmo 2», «Variante Ascari», «Alboreto»)."""
+    n = risposte_radio.normalizza(testo)
+    if not n:
+        return None
+    u = getattr(curve, "ufficiali", None)
+    if u:
+        trovati = []
+        for i, (num, nome) in enumerate(u):
+            nc = _nome_corto(nome)
+            if nc and re.search(r"\b" + re.escape(nc) + r"\b", n):
+                trovati.append((len(nc), i + 1))
+        if trovati:
+            lung = max(l for l, _ in trovati)
+            return {"numero": None, "nomi": [i for l, i in trovati if l == lung]}
+        # «lesmo» da solo: tutte le curve che iniziano per la parola detta (Lesmo 1 e Lesmo 2)
+        for i, (num, nome) in enumerate(u):
+            prima = _nome_corto(nome).split(" ")[0] if nome else ""
+            if len(prima) >= 5 and re.search(r"\b" + re.escape(prima) + r"\b", n):
+                trovati.append((0, i + 1))
+        if trovati:
+            return {"numero": None, "nomi": [i for _, i in trovati]}
+    m = _RX_CURVA.search(n)
+    if m:
+        w = m.group(1)
+        return {"numero": str(int(w) if w.isdigit() else _NUMERI[w]), "nomi": []}
+    return None
+
+
+def _indice_da_numero(curve, numero):
+    """(indice da 1 della curva trovata da Simapex, esiste): esiste = il numero e' una curva vera della pista. Una curva veloce che Simapex non conta
+    (esiste ma senza indice) ha indice None."""
+    try:
+        n = int(numero)
+    except (TypeError, ValueError):
+        return None, False
+    u = getattr(curve, "ufficiali", None)
+    if u:
+        for i, (num, _) in enumerate(u):
+            r = _intervallo(num)
+            if r and r[0] <= n <= r[1]:
+                return i + 1, True
+        tot = getattr(curve, "totale", None)
+        return None, bool(tot and 1 <= n <= tot)
+    return (n, True) if curve and 1 <= n <= len(curve) else (None, False)
+
+
+def curva_passata(curve, pos):
+    """(indice da 1, distanza in giro) dell'ultima curva passata dall'auto (la piu' vicina DIETRO la posizione), oppure (None, None)."""
+    try:
+        if pos is None or not curve:
+            return None, None
+        j = min(range(len(curve)), key=lambda i: (pos - curve[i]) % 1.0)
+        return j + 1, (pos - curve[j]) % 1.0
+    except Exception:
+        return None, None
+
+
+def _torna(curve, indice, pos):
+    """La curva detta e' ragionevole per dove si trova l'auto: fino a 3 curve prima, o la prossima davanti. Senza posizione non si puo' dire: torna."""
+    p, _ = curva_passata(curve, pos)
+    if p is None or indice is None:
+        return True
+    n = len(curve)
+    dietro = (p - indice) % n
+    return dietro <= INDIETRO_MAX or (n - dietro) <= AVANTI_MAX
+
+
+def etichetta_curva(curve, indice):
+    """(etichetta, numero) come sulla mappa: («6 Lesmo 1», «6») per le piste ufficiali, («4», «4») per le altre."""
+    return cu.num(curve, indice), cu.numero(curve, indice)
+
+
+def frase_conferma(voce):
+    """La conferma a voce: «Segnato, curva 7.» col numero che si e' capito; «Segnato.» se la nota e' sul giro intero."""
+    num = (voce or {}).get("curva_num")
+    if not num:
+        return CONFERMA_VOCE
+    return "Segnato, %s %s." % ("curve" if "-" in str(num) else "curva", num)
+
+
+def scritta_conferma(voce):
+    """La scritta piccola sullo schermo del PC (livelli Muto e Solo appunti): «📝 curva 7» oppure «📝 giro intero»."""
+    num = (voce or {}).get("curva_num")
+    if not num:
+        return "\U0001F4DD giro intero"
+    return "\U0001F4DD %s %s" % ("curve" if "-" in str(num) else "curva", num)
+
+
+def lega_curva(v, testo, curve, pos):
+    """Scrive nella voce `v` a quale curva appartiene la nota (vedi il testo in cima). Mai inventa: senza curva detta e' «giro intero»."""
+    v.update(curva=None, curva_et=None, curva_num=None, curva_detta=None, giro_intero=True, da_chiarire=False,
+             curva_suggerita=None, curva_suggerita_et=None, curva_posizione=None, curva_posizione_et=None)
+    passata, dist = curva_passata(curve, pos)
+    det = curva_detta(testo, curve)
+    if not det:
+        vicina = curva_vicina(curve, pos)             # la curva a meno del 5% di giro (davanti o dietro), se no quella appena passata
+        if not vicina and passata and dist is not None and dist <= SUGGERIMENTO_GIRO:
+            vicina = passata
+        if vicina:
+            v["curva_suggerita"] = vicina
+            v["curva_suggerita_et"] = cu.num(curve, vicina)
+        return v
+    v["giro_intero"] = False
+    if det["numero"] is not None:
+        v["curva_detta"] = det["numero"]
+        idx, esiste = _indice_da_numero(curve, det["numero"])
+        v["curva_num"] = det["numero"]           # il numero che si e' capito, anche se sulla mappa e' parte di «8-10»
+        ok = esiste and _torna(curve, idx, pos)
+    else:
+        cand = det["nomi"]
+        if passata and len(cand) > 1:
+            n = len(curve)
+            cand = sorted(cand, key=lambda i: (passata - i) % n)
+        idx = cand[0]
+        v["curva_num"] = cu.numero(curve, idx)
+        v["curva_detta"] = cu.num(curve, idx)
+        ok = _torna(curve, idx, pos)
+    if idx:
+        v["curva"] = idx
+        v["curva_et"], _ = etichetta_curva(curve, idx)
+    else:
+        v["curva_et"] = v["curva_num"]
+    if not ok:                                   # non torna: si salvano tutte e due, si chiede a fine sessione
+        v["da_chiarire"] = True
+        if passata:
+            v["curva_posizione"] = passata
+            v["curva_posizione_et"] = cu.num(curve, passata)
+    return v
+
+
+def lega_giro(v, giri):
+    """Il tempo di QUEL giro (quello in cui Otto ha parlato, completato subito dopo) e i suoi settori, presi dal giro registrato. Vero se l'ha trovato.
+    Il giro non finito (uscita ai box, sessione chiusa) non ha tempo: resta vuoto, non si inventa."""
+    if v.get("tempo_giro_ms") or not v.get("giro") or not v.get("auto") or not v.get("pista"):
+        return False
+    prima = None
+    for g in giri or []:
+        try:
+            if g.get("auto") != v["auto"] or g.get("pista") != v["pista"] or g.get("giro") != v["giro"]:
+                continue
+            dt = g.get("ts", 0) - v["ts"]
+            if -3 <= dt <= 1800 and g.get("tempo_ms") and (prima is None or g["ts"] < prima["ts"]):
+                prima = g
+        except Exception:
+            continue
+    if not prima:
+        return False
+    v["tempo_giro_ms"] = int(prima["tempo_ms"])
+    s = prima.get("settori")
+    v["settori_ms"] = [int(x) for x in s] if isinstance(s, (list, tuple)) and len(s) == 3 and all(isinstance(x, (int, float)) and x > 0 for x in s) else None
+    return True
+
+
 def inizio_sessione(giri, auto, pista, ora, pausa):
     """Identificativo della sessione di gioco in corso (= momento del primo giro, come nell'elenco Sessioni): i giri registrati con la stessa auto
     e pista senza pause lunghe prima di `ora`. None se non ce n'e' ancora uno (la prima nota arriva prima del primo giro: si abbina dopo dall'ora)."""
@@ -205,7 +391,8 @@ def costruisci(testo, st, curve=None, ora=None, giri=None, pausa=3600, via="", t
          "pista": st.get("pista") if col else None, "nome_pista": st.get("nome_pista") if col else None,
          "sessione": st.get("sessione") if col else None, "tipo": tipo_sessione if col else None,
          "confermare": bool(confermare), "sessione_id": None, "giro": None, "pos_norm": None, "curva": None, "curva_et": None, "blocco": None,
-         "giro_corrente_ms": None, "ultimo_giro_ms": None}
+         "giro_corrente_ms": None, "ultimo_giro_ms": None, "tempo_giro_ms": None, "settori_ms": None,
+         "giro_intero": True, "curva_num": None, "curva_detta": None, "da_chiarire": False}
     if not col:
         return v
     gc = st.get("giri_completati")
@@ -214,13 +401,11 @@ def costruisci(testo, st, curve=None, ora=None, giri=None, pausa=3600, via="", t
     pos = st.get("pos_norm")
     if isinstance(pos, (int, float)) and not isinstance(pos, bool) and 0 <= pos <= 1:
         v["pos_norm"] = round(float(pos), 4)
-        v["curva"] = curva_vicina(curve, pos)
-        if v["curva"]:
-            v["curva_et"] = cu.num(curve, v["curva"])
     for k in ("giro_corrente_ms", "ultimo_giro_ms"):
         x = st.get(k)
         if isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0:
             v[k] = int(x)
+    lega_curva(v, v["testo"], curve, v["pos_norm"])
     try:
         v["sessione_id"] = inizio_sessione(giri, st.get("auto"), st.get("pista"), ora, pausa)
     except Exception:
@@ -270,6 +455,30 @@ class Appunti:
             del lista[:-MAX_APPUNTI]
             d["aggiornato"] = time.strftime("%Y-%m-%d %H:%M:%S")
             return voce if self._scrivi(d) else None
+
+    def completa(self, giri):
+        """g01d: lega a ogni nota il tempo del suo giro quando il giro e' stato completato. Ritorna quante note ha aggiornato."""
+        with _lock:
+            d = self._leggi()
+            n = sum(1 for x in d["appunti"] if lega_giro(x, giri))
+            if n:
+                self._scrivi(d)
+            return n
+
+    def chiarisci(self, ident, quale):
+        """g01d: a fine sessione Otto dice quale curva era giusta per una nota «da chiarire»: «detta» (quella che ha nominato) o «posizione» (quella
+        dove si trovava l'auto). La scelta che non vale non si perde ma non e' piu' la curva della nota. Ritorna vero se l'ha trovata."""
+        with _lock:
+            d = self._leggi()
+            for x in d["appunti"]:
+                if x.get("id") == ident and x.get("da_chiarire"):
+                    if quale == "posizione" and x.get("curva_posizione"):
+                        x["curva_scartata"] = x.get("curva_et")
+                        x.update(curva=x["curva_posizione"], curva_et=x["curva_posizione_et"], curva_num=None, curva_detta=None)
+                        x["curva_num"] = re.split(r"\s", str(x["curva_posizione_et"]), 1)[0]
+                    x["da_chiarire"] = False
+                    return self._scrivi(d)
+            return False
 
     def decidi(self, ident, tieni):
         """g03: a fine sessione Otto tiene («confermare» tolto) o scarta (la voce sparisce) un appunto da confermare. Ritorna vero se l'ha trovato."""
