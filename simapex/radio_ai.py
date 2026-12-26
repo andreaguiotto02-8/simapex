@@ -491,15 +491,15 @@ def chiedi(chiave, wav, testo_contesto, in_pista, prima=None, tentativi=None):
 CODIFICA_SCADENZA = 3.5      # secondi al massimo per le domande brevi (poi il programma dice «Ripeti, non ti ho sentito.»); d01: era 2,4 e tagliava Gemini ancora al lavoro
 CODIFICA_TARDI = 6.0         # d01: se la risposta arriva dopo il «ripeti» ma entro tanti secondi dall'inizio, si dice lo stesso
 CODIFICA_RISERVA = 1.0       # niente risposta dopo tanto: parte anche il secondo modello
-CODICI_SPECIALI = ("libera", "niente", "appunto")      # g01: appunto = nota o consiglio che il pilota detta a se stesso
+CODICI_SPECIALI = ("libera", "niente", "appunto", "dubbio")      # g01: appunto = nota o consiglio che il pilota detta a se stesso; g01b: dubbio = forse una nota
 
 
 def istruzioni_codifica():
     """Istruzioni cortissime (meno di 600 caratteri): l'attesa di Gemini cresce con il testo che deve leggere."""
     from . import risposte_radio
-    return ("Radio di un pilota italiano di simulatori. Trascrivi l'audio e scegli il codice. Rispondi SOLO: CODICE|trascrizione. Codici: "
-            + " ".join(risposte_radio.CODICI) + ". libera = ogni altra frase o domanda; niente = silenzio o solo rumore. "
-            "trazione = pattina in uscita. appunto = nota detta a se stesso (appunto, ricordami).")
+    return ("Radio di un pilota di simulatori. Trascrivi e scegli il codice. Rispondi SOLO: CODICE|trascrizione. Codici: "
+            + " ".join(risposte_radio.CODICI) + ". libera = domanda o altro; niente = silenzio o rumore. "
+            "trazione = pattina in uscita. appunto = nota o consiglio di guida a se stesso, anche senza «appunto»; dubbio = forse nota.")
 
 
 def corpo_codifica(wav):

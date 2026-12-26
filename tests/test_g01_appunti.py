@@ -145,7 +145,8 @@ class TestPercorsoRadio(Base2):
         self.assertIn({"appunto": {"conferma": "bip"}}, ev)
         self.assertEqual(self.salvati()[0]["testo"], "Respirare piano")
 
-    def test_silenzioso_una_domanda_non_ha_risposta_e_non_si_salva(self):
+    def test_silenzioso_una_domanda_non_ha_risposta(self):
+        """g01b: col Silenzioso nessuna risposta; una domanda diventa un appunto da confermare, un comando no."""
         self.silenzioso = True
         for testo in ("benzina|quanta benzina ho", "libera|perche sottosterza in curva", "muto|muto"):
             self.srv = google_finto(0.05, testo)
@@ -153,8 +154,8 @@ class TestPercorsoRadio(Base2):
             self.srv.shutdown()
             self.assertTrue(esito["fatto"], testo)
             self.assertEqual([e for e in ev if "frase" in e or "capito" in e], [], testo)
-            self.assertIn({"appunto_no": True}, ev)
-        self.assertEqual(self.salvati(), [])
+        self.assertEqual([x["testo"] for x in self.salvati()], ["Quanta benzina ho", "Perche sottosterza in curva"])
+        self.assertTrue(all(x["confermare"] for x in self.salvati()))
         self.assertEqual(server._regia.livello, "essenziale")      # «muto» detto in Silenzioso non cambia niente
 
     def test_silenzioso_senza_rete_nessuna_frase(self):

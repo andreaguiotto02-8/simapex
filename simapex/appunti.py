@@ -3,6 +3,9 @@
 oppure un consiglio a se stesso come «devo frenare piu' tardi ...») e Simapex la salva con il momento esatto: gioco, auto, pista, sessione,
 giro, punto del giro, curva piu' vicina, tempi. A fine sessione Otto ritrova cosa si era detto.
 
+g01b (26/12/2026): niente parola chiave. Ogni frase detta in radio si classifica (`classifica`): domanda, comando, problema dell'auto, appunto sicuro o
+appunto «da confermare» (dubbio: campo `confermare` vero; a fine sessione Otto lo tiene o lo scarta). Meglio un appunto in piu' che uno perso.
+
 Solo dati privati: file `appunti.json` sul PC (e copia in simapex-data, pc/appunti.json). Il testo dell'appunto non va mai nei registri,
 nei test o nei commit. Niente IA qui: riconoscimento con regole; se la regola non basta decide lo stesso giro di Gemini (codice «appunto»)."""
 import json
@@ -95,6 +98,72 @@ def da_codice(testo):
     return None
 
 
+# ---- g01b: classificazione di ogni frase detta in radio, senza parola chiave ----
+_COMANDO = re.compile(r"\b(stop|basta|zitto|zitti|silenzio|muto|taci|parla (?:meno|di piu|piano|forte)|parli (?:meno|di piu)|meno parole|piu parole|"
+                      r"inutile|troppo lunga|utile|ripeti|ripetilo|avvis\w*|dimmi|dammi|fammi|mostrami|leggimi|prepara\w*|annulla\w*|carica\w*|"
+                      r"imposta\w*|attiva\w*|disattiva\w*|spegni|accendi|giro guidato|checklist|riassunto|riassumi|inizio passo gara|ora qualifica|"
+                      r"niente (?:piu )?consigli|consigli (?:spenti|accesi|off|on)|cosa devo fare|cosa posso cambiare)\b")
+_COMANDO_VOLANTE = re.compile(r"\b(alza\w*|abbassa\w*|aumenta\w*|diminuisci\w*|metti|togli|cambia\w*)\b.*\b(tc|abs|mappa|ripartizione|bias|motore)\b")
+# il pilota descrive l'auto: lo gestisce l'ingegnere (sensazione per il setup), non e' un appunto
+_PROBLEMA = re.compile(r"\b(sotto\w*|sovra\w*|pattin\w*|blocc\w*|scivol\w*|instab\w*|nervos\w*|vibr\w*|rimbalz\w*|saltell\w*|surriscald\w*|"
+                       r"danneggi\w*|rott[oa]|foratur\w*|bucat\w*|(?:l auto|la macchina) (?:e|va|sembra)|il muso|il posteriore|l anteriore)\b")
+# un consiglio di guida a se stesso ha un gesto di guida e un «piu / meno / troppo / prima / dopo ...»
+_CONSIGLIO = re.compile(r"\b(piu|meno|troppo|tardi|presto|prima|dopo|evita\w*|aspett\w*|attenzione|occhio|mai|sempre|ricord\w*|largo|stretto|dolce|"
+                        r"piano|deciso|decisa|subito|solo)\b")
+_INTERROGATIVO = re.compile(r"\b(quanto|quanta|quanti|quante|quale|quali)\b")
+_CONVENEVOLI = re.compile(r"^(?:ok|okay|si|no|grazie(?: mille)?|va bene|ricevuto|capito|perfetto|ciao|bene|male|boh|ehm|uhm|ah|eh|prego|pronto|via|dai)$")
+
+
+def classifica(testo, codice=None, solo=False):
+    """(classe, testo) della frase detta in radio. Classi: «appunto» (sicuro), «dubbio» (forse una nota: si salva da confermare), «domanda», «comando»,
+    «problema» (l'auto descritta: va all'ingegnere), «niente». `codice` e' quello dato da Gemini («appunto», «dubbio», «libera» o una domanda fissa).
+    Il testo e' sempre quello detto da Otto, solo ripulito. `solo` (Silenzioso): bastano due parole per un dubbio."""
+    t = re.sub(r"\s+", " ", str(testo or "")).strip()
+    if not t:
+        return "niente", None
+    ap = riconosci(t)
+    if ap:
+        return "appunto", ap
+    if codice == CODICE:
+        ap = da_codice(t)
+        if ap:
+            return "appunto", ap
+    pul = _maiuscola(_pulisci(t))
+    n = risposte_radio.normalizza(t)
+    if codice in risposte_radio.SEGNALAZIONI:
+        return "problema", pul
+    if codice in risposte_radio.CODICI:
+        return "domanda", pul
+    if _COMANDO.search(n) or _COMANDO_VOLANTE.search(n):
+        return "comando", pul
+    cod_fisso = risposte_radio.capisci(t)
+    if cod_fisso or _e_domanda(t) or _INTERROGATIVO.search(n):
+        return ("problema" if cod_fisso in risposte_radio.SEGNALAZIONI else "domanda"), pul
+    if _PROBLEMA.search(n):
+        return "problema", pul
+    n_parole = _parole(n)
+    if _CONVENEVOLI.match(n) or n_parole < 2 or n_parole > MAX_PAROLE:
+        return "niente", None
+    if _GUIDA.search(n) and _CONSIGLIO.search(n) and n_parole >= 3:
+        return "appunto", pul
+    if codice == "dubbio" or n_parole >= (2 if solo else 3):
+        return "dubbio", pul
+    return "niente", None
+
+
+def da_salvare(testo, codice=None, solo=False):
+    """(testo, confermare) da salvare come appunto oppure None. Sicuro: confermare falso. In dubbio: confermare vero (Otto lo tiene o lo scarta a fine sessione).
+    Con `solo` (Silenzioso) tutto quello che non e' un comando chiaro diventa appunto, da confermare se non e' sicuro."""
+    classe, t = classifica(testo, codice, solo)
+    if classe == "appunto":
+        return t, False
+    if classe == "dubbio":
+        return t, True
+    if solo and classe in ("domanda", "problema") and t and 2 <= _parole(t) <= MAX_PAROLE:
+        return t, True
+    return None
+
+
 def curva_vicina(curve, pos, soglia=SOGLIA_CURVA):
     """Numero della curva (come sulla mappa, da 1) piu' vicina a `pos` (0..1) se entro `soglia` di giro, altrimenti None."""
     try:
@@ -124,7 +193,7 @@ def inizio_sessione(giri, auto, pista, ora, pausa):
 BLOCCO = [lambda st: None]
 
 
-def costruisci(testo, st, curve=None, ora=None, giri=None, pausa=3600, via="", tipo_sessione=None):
+def costruisci(testo, st, curve=None, ora=None, giri=None, pausa=3600, via="", tipo_sessione=None, confermare=False):
     """La voce da salvare, con quello che il gioco dice in questo momento. Un dato che manca resta None: non si inventa niente."""
     ora = time.time() if ora is None else ora
     st = st if isinstance(st, dict) else {}
@@ -134,7 +203,7 @@ def costruisci(testo, st, curve=None, ora=None, giri=None, pausa=3600, via="", t
          "gioco": st.get("gioco") if col else None, "auto": st.get("auto") if col else None, "nome_auto": st.get("nome_auto") if col else None,
          "pista": st.get("pista") if col else None, "nome_pista": st.get("nome_pista") if col else None,
          "sessione": st.get("sessione") if col else None, "tipo": tipo_sessione if col else None,
-         "sessione_id": None, "giro": None, "pos_norm": None, "curva": None, "blocco": None,
+         "confermare": bool(confermare), "sessione_id": None, "giro": None, "pos_norm": None, "curva": None, "blocco": None,
          "giro_corrente_ms": None, "ultimo_giro_ms": None}
     if not col:
         return v
@@ -198,6 +267,20 @@ class Appunti:
             del lista[:-MAX_APPUNTI]
             d["aggiornato"] = time.strftime("%Y-%m-%d %H:%M:%S")
             return voce if self._scrivi(d) else None
+
+    def decidi(self, ident, tieni):
+        """g03: a fine sessione Otto tiene («confermare» tolto) o scarta (la voce sparisce) un appunto da confermare. Ritorna vero se l'ha trovato."""
+        with _lock:
+            d = self._leggi()
+            lista = d["appunti"]
+            for i, x in enumerate(lista):
+                if x.get("id") == ident:
+                    if tieni:
+                        x["confermare"] = False
+                    else:
+                        del lista[i]
+                    return self._scrivi(d)
+            return False
 
     def elenco(self):
         with _lock:

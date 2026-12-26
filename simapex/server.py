@@ -2172,7 +2172,7 @@ def _stato_appunto():
     return dict(_lettore.stato())
 
 
-def radio_appunto(testo, st=None, via="", ora=None):
+def radio_appunto(testo, st=None, via="", ora=None, confermare=False):
     """Salva l'appunto detto a voce con il momento esatto (giro, punto del giro, curva piu' vicina entro il 5% di giro, tempi). Ritorna la voce salvata o None.
     Il testo di Otto va solo nei dati privati: nel registro radio e nel log non finisce."""
     st = st if st is not None else _stato_appunto()
@@ -2180,7 +2180,7 @@ def radio_appunto(testo, st=None, via="", ora=None):
         curve = _curve_pista(st.get("pista")) if st.get("collegato") else []
         sess = st.get("sessione")
         tipo = programma.tipo_da_numero(sess) if isinstance(sess, int) and not isinstance(sess, bool) else None
-        voce = appunti.costruisci(testo, st, curve, ora, giri=registro_stile().giri, pausa=sessioni_gioco.PAUSA_GIOCO_S, via=via, tipo_sessione=tipo)
+        voce = appunti.costruisci(testo, st, curve, ora, giri=registro_stile().giri, pausa=sessioni_gioco.PAUSA_GIOCO_S, via=via, tipo_sessione=tipo, confermare=confermare)
         return appunti_dati().aggiungi(voce)
     except Exception:
         scrivi_log("radio: appunto non salvato: " + traceback.format_exc().splitlines()[-1])
@@ -2323,19 +2323,16 @@ def _rete_viva():
         return False
 
 
-def _testo_appunto(codice, testo):
-    """g01: il testo dell'appunto se la frase detta lo e'. Prima le regole locali (prefisso «appunto:», «nota per me», «ricordami», consiglio a se stesso),
-    poi il codice «appunto» dato da Gemini; altrimenti None (mai inventato)."""
-    t = appunti.riconosci(testo)
-    if t is None and codice == appunti.CODICE:
-        t = appunti.da_codice(testo)
-    return t
+def _da_salvare(codice, testo, solo=False):
+    """g01b: (testo, da_confermare) se la frase detta e' un appunto, anche senza parola chiave; altrimenti None (mai inventato). Prima le regole locali
+    (prefisso, consiglio di guida), poi il codice dato da Gemini («appunto» sicuro, «dubbio» da confermare). Col Silenzioso tutto cio' che non e' un comando."""
+    return appunti.da_salvare(testo, codice, solo)
 
 
-def _appunto_tardi(testo_ap, st):
-    """Un appunto che arriva dopo il «Ripeti» (Gemini lento): si salva lo stesso, con lo stato di quando e' stato detto."""
-    voce = radio_appunto(testo_ap, st, via="gemini-tardi")
-    if voce is None:
+def _appunto_tardi(testo_ap, st, confermare=False):
+    """Un appunto che arriva dopo il «Ripeti» (Gemini lento): si salva lo stesso, con lo stato di quando e' stato detto. In dubbio resta zitto."""
+    voce = radio_appunto(testo_ap, st, via="gemini-tardi", confermare=confermare)
+    if voce is None or confermare:
         return
     if conferma_appunto() == "voce":
         _regia.proponi({"tipo": "appunto", "priorita": 2, "chiave": "appunto", "testo": appunti.CONFERMA_VOCE, "richiesto": True,
@@ -2347,9 +2344,9 @@ def _appunto_tardi(testo_ap, st):
 def _risposta_tardi(cod, testo, st=None):
     """d01: Gemini ha risposto dopo il «Ripeti, non ti ho sentito» ma entro 6 secondi: la risposta si dice lo stesso (via regia, come richiesta del pilota).
     Solo i codici fissi: una domanda libera dopo il «ripeti» non si rincorre. g01: un appunto invece si salva."""
-    ap = _testo_appunto(cod, testo)
+    ap = _da_salvare(cod, testo, silenzioso())
     if ap:
-        _appunto_tardi(ap, st if st is not None else dict(_lettore.stato()))
+        _appunto_tardi(ap[0], st if st is not None else dict(_lettore.stato()), ap[1])
         return
     if silenzioso():
         return
@@ -2429,10 +2426,15 @@ def radio_veloce(wav, info, ident, esito, solo=False):
             yield {"appunto_no": True}
         yield {"fine": {"box": None, "tipo": "blocco", "ms": ms}}
         return
-    ap = _testo_appunto(cod_g, testo) if testo else None
+    ap = _da_salvare(cod_g, testo, solo) if testo else None
+    if ap and ap[1] and not solo:                # g01b: in dubbio non si interrompe e non si chiede: si salva «da confermare» e si risponde come prima
+        radio_appunto(ap[0], st0, via=via, confermare=True)
+        if conferma_appunto() == "bip":
+            _radio.subito(lambda: _radio.suono("bip"))
+        ap = None
     if ap:                                       # g01: appunto a voce
         esito["fatto"] = True
-        voce_s = radio_appunto(ap, st0, via=via)
+        voce_s = radio_appunto(ap[0], st0, via=via, confermare=ap[1])
         modo = "bip" if solo else conferma_appunto()
         ms = int((time.time() - t0) * 1000)
         _registra_radio({"id": ident, "ora": voce["ora"], "tipo": "locale", "codice": appunti.CODICE, "via": via, "capito": "", "ms_totale": ms,
