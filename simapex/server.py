@@ -3227,6 +3227,8 @@ class Gestore(BaseHTTPRequestHandler):
             self._invia(200, json.dumps(livelli.per_schermo(cartella_dati()), separators=(",", ":")), "application/json")
         elif p in ("/api/cruscotto", "/api/m/cruscotto"):       # q21: il cruscotto scelto da Otto (una lettura di un piccolo file)
             self._invia(200, json.dumps(cruscotto.carica(cartella_dati())), "application/json")
+        elif p == "/api/vivo":       # i01: battito della pagina (anche ridotta a icona): una riga, niente lavoro
+            self._invia(200, "ok", "text/plain")
         elif p == "/api/rotazioni":       # q10: rotazione dei disegni dei circuiti, una per pista
             self._invia(200, json.dumps(rotazioni.leggi(cartella_dati()), ensure_ascii=False), "application/json")
         elif p == "/api/confronto/elenco":
@@ -4908,17 +4910,39 @@ def _invio_telefono():
                 scrivi_log("telefono: invio non riuscito (%s)" % e)
 
 
+def _gioco_attivo():
+    """i01: True se un gioco e' aperto (F1 25, ACC, LMU) o collegato: mai chiudere il programma in quel caso."""
+    try:
+        if gioco_aperto() or lmu_aperto():
+            return True
+    except Exception:
+        pass
+    try:
+        if _lettore.stato().get("collegato"):
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def _guardiano_passo(ora=None):
+    """True = e' ora di chiudere: nessuna richiesta dalla pagina da 45 secondi e nessun gioco aperto o collegato."""
+    ora = ora or time.time()
+    if ora - _ultima_richiesta[0] <= 45:
+        return False
+    if _gioco_attivo():    # col gioco aperto la finestra puo' essere ridotta a icona e rallentata: non chiudere
+        _ultima_richiesta[0] = ora - 30
+        return False
+    return True
+
+
 def _guardiano():
-    # se il browser viene chiuso e non arrivano più richieste, il programma si chiude da solo
+    # se il browser viene chiuso e non arrivano piu richieste, il programma si chiude da solo
     while not _fermati.is_set():
         time.sleep(2)
-        if time.time() - _ultima_richiesta[0] > 45:
-            try:
-                if gioco_aperto():  # col gioco aperto la finestra può essere nascosta e rallentata: non chiudere
-                    _ultima_richiesta[0] = time.time() - 30
-                    continue
-            except Exception:
-                pass
+        if _guardiano_passo():
+            if not invio.aspetta_invii(60):
+                scrivi_log("chiusura: invii ancora in corso dopo 60 secondi")
             _fermati.set()
 
 

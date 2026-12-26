@@ -15,6 +15,34 @@ TEMPO_MAX = 20
 # e GitHub rispondeva 409 (visto nel registro del 27/11), perdendo i dati
 _LOCK = threading.Lock()
 TENTATIVI = 3
+_in_corso = [0]
+_in_corso_lock = threading.Lock()
+
+
+def invii_in_corso():
+    """i01: quanti invii a GitHub stanno andando adesso (il programma non si chiude finche' non finiscono)."""
+    return _in_corso[0]
+
+
+def aspetta_invii(max_s=60, ferma=None):
+    """Aspetta (al massimo max_s secondi) che finiscano gli invii in corso. True = non ce ne sono piu'."""
+    fine = time.time() + max_s
+    while _in_corso[0] > 0 and time.time() < fine:
+        time.sleep(0.2)
+    return _in_corso[0] == 0
+
+
+def _conta(f):
+    def avvolta(*a, **k):
+        with _in_corso_lock:
+            _in_corso[0] += 1
+        try:
+            return f(*a, **k)
+        finally:
+            with _in_corso_lock:
+                _in_corso[0] -= 1
+    avvolta.__name__, avvolta.__doc__ = f.__name__, f.__doc__
+    return avvolta
 
 
 def base_api():
@@ -41,6 +69,7 @@ def _richiesta(metodo, url, token=None, corpo=None):
         raise RuntimeError("nessuna connessione a internet o GitHub non raggiungibile.")
 
 
+@_conta
 def carica_file(repo, token, percorso, testo, messaggio, ramo=None):
     """Scrive un file nel deposito. Se GitHub risponde 409/422 (il file è cambiato nel frattempo) rilegge e riprova."""
     with _LOCK:
@@ -79,6 +108,7 @@ def _carica_una_volta(repo, token, percorso, testo, messaggio, ultimo=True, ramo
     raise RuntimeError("GitHub ha risposto con l'errore %s." % codice)
 
 
+@_conta
 def crea_file(repo, token, percorso, testo, messaggio):
     """Crea un file SOLO se non c'e ancora (vince chi arriva prima: serve alle risposte date da PC e telefono).
     True = creato ora; False = c'era gia (qualcun altro ha risposto prima)."""
@@ -138,6 +168,7 @@ def leggi_file(repo, token, percorso):
     return None
 
 
+@_conta
 def elimina_file(repo, token, percorso):
     """Cancella un file del deposito dati (usato solo per le richieste gia' lette, es. gare condivise dal telefono). True se cancellato o gia' assente."""
     url = "%s/repos/%s/contents/%s" % (base_api(), repo, percorso)

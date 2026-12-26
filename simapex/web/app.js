@@ -981,7 +981,7 @@ if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catc
 
 costruisciGomme();applicaGioco();
 giro();giroSetup();controllaAgg();
-setInterval(giro,200);setInterval(giroMappe,2000);setInterval(giroSetup,5000);setInterval(controllaAgg,3600000);
+setInterval(()=>{fetch('/api/vivo').catch(()=>{})},20000);setInterval(giro,200);setInterval(giroMappe,2000);setInterval(giroSetup,5000);setInterval(controllaAgg,3600000);
 setInterval(()=>{if(schermo==="sessioni")giroSessioni();if(schermo==="setup")giroQuaderno();aggiornaClaudeSt();aggiornaMotore()},5000);
 
 // Telecomando a tastiera (frecce, Invio, Cancella; si accende con Bloc Maiusc): contorno arancione che si muove come col mouse
