@@ -4,7 +4,7 @@
 const SGS={lista:[],aperta:null,det:null};
 const sgT=ms=>{const t=ms/1000,m=Math.floor(t/60);return m+":"+(t-m*60).toFixed(3).padStart(6,"0")};
 const sgS=ms=>(ms/1000).toFixed(3).replace(".",",");
-const sgData=ts=>ts?new Date(ts*1000).toLocaleDateString("it-IT",{weekday:"short",day:"2-digit",month:"2-digit"}):"";
+const sgData=ts=>ts?new Date(ts*1000).toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit",year:"2-digit"}):"";
 const sgOra=ts=>ts?new Date(ts*1000).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}):"";
 const sgNome=s=>s&&s.nome_auto?String(s.nome_auto):bello(s.auto);
 const SG_TIPI={0:"Prove",1:"Qualifica",2:"Gara"};

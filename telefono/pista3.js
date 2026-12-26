@@ -171,9 +171,9 @@ let st=document.getElementById("p3css");if(!st){st=document.createElement("style
 
 /* f01: sessioni salvate. Una sessione = i giri con lo stesso «s» nel file di quell'auto e pista. Stessi giri e stessi tempi di Tempi. */
 const tt=ms=>{ms=Math.round(ms);return Math.floor(ms/60000)+":"+String(Math.floor(ms%60000/1000)).padStart(2,"0")+"."+String(ms%1000).padStart(3,"0")};
-const GG=["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"];
+const P2=n=>String(n).padStart(2,"0");
 function giornoDi(ts){const d=new Date(ts*1000),o=new Date(),g=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(),n=Math.round((g(o)-g(d))/864e5);
- return n<=0?"oggi":n===1?"ieri":n<7?GG[d.getDay()]:d.getDate()+"/"+(d.getMonth()+1)}
+ return P2(d.getDate())+"/"+P2(d.getMonth()+1)+"/"+P2(d.getFullYear()%100)}
 const oraDi=ts=>{const d=new Date(ts*1000);return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
 const tipoBreve=t=>t==="prove libere"?"prove":String(t||"");
 const nomeAuto=(a,bello)=>{const n=bello?bello(a):String(a||"");return/^\d+$/.test(n)?"F1 "+n:n};

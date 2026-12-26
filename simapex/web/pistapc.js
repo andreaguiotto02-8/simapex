@@ -7,7 +7,7 @@ const ppTP=ms=>{ms=Math.round(ms);return Math.floor(ms/60000)+":"+String(Math.fl
 const ppTS=ms=>{ms=Math.round(ms);return ms>=60000?ppTP(ms):Math.floor(ms/1000)+"."+String(ms%1000).padStart(3,"0")};
 const ppDP=ms=>(ms>=0?"+":"-")+(Math.abs(ms)/1000).toFixed(3);
 function ppGiorno(ts){const d=new Date(ts*1000),o=new Date(),g=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(),n=Math.round((g(o)-g(d))/864e5);
- return n<=0?"oggi":n===1?"ieri":n<7?["domenica","lunedì","martedì","mercoledì","giovedì","venerdì","sabato"][d.getDay()]:d.getDate()+"/"+(d.getMonth()+1)}
+ return [d.getDate(),d.getMonth()+1,d.getFullYear()%100].map(x=>String(x).padStart(2,"0")).join("/")+" "+String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")}
 const ppBello=s=>(typeof ConfrontoSX!=="undefined"?ConfrontoSX.bello(s):String(s||""));
 function ppCalcola(dati,riga,sez,sel){
  const tutti=(dati.giri||[]).slice().sort((a,b)=>a.ts-b.ts),ult0=tutti[tutti.length-1];if(!ult0)return null;
