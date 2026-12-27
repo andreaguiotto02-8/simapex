@@ -5,27 +5,30 @@ Prima ogni avviso lo decideva la finestra (web/app.js, ~37 punti), che dietro al
 Ora la finestra PROPONE (POST /api/radio-evento) e dice solo quello che il programma le rimanda (campo «radio_regia» di /api/stato).
 La regia gira leggera: usa solo lo stato che il programma legge già (freno, sterzo, velocità, giri), niente letture in più dal gioco, niente IA.
 
-Evento = {tipo, priorita, testo (max 12 parole), chiave, valore}.
-Priorità: 1 bandiere/danni/penalità · 2 benzina critica e «box adesso» · 3 tempi sessione · 4 distacchi in gara · 5 tempo del giro · 6 consigli di guida.
+Evento = {tipo, priorita, testo (max 8 parole), chiave, valore}. COSA dire da soli lo decide radio_auto (k03); qui si decide solo QUANDO.
+Priorità: 1 bandiere/penalità/track limits · 2 benzina e box · 3 minuti e ultimo giro · 4 distacchi in gara · 5 giro migliore.
 
-Regole fisse:
-- al massimo UN avviso per giro (eccezione: priorità 1);
-- mai mentre frena (freno > 5%), sterza forte o è in curva: l'avviso aspetta il prossimo rettilineo o scade (priorità 1 «subito», es. spotter, passa);
+Regole fisse (k03, 27/12/2026):
+- al massimo UN avviso per giro (eccezione: priorità 1, le bandiere);
+- solo sui rettilinei: velocità alta (da 100 km/h), sterzo quasi dritto, mai mentre frena e mai poco prima di una staccata; da fermo o ai box
+  gli avvisi spontanei non si dicono (si dicono solo le risposte a Otto e le sue richieste); l'avviso aspetta il rettilineo o scade (priorità 1 «subito», es. spotter, passa);
 - la stessa chiave non si ripete finché il dato (valore) non cambia;
 - un avviso più vecchio di 20 secondi si butta;
-- testi al massimo 12 parole.
-Livelli: MUTO (solo priorità 1, e la 2 solo se la benzina finisce prima della fine), ESSENZIALE (predefinito: priorità 1-4, e il tempo del giro solo se è il migliore),
-COACH (tutto, consigli compresi ma solo quelli del focus del coach (t01), sempre max 1 per giro). Le risposte alle domande del pilota NON passano da qui."""
+- testi spontanei al massimo 8 parole.
+Livelli: MUTO (solo priorità 1, e la 2 solo se la benzina finisce prima della fine), ESSENZIALE e COACH (uguali: tutto quello che radio_auto propone; nessun consiglio di guida).
+Le risposte alle domande del pilota NON passano da qui."""
 import re
 import threading
 import time
 
 LIVELLI = ("muto", "essenziale", "coach")
 PREDEFINITO = "essenziale"
-MAX_PAROLE = 12
+MAX_PAROLE = 8             # k03: una frase corta
+MAX_PAROLE_RICHIESTA = 12  # le risposte a Otto e le conferme possono essere un po' più lunghe
 SCADE_S = 20.0            # un avviso più vecchio si butta
 FRENO_MAX = 0.05          # sopra questo freno non si parla
-STERZO_MAX = 0.12         # sopra questo sterzo (valore assoluto) è curva
+STERZO_MAX = 0.06         # sopra questo sterzo (valore assoluto) non è un rettilineo (k03: era 0,12)
+RETTILINEO_KMH = 100.0    # k03: un avviso spontaneo solo a velocità alta
 DRITTO_S = 1.0            # rettilineo da almeno un secondo
 STACCATA_S = 3.0          # una staccata tra meno di 3 secondi: aspetta
 PAUSA_S = 6.0             # tra due avvisi (salvo priorità 1)
@@ -40,6 +43,14 @@ DA_TUTOR = {"meno": "essenziale", "minima": "essenziale", "normale": "essenziale
 # parole a voce
 PAROLE_LIVELLO = {"muto": "Ok, muto. Ti dico solo le cose di sicurezza.", "essenziale": "Ok, essenziale. Solo le cose importanti.",
                   "coach": "Ok, coach. Ti parlo di più, al massimo una frase per giro."}
+
+
+DALLA_FINESTRA = re.compile(r"^(spot|spotl|promessa)$")
+
+
+def dalla_finestra_ok(ev):
+    """k03: la finestra può proporre solo lo spotter (macchina di fianco) e le promesse fatte a voce («ti avviso quando...»)."""
+    return isinstance(ev, dict) and bool(DALLA_FINESTRA.match(str(ev.get("chiave") or "")))
 
 
 def livello_valido(x):
@@ -79,7 +90,6 @@ class Regia:
         self._sess_prev = None          # d01: sessione e benzina dell'ultimo tick (per riconoscere cambio sessione e rifornimento)
         self._carb_prev = None
         self.osserva = None             # y01: funzione (tipo, dati) per il controllo delle prove; non decide niente
-        self.focus_tipi = None          # t01: tipi di consiglio del focus del coach (None = nessun focus impostato)
 
     # ---- livello ----
     def imposta_livello(self, livello):
@@ -105,21 +115,13 @@ class Regia:
         """Mappa i vecchi livelli: «parla meno» e normale = essenziale, «parla di più» = coach."""
         return self.imposta_livello(DA_TUTOR.get(livello_tutor))
 
-    def imposta_focus(self, tipi):
-        """t01: i consigli di guida (priorità 6) parlano solo del focus del coach. `tipi` = lista di tipi, oppure None per toglierlo."""
-        self.focus_tipi = None if tipi is None else {str(t) for t in tipi}
-
     def _passa_livello(self, e):
         p = e["priorita"]
         if e.get("richiesto"):
             return True
         if self.livello == "muto":
             return p == 1 or (p == 2 and bool(e.get("ko")))
-        if self.livello == "essenziale":
-            return p <= 4 or (p == 5 and bool(e.get("migliore")))
-        if p == 6 and self.focus_tipi is not None:      # t01: a livello Coach i consigli di guida solo se parlano del focus
-            return e["tipo"] in self.focus_tipi
-        return True
+        return p <= 4 or (p == 5 and bool(e.get("migliore")))      # k03: niente più consigli di guida (priorità 6); il tempo del giro solo se è un migliore vero
 
     def _scarta(self, motivo):
         self.n_scartati += 1
@@ -137,7 +139,7 @@ class Regia:
         testo = re.sub(r"\s+", " ", str(ev.get("testo") or "")).strip()
         if not testo:
             return False
-        e = {"tipo": str(ev.get("tipo") or "avviso")[:30], "priorita": min(6, max(1, p)), "testo": accorcia(testo),
+        e = {"tipo": str(ev.get("tipo") or "avviso")[:30], "priorita": min(6, max(1, p)), "testo": accorcia(testo, MAX_PAROLE_RICHIESTA if ev.get("richiesto") else MAX_PAROLE),
              "chiave": str(ev.get("chiave") or ev.get("tipo") or testo)[:40], "valore": ev.get("valore", None),
              "subito": bool(ev.get("subito")), "richiesto": bool(ev.get("richiesto")), "ko": bool(ev.get("ko")),
              "migliore": bool(ev.get("migliore")), "t": t}
@@ -164,11 +166,13 @@ class Regia:
         return True
 
     # ---- il momento giusto ----
-    def _libero(self, st, t):
-        """Vero se si può parlare: fermo, ai box, oppure rettilineo (niente freno, sterzo dritto, nessuna staccata tra pochissimo)."""
-        if st.get("in_box") or (st.get("velocita") or 0) < 25:
+    def _libero(self, st, t, richiesto=False):
+        """Vero se si può parlare. Spontaneo: solo rettilineo vero (velocità alta, sterzo quasi dritto, niente freno, nessuna staccata tra pochissimo, da almeno un secondo).
+        Richiesto da Otto (risposta, conferma): anche da fermo o ai box."""
+        fermo = bool(st.get("in_box")) or (st.get("velocita") or 0) < 25
+        if fermo:
             self.dritto_da = None
-            return True
+            return bool(richiesto)
         if (st.get("freno") or 0) > FRENO_MAX or abs(st.get("sterzo") or 0) >= STERZO_MAX:
             self.dritto_da = None
             return False
@@ -180,6 +184,8 @@ class Regia:
                 return False
         if self.dritto_da is None:
             self.dritto_da = t
+        if (st.get("velocita") or 0) < RETTILINEO_KMH and not richiesto:
+            return False
         return t - self.dritto_da >= DRITTO_S
 
     def _chiave_giro(self, st):
@@ -217,6 +223,7 @@ class Regia:
                 self._scarta("scaduto")
             self._guardia_benzina(st, t)
             libero = self._libero(st, t)          # sempre, così «da quanto è dritto» è vero anche quando la coda era vuota
+            libero_r = self._libero(st, t, True)
             if not self.coda or self._silenzioso():
                 return None
             gk = self._chiave_giro(st)
@@ -225,7 +232,7 @@ class Regia:
                     continue                                        # un solo avviso per giro
                 if e["priorita"] > 1 and not e["richiesto"] and t - self.ultimo_t < PAUSA_S:
                     continue
-                if not (libero or (e["priorita"] == 1 and e["subito"])):
+                if not ((libero_r if e["richiesto"] else libero) or (e["priorita"] == 1 and e["subito"])):
                     continue                                        # aspetta il rettilineo (o scade)
                 self.coda.remove(e)
                 ev = self._dici(e, gk, t)

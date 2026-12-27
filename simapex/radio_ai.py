@@ -15,7 +15,8 @@ from urllib.parse import urlsplit
 # in ordine: il più veloce che capisce bene (misure del 05/12/2026), poi i ripieghi se Google è occupato
 MODELLI = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite"]      # 08/12: il 3.1 anche 20 s
 TEMPO_MAX = 7          # secondi senza dati: oltre si prova il modello dopo
-TEMPO_TOTALE = 20      # oltre questo non si insiste (14/12: con 12 s una rete incerta bastava a far fallire tutto)
+TEMPO_TOTALE = 4.0     # k03: una domanda libera aspetta l'IA al massimo 4 secondi, poi «Non ho il dato» (prima 20 s: in pista non serve a nessuno)
+NON_HO_IL_DATO = "Non ho il dato."
 ATTESA_RISERVA = 2.5   # niente risposta dopo tanti secondi: parte anche il modello di riserva e vince il primo
 GIRI_MAX = 3           # se tutti i modelli falliscono prima di dire qualcosa, altri giri completi (collegamenti nuovi, pausa crescente)
 PAUSA_GIRO = 0.6
@@ -113,8 +114,8 @@ def contesto(stato, fatti=(), setup=(), turni=(), regole=(), ora=None):
         v = d.get(k) or d.get({"nome_auto": "auto", "nome_pista": "pista"}.get(k, k))
         if v not in (None, ""):
             testa.append("%s %s" % (n, v))
-    if d.get("sessione") in (0, 1, 2):
-        testa.append("sessione %s" % ("prove libere", "qualifica", "gara")[d["sessione"]])
+    if d.get("sessione") in (0, 1, 2, 3):
+        testa.append("sessione %s" % ("prove libere", "qualifica", "gara", "giro lanciato")[d["sessione"]])
     r.append("SCHEDA: " + ", ".join(testa))
     r.append("ORA DI CASA: " + time.strftime("%H:%M"))
     r += righe_utili(list(fatti) + list(setup), in_pista)

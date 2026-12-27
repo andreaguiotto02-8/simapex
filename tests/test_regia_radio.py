@@ -73,10 +73,30 @@ class Momento(unittest.TestCase):
         self.assertEqual(r.stato()["in_coda"], 0)
         self.assertGreaterEqual(r.motivi.get("scaduto", 0), 1)
 
-    def test_fermo_o_ai_box_parla_subito(self):
+    def test_k03_da_fermo_o_ai_box_gli_avvisi_spontanei_tacciono(self):
         r = regia()
         r.proponi(ev(), 100.0)
+        self.assertIsNone(r.tick({"velocita": 0, "freno": 0.0, "in_box": True, "giri_completati": 1}, 100.0))
+        self.assertIsNone(r.tick({"velocita": 0, "freno": 0.0, "giri_completati": 1}, 101.0))
+
+    def test_k03_la_risposta_a_otto_parla_anche_da_fermo(self):
+        r = regia()
+        r.proponi(ev(4, "risposta", "Gomme a 80 gradi.", richiesto=True), 100.0)
         self.assertIsNotNone(r.tick({"velocita": 0, "freno": 0.9, "in_box": True, "giri_completati": 1}, 100.0))
+
+    def test_k03_rettilineo_solo_a_velocita_alta(self):
+        r = regia()
+        r.proponi(ev(), 100.0)
+        for i in range(6):
+            self.assertIsNone(r.tick(dict(RETT, velocita=60), 100.0 + i * 0.4))      # sterzo dritto ma lento: non è un rettilineo
+        self.assertIsNotNone(dice(r, dict(RETT, velocita=100), 103.0))
+
+    def test_k03_sterzo_quasi_dritto(self):
+        r = regia()
+        r.proponi(ev(), 100.0)
+        for i in range(6):
+            self.assertIsNone(r.tick(dict(RETT, sterzo=0.08), 100.0 + i * 0.4))
+        self.assertIsNotNone(dice(r, dict(RETT, sterzo=0.05), 103.0))
 
     def test_bandiera_subito_anche_in_curva(self):
         r = regia()
@@ -109,7 +129,7 @@ class UnoPerGiro(unittest.TestCase):
 
     def test_vince_la_priorita_piu_alta(self):
         r = regia()
-        r.proponi(ev(6, "c", "Frena più tardi."), 100.0)
+        r.proponi(ev(4, "c", "Frena più tardi."), 100.0)
         r.proponi(ev(2, "carb2", "Benzina per un giro: box adesso.", ko=True), 100.0)
         self.assertEqual(dice(r, RETT, 100.0)["chiave"], "carb2")
 
@@ -138,13 +158,21 @@ class Ripetizioni(unittest.TestCase):
 
 
 class Testi(unittest.TestCase):
-    def test_massimo_12_parole(self):
+    def test_massimo_8_parole_da_soli(self):
         t = "Gomme al 80 per cento a fine gara: apri il gas più piano nelle uscite lente e frena meno forte sul finale"
         r = regia()
         r.proponi(ev(4, "k", t), 100.0)
         e = dice(r, RETT, 100.0)
+        self.assertLessEqual(len(e["testo"].split()), 8)
+        self.assertLessEqual(len(R.accorcia(t, 12).split()), 12)
+
+    def test_risposta_a_otto_fino_a_12_parole(self):
+        t = "Gomme a 80 gradi davanti e 85 dietro, pressioni giuste, usura bassa, tutto in ordine per ora"
+        r = regia()
+        r.proponi(ev(4, "r", t, richiesto=True), 100.0)
+        e = dice(r, RETT, 100.0)
+        self.assertGreater(len(e["testo"].split()), 8)
         self.assertLessEqual(len(e["testo"].split()), 12)
-        self.assertLessEqual(len(R.accorcia(t).split()), 12)
 
     def test_testo_corto_resta_uguale(self):
         self.assertEqual(R.accorcia("Bandiera gialla: rallenta."), "Bandiera gialla: rallenta.")
@@ -167,8 +195,9 @@ class Livelli(unittest.TestCase):
     def test_essenziale_tempo_giro_solo_se_migliore(self):
         self.assertEqual(self._esiti("essenziale", migliore=True), [True, True, True, True, True, False])
 
-    def test_coach_tutto(self):
-        self.assertEqual(self._esiti("coach"), [True] * 6)
+    def test_k03_coach_come_essenziale_e_senza_consigli_di_guida(self):
+        self.assertEqual(self._esiti("coach"), self._esiti("essenziale"))
+        self.assertEqual(self._esiti("coach")[5], False)      # priorità 6 = consigli di guida: non esistono più
 
     def test_predefinito_essenziale(self):
         self.assertEqual(R.Regia().livello, "essenziale")
@@ -188,7 +217,7 @@ class Livelli(unittest.TestCase):
 
     def test_passare_a_muto_svuota_la_coda(self):
         r = regia("coach")
-        r.proponi(ev(6, "c", "Frena più tardi."), 100.0)
+        r.proponi(ev(4, "c", "Frena più tardi."), 100.0)
         r.imposta_livello("muto")
         self.assertIsNone(dice(r, RETT, 100.0))
 
