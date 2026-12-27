@@ -88,12 +88,11 @@ class TestBenzina(unittest.TestCase):
         r.tick(st(sessione=2, freno=0.5), 101.0)
         self.assertEqual(len(r.coda), 1)
 
-    def test_la_finestra_azzera_e_non_parla_da_ferma(self):
+    def test_la_finestra_non_dice_piu_la_benzina(self):
+        """k03: gli avvisi benzina li decide il programma (radio_auto + regia, con la guardia sopra); la finestra non propone più niente da sola."""
         js = leggi("simapex", "web", "app.js")
-        self.assertIn("ING.cbPrev", js)
-        self.assertIn("const benzinaOk=(u.velocita||0)>=25", js)
-        self.assertRegex(js, r"cb>ING\.cbPrev\+0\.5\)\{delete ING\.vv\.carb1;delete ING\.vv\.carb2")
-        self.assertIn("&&benzinaOk&&", js)
+        self.assertNotIn('parla("carb1"', js)
+        self.assertNotIn('parla("carb2"', js)
 
 
 # ---------- 2. run: ripartono da Run 1, mai annunciati nei menu ----------

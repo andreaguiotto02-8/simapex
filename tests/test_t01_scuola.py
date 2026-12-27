@@ -124,22 +124,12 @@ class TestFocusNelFoglioDebriefRadio(unittest.TestCase):
         d = debriefing.costruisci(g, [], [0.1], [], [])
         self.assertNotIn("Focus del coach", d["voce"])
 
-    def test_radio_coach_parla_solo_del_focus(self):
-        r = regia_radio.Regia(livello="coach")
-        self.assertTrue(r.proponi({"tipo": "presto", "priorita": 6, "testo": "Frena piu' tardi"}, ora=1))          # senza focus: come prima
-        r = regia_radio.Regia(livello="coach")
-        r.imposta_focus(["blocco"])
-        self.assertTrue(r.proponi({"tipo": "blocco", "priorita": 6, "testo": "Premi meno sul finale"}, ora=1))
-        self.assertFalse(r.proponi({"tipo": "gas", "priorita": 6, "testo": "Apri il gas piu' tardi"}, ora=2))
-        self.assertTrue(r.proponi({"tipo": "carb", "priorita": 2, "testo": "Benzina poca", "ko": True}, ora=3))      # la sicurezza passa sempre
-        r.imposta_focus([])
-        self.assertFalse(r.proponi({"tipo": "blocco", "priorita": 6, "testo": "x y"}, ora=4))                       # gradino 1: nessun consiglio di guida
-
-    def test_radio_essenziale_e_muto_come_prima(self):
-        for liv in ("essenziale", "muto"):
+    def test_k03_nessun_consiglio_di_guida_alla_radio(self):
+        """k03: niente più consigli di guida a voce in pista (prima solo quelli del focus): la priorità 6 non passa mai, a nessun livello."""
+        for liv in ("essenziale", "muto", "coach"):
             r = regia_radio.Regia(livello=liv)
-            r.imposta_focus(["blocco"])
             self.assertFalse(r.proponi({"tipo": "blocco", "priorita": 6, "testo": "Premi meno"}, ora=1))
+        self.assertFalse(hasattr(regia_radio.Regia(), "imposta_focus"))
 
 
 if __name__ == "__main__":

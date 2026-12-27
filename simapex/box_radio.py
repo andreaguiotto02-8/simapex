@@ -88,12 +88,16 @@ def _perdita_ok(consiglio, ultimo_ms, validi):
     return perdita_credibile(consiglio.get("perdita_ms"), dist)
 
 
-def scheda(d, giri=(), consiglio=None, tratti=20):
-    """Righe di fatti per l'ingegnere. Se un dato non c'è lo dice, così non viene inventato."""
-    d = d or {}
-    if not d.get("collegato"):
-        return ["DATI DAL GIOCO: nessuno (gioco non collegato)."]
-    r = []
+def lista_danni(danni):
+    """k03: i danni sono una lista di 5 numeri (ACC) oppure un insieme con «ammaccature» (LMU). Qualsiasi altra cosa = nessun dato. Mai un errore."""
+    if isinstance(danni, dict):
+        danni = danni.get("ammaccature")
+    if not isinstance(danni, (list, tuple)):
+        return None
+    return [x if isinstance(x, (int, float)) and not isinstance(x, bool) else 0 for x in list(danni)[:5]]
+
+
+def _sez_gomme(d, r, ctx):
     _, temp = stato_gomme(d)
     pres = stato_pressioni(d)
     g = [x for x in (temp, "pressioni " + pres if pres else None) if x]
@@ -103,6 +107,9 @@ def scheda(d, giri=(), consiglio=None, tratti=20):
     if d.get("mescola"):
         g.append("mescola %s" % d["mescola"])
     r.append("GOMME: " + ("; ".join(g) if g else "nessun dato"))
+
+
+def _sez_benzina(d, r, ctx):
     carb, cons = d.get("carburante"), d.get("consumo_giro") or d.get("consumo_gioco")
     unita = "kg" if d.get("gioco") == "F1 25" else "litri"
     if carb is not None:
@@ -126,6 +133,10 @@ def scheda(d, giri=(), consiglio=None, tratti=20):
         r.append("SOSTA (se chiede quanto mettere o se cambiare le gomme, dillo così): " + _rr.testo_sosta(d))
     except Exception:
         pass
+
+
+def _sez_tempi(d, r, ctx):
+    giri, consiglio, tratti = ctx
     buoni = [x for x in giri if x.get("tempo_ms")]
     validi = [x["tempo_ms"] for x in buoni if x.get("valido", True)]
     if buoni:
@@ -143,6 +154,9 @@ def scheda(d, giri=(), consiglio=None, tratti=20):
         r.append("DOVE PERDE (ultimo giro contro il migliore): " + _dove(consiglio, tratti))
     else:
         r.append("DOVE PERDE: non ancora misurabile (servono giri completi). Non conosci nomi né forma delle curve.")
+
+
+def _sez_avversari(d, r, ctx):
     a = []
     if d.get("posizione"):
         a.append("posizione %d" % d["posizione"])
@@ -159,16 +173,18 @@ def scheda(d, giri=(), consiglio=None, tratti=20):
         if d.get(k):
             a.append("%s %s" % (n, d[k]))
     r.append("AVVERSARI E GARA: " + ", ".join(a))
-    danni = d.get("danni")
     if d.get("danni_f1") is not None:
-        colpiti = ["%s %d%%" % (n, x) for n, x in d["danni_f1"].items() if x > 0]
+        colpiti = ["%s %d%%" % (n, x) for n, x in d["danni_f1"].items() if isinstance(x, (int, float)) and x > 0]
         r.append("DANNI: " + (", ".join(colpiti) if colpiti else "il gioco non segna danni alla carrozzeria"))
-    elif danni:
-        colpiti = [DANNI[i] for i, x in enumerate(danni[:5]) if x > 0.5]
+    elif lista_danni(d.get("danni")) is not None:
+        colpiti = [DANNI[i] for i, x in enumerate(lista_danni(d.get("danni"))) if x > 0.5]
         r.append("DANNI: " + ("il gioco segna danni %s" % ", ".join(colpiti) if colpiti else
                              "il gioco non segna danni alla carrozzeria (sospensioni non le leggi)"))
     else:
         r.append("DANNI: non li leggi in questo gioco")
+
+
+def _sez_volante(d, r, ctx):
     v = []
     for k, n in (("tc", "TC"), ("abs_livello", "ABS"), ("mappa_motore", "mappa motore"), ("ripartizione_freno", "ripartizione freno davanti %")):
         if d.get(k) is not None:
@@ -181,6 +197,25 @@ def scheda(d, giri=(), consiglio=None, tratti=20):
             m.append("%s %s" % (n, d[k]))
     if m:
         r.append("METEO: " + ", ".join(m))
+
+
+SEZIONI = (("GOMME", _sez_gomme), ("BENZINA", _sez_benzina), ("TEMPI", _sez_tempi), ("AVVERSARI E GARA", _sez_avversari), ("VOLANTE", _sez_volante))
+
+
+def scheda(d, giri=(), consiglio=None, tratti=20):
+    """Righe di fatti per l'ingegnere. Se un dato non c'è lo dice, così non viene inventato.
+    k03: ogni gruppo di righe sta per conto suo: un dato mancante o strano toglie solo quel gruppo («dato non leggibile»), mai l'intera risposta."""
+    d = d or {}
+    if not d.get("collegato"):
+        return ["DATI DAL GIOCO: nessuno (gioco non collegato)."]
+    r = []
+    for nome, f in SEZIONI:
+        parziale = []
+        try:
+            f(d, parziale, (list(giri or ()), consiglio, tratti))
+            r += parziale
+        except Exception:
+            r.append("%s: dato non leggibile adesso (non inventare)." % nome)
     return r
 
 

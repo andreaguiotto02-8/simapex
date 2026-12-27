@@ -430,3 +430,12 @@ Metodo: scaricata la mappa FIA (PDF), disegnata a mano dalle sue linee, numeri d
 | Misano, Laguna Seca | nessuna mappa ufficiale con tutti i numeri trovata | no |
 | Baku | nessuna fonte, nessun disegno nei dati | no |
 Limiti: il numero delle curve lente a runtime deve restare uguale (Imola 7, Spa 8, Portimao 8) o torna «non ufficiale»; il giro di Imola e Spa ufficiale va provato con una sessione vera. Prove: `tests/test_g01c_curve_ufficiali.py` (+1), 1180 test verdi. Strumenti: `.lavoro/g05_render.py`, `g05_segs.py`, `g05_corr.py`.
+
+## k03 - radio dell'ingegnere rifatta (27/12, ramo giri-1-4-1, NON pubblicata, pezzo 1 di 2 di Simapex 1.5.0)
+- Nuovo `simapex/radio_auto.py`: decide COSA dire da soli, solo da dati veri: benzina (a 5 e 2 giri dalla fine, o se non arrivi), bandiere, safety car, penalità e track limits vicini, distacchi davanti/dietro SOLO in gara (cambio > 0,5 s o ogni 3 giri), giro migliore VERO (mai uscita/rientro, mai il primo, mai > 102% del migliore), finestra box, ultimi 5 e 2 minuti, ultimo giro. Prove libere quasi muta (benzina e bandiere); qualifica = giro migliore + minuti; gara = tutto.
+- `regia_radio.py`: testi spontanei max 8 parole (le risposte a Otto fino a 12), un avviso per giro (bandiere escluse), solo sui rettilinei veri (da 100 km/h, sterzo < 0,06, niente freno), mai da fermo o ai box. Livello Coach = Essenziale (niente più consigli di guida, via la priorità 6 e il focus).
+- Tolto: riassunti di run a voce, complimenti/giro a ogni giro, consigli di guida a voce, appunti letti ai box (si SALVANO soltanto), tempi sessione a voce, avvisi gomme/pressioni/ERS/meteo/«Ultimo giro»/«Gara finita» dalla finestra. La finestra può proporre alla regia solo spotter e promesse fatte a voce.
+- Risposte: le domande fisse restano locali (senza IA, millisecondi). IA solo per domande libere, massimo 4 s (`radio_ai.TEMPO_TOTALE`), poi «Non ho il dato.»
+- Corretto il KeyError dei danni (LMU li dà come insieme con «ammaccature»): `box_radio.lista_danni`; la scheda e il contesto della radio ora sono a pezzi indipendenti: un dato mancante toglie solo il suo pezzo.
+- Non toccato: spotter (macchina di fianco), come si salvano/contano i giri, versione (resta 1.4.2 fino all'uscita).
+- Da provare con LMU vero: quante frasi in una gara (obiettivo: poche, tutte utili) e se le soglie (5/2 giri, 0,5 s, 100 km/h) vanno bene a Otto.

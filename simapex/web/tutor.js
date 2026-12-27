@@ -174,17 +174,12 @@ g.parla=function(chiave,testo,cool,grave){
 function sincronizzaSessione(){try{if(ING.sess!==TUT.sessKey){TUT.sessKey=ING.sess;TUT.vietate.clear();TUT.brevita=0}}catch(e){}}
 setInterval(sincronizzaSessione,700);
 
-/* ---- «più»: il consiglio del giro anche a voce ---- */
-let cgUlt=null;
-setInterval(()=>{try{const c=ING.consigli&&ING.consigli[0];if(!c||c===cgUlt)return;cgUlt=c;
- if(TUT.livello==="piu"&&typeof consigliOn==="function"&&consigliOn()&&ST&&ST.collegato)parla("cgvoce",c.breve||c.testo,0)}catch(e){}},1200);
-
 /* ---- tempi della sessione ---- */
 let PROG={};try{PROG=JSON.parse(localStorage.getItem("simapex_prog_lmu")||"{}")||{}}catch(e){}
 TUT.ses=nuovoStatoSessione(PROG);
 setInterval(()=>{try{const f=tickSessione(TUT.ses,ST,TUT.livello,Date.now());
  if(TUT.ses.cambiato){TUT.ses.cambiato=false;try{localStorage.setItem("simapex_prog_lmu",JSON.stringify(TUT.ses.prog))}catch(e){}}
- for(const x of f)parla(x.chiave,x.testo,0,x.grave)}catch(e){}},1000);
+}catch(e){}},1000);      /* k03: i tempi della sessione non si dicono più a voce */
 
 /* ---- giudizi sulle frasi ---- */
 const CONF=new Set([].concat(Object.values(CONFERMA_LIVELLO),Object.values(CONFERMA_GIUDIZIO),["Non ho detto niente da poco.","Ok."]).map(normFrase));

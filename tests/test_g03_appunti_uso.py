@@ -306,57 +306,10 @@ def traccia_di_laps(laps):
 
 
 class TestAiBox(Base):
-    def setUp(self):
-        super().setUp()
-        self.stato = dict(LMU, auto=AUTO, pista=PISTA, in_box=True, velocita=0)
-        self.proposte = []
-        server._appunto_box.update(nel_box=False, detti=set())
-        self.addCleanup(lambda: server._appunto_box.update(nel_box=False, detti=set()))
-        self.livello, self.sil = "essenziale", False
-        lista = [dict(id=1, testo="Aprire il gas prima all'uscita", giro_intero=True, confermare=False, da_chiarire=False),
-                 dict(id=2, testo="Guardare lontano", giro_intero=True, confermare=False, da_chiarire=False)]
-        for p in (mock.patch.object(server, "appunti_vista", lambda quale, q=None: {"ok": True, "lista": lista}),
-                  mock.patch.object(server, "silenzioso", lambda: self.sil),
-                  mock.patch.object(server._regia, "proponi", lambda ev, ora=None: self.proposte.append(ev) or True)):
-            p.start()
-            self.addCleanup(p.stop)
-        self._liv = server._regia.livello
-        self.addCleanup(lambda: server._regia.imposta_livello(self._liv))
-        server._regia.imposta_livello("essenziale")
-
-    def test_una_frase_per_visita_poi_la_seguente(self):
-        server._appunto_ai_box(self.stato)
-        server._appunto_ai_box(self.stato)                  # ancora fermo nello stesso box: niente di nuovo
-        self.assertEqual([p["testo"] for p in self.proposte], ["Appunto da ultima volta: Aprire il gas prima all'uscita."])
-        self.assertEqual((self.proposte[0]["priorita"], self.proposte[0].get("richiesto")), (4, None))
-        server._appunto_ai_box(dict(self.stato, in_box=False, velocita=200))      # esce in pista
-        server._appunto_ai_box(self.stato)                                          # torna ai box
-        self.assertEqual(self.proposte[1]["testo"], "Appunto da ultima volta: Guardare lontano.")
-
-    def test_muto_e_silenzioso_niente(self):
-        server._regia.imposta_livello("muto")
-        server._appunto_ai_box(self.stato)
-        self.assertEqual(self.proposte, [])
-        server._regia.imposta_livello("essenziale")
-        server._appunto_box.update(nel_box=False)
-        self.sil = True
-        server._appunto_ai_box(self.stato)
-        self.assertEqual(self.proposte, [])
-
-    def test_mai_in_pista(self):
-        server._appunto_ai_box(dict(self.stato, in_box=False, velocita=150))
-        server._appunto_ai_box(dict(self.stato, in_box=True, velocita=60))          # corsia box ma in movimento
-        self.assertEqual(self.proposte, [])
-
-    def test_la_regia_la_dice_solo_da_fermo_e_non_in_muto(self):
-        from simapex import regia_radio
-        r = regia_radio.Regia("essenziale", ora=lambda: 1000.0)
-        ev = {"tipo": "appunto_box", "priorita": 4, "chiave": "appunto_box", "testo": "Appunto da ultima volta: x.", "valore": "a"}
-        self.assertTrue(r.proponi(ev))
-        self.assertIsNone(r.tick({"in_box": False, "velocita": 200, "freno": 1.0}, 1001.0))     # in frenata: aspetta
-        self.assertEqual(r.tick({"in_box": True, "velocita": 0}, 1002.0)["chiave"], "appunto_box")
-        m = regia_radio.Regia("muto", ora=lambda: 1000.0)
-        self.assertFalse(m.proponi(dict(ev)))
+    def test_k03_gli_appunti_non_si_leggono_piu_da_soli(self):
+        """k03: gli appunti si SALVANO soltanto (come 1.2.0); la radio non li legge a voce ai box."""
+        self.assertFalse(hasattr(server, "_appunto_ai_box"))
+        self.assertFalse(hasattr(server, "_appunto_box"))
 
 
 class TestFile(unittest.TestCase):

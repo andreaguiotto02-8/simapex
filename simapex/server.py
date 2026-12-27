@@ -20,7 +20,7 @@ from .telemetria import Lettore
 from . import debriefing, ing_setup
 from . import punteggi, gradini
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google, piano
-from . import vista_pista, inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, risposte_radio, riconoscimento_win, verifica_prove, appunti, blocchi, appunti_uso
+from . import vista_pista, inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, radio_auto, risposte_radio, riconoscimento_win, verifica_prove, appunti, blocchi, appunti_uso
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -1091,6 +1091,7 @@ def _osserva_regia(tipo, d):
 
 
 _regia.osserva = _osserva_regia
+_spontanea = radio_auto.Spontanea()      # k03: cosa dice da sola la radio (poche cose, tutte da dati veri)
 ing_setup.OSSERVA[0] = lambda creato, leggibile, intatto: verifica_prove.RACCOLTA.setup_file(creato, leggibile, intatto)
 _riconoscitore = riconoscimento_win.Riconoscitore(os.path.join(cartella_dati(), "riconoscimento"), log=lambda m: scrivi_log(m))     # r02
 _lezione = lezione.Registratore(lambda: cartella_dati(), gioco=lambda: _gioco_ora())     # q23: «Registra lezione» (processo a parte, priorità bassa)
@@ -1909,47 +1910,53 @@ def _giri_di(st):
 
 
 def _contesto_radio():
+    """Le righe di fatti per l'ingegnere. k03: ogni pezzo sta per conto suo: se un dato manca o è strano salta SOLO quel pezzo (e resta nel log), mai l'intera risposta."""
     st = dict(_lettore.stato())
     cart = cartella_dati()
     gioco = st.get("gioco") or "ACC"
     fatti, setup, nome = [], [], ""
-    try:
-        nome = corso.nome_setup(cart, gioco)
-        if st.get("collegato"):
-            st["consumo_giro"] = consumo_per_giro(st.get("auto"), st.get("pista"))
-            st["delta_ms"] = tracce_giri().delta_live(st)
-            setup = box_squadra().per_radio(st)
-        fatti = box_radio.scheda(st, _giri_di(st), tracce_giri().consiglio if st.get("collegato") else None, tracce.N // tracce.PER)
-        errori = analisi.riassunto(misure().sessione or _giri_di(st)[-8:])
-        if errori:
-            fatti.append("FRENATE E CURVE (errori che si ripetono, misurati): " + " | ".join(errori))
-        es = carriera.stato(cart, gioco, list(misure().giri), nome, live=st)["scuola"]["ora"]
-        fatti.append("ESERCIZIO DI OGGI: %s (%d su %d). %s (Dillo una sola volta per sessione: se l'hai già detto, non ripeterlo.)" % (es["titolo"], es["fatti"], es["servono"], es["testa"]))
-        try:      # q14: le curve numerate come sulla mappa, così «curva 5» detto dal pilota ha un posto sulla pista
-            tr_ = circuito.carica_tracciato(st.get("pista"), os.path.join(cartella_dati(), "piste")) if st.get("pista") else None
-            if tr_ and tr_.get("curve") and tr_.get("lunghezza_m"):
-                uf = curve_ufficiali.e_ufficiale(tr_["curve"])
-                fatti.append(("CURVE (numeri UFFICIALI del circuito; sono solo quelle lente, le altre non hanno punto): " if uf else
-                              "CURVE (numeri NON ufficiali: i punti più lenti dalla partenza, come sulla mappa di Simapex): ") + ", ".join(
-                    "%s a %d m" % (curve_ufficiali.num(tr_["curve"], j + 1), round(f * tr_["lunghezza_m"] / 10.0) * 10) for j, f in enumerate(tr_["curve"])))
+
+    def pezzo(chi, f):
+        try:
+            return f()
         except Exception:
-            pass
-        riga = allenamento.per_radio(cart, gioco)
-        if riga:
-            fatti.append(riga)
-        try:      # q29: cosa Otto ha detto altre volte su questa auto e pista, cosa e' gia' stato provato, cosa preferisce, modi di dire imparati
-            fatti += memoria_dati().per_radio(st, box_squadra().passi_di(st), tutor_dati().livello())
-            modi = tutor_dati().stato()["modi"][-8:]
-            if modi:
-                fatti.append("MODI DI DIRE IMPARATI (frasi che prima non capivi): " + "; ".join("«%s» = %s" % (m["n"], m["i"].replace("_", " ")) for m in modi))
-        except Exception:
-            scrivi_log("memoria ingegnere: " + traceback.format_exc().splitlines()[-1])
-        fatti.append("LIVELLO RADIO scelto da Otto: " + {"meno": "PARLA MENO (una frase sola, solo l'essenziale)", "piu": "PARLA DI PIU (puoi spiegare il perche in una frase)"}.get(tutor_dati().livello(), "normale"))
-    except Exception:
-        scrivi_log("radio AI: contesto incompleto: " + traceback.format_exc().splitlines()[-1])
+            scrivi_log("radio AI: contesto, manca %s: %s" % (chi, traceback.format_exc().splitlines()[-1]))
+            return None
+
+    nome = pezzo("setup", lambda: corso.nome_setup(cart, gioco)) or ""
+    if st.get("collegato"):
+        st["consumo_giro"] = pezzo("consumo", lambda: consumo_per_giro(st.get("auto"), st.get("pista")))
+        st["delta_ms"] = pezzo("delta", lambda: tracce_giri().delta_live(st))
+        setup = pezzo("setup squadra", lambda: box_squadra().per_radio(st)) or []
+    fatti = pezzo("scheda", lambda: box_radio.scheda(st, _giri_di(st), tracce_giri().consiglio if st.get("collegato") else None, tracce.N // tracce.PER)) or []
+    errori = pezzo("errori ripetuti", lambda: analisi.riassunto(misure().sessione or _giri_di(st)[-8:]))
+    if errori:
+        fatti.append("FRENATE E CURVE (errori che si ripetono, misurati): " + " | ".join(errori))
+
+    def curve():
+        tr_ = circuito.carica_tracciato(st.get("pista"), os.path.join(cartella_dati(), "piste")) if st.get("pista") else None
+        if tr_ and tr_.get("curve") and tr_.get("lunghezza_m"):      # q14: le curve numerate come sulla mappa, così «curva 5» detto dal pilota ha un posto sulla pista
+            uf = curve_ufficiali.e_ufficiale(tr_["curve"])
+            return [("CURVE (numeri UFFICIALI del circuito; sono solo quelle lente, le altre non hanno punto): " if uf else
+                     "CURVE (numeri NON ufficiali: i punti più lenti dalla partenza, come sulla mappa di Simapex): ") + ", ".join(
+                "%s a %d m" % (curve_ufficiali.num(tr_["curve"], j + 1), round(f * tr_["lunghezza_m"] / 10.0) * 10) for j, f in enumerate(tr_["curve"]))]
+        return []
+    fatti += pezzo("curve", curve) or []
+    riga = pezzo("allenamento", lambda: allenamento.per_radio(cart, gioco))
+    if riga:
+        fatti.append(riga)
+
+    def dalla_memoria():      # q29: cosa Otto ha detto altre volte su questa auto e pista, cosa e' gia' stato provato, cosa preferisce, modi di dire imparati
+        r = list(memoria_dati().per_radio(st, box_squadra().passi_di(st), tutor_dati().livello()))
+        modi = tutor_dati().stato()["modi"][-8:]
+        if modi:
+            r.append("MODI DI DIRE IMPARATI (frasi che prima non capivi): " + "; ".join("«%s» = %s" % (m["n"], m["i"].replace("_", " ")) for m in modi))
+        return r
+    fatti += pezzo("memoria", dalla_memoria) or []
+    fatti.append("LIVELLO RADIO scelto da Otto: " + {"meno": "PARLA MENO (una frase sola, solo l'essenziale)", "piu": "PARLA DI PIU (puoi spiegare il perche in una frase)"}.get(pezzo("livello", lambda: tutor_dati().livello()), "normale"))
     titolo = radio_ai.titolo_memoria(nome, st.get("nome_pista") or st.get("pista"), st.get("nome_auto") or st.get("auto"))
-    memoria = radio_ai.Memoria(_file_radio("radio_memoria.json"))
-    testo, in_pista = radio_ai.contesto(st if st.get("collegato") else {"gioco": gioco}, fatti, setup, memoria.turni(titolo))      # r03: le «regole imparate» non entrano più nelle istruzioni, restano nel registro per Claude
+    turni = pezzo("frasi di prima", lambda: radio_ai.Memoria(_file_radio("radio_memoria.json")).turni(titolo)) or []
+    testo, in_pista = radio_ai.contesto(st if st.get("collegato") else {"gioco": gioco}, fatti, setup, turni)      # r03: le «regole imparate» non entrano più nelle istruzioni, restano nel registro per Claude
     return testo, in_pista, titolo, st
 
 
@@ -2297,28 +2304,6 @@ def appunti_azione(c):
     return {"ok": bool(ok and ok())}
 
 
-_appunto_box = {"nel_box": False, "detti": set(), "chiave": None}
-
-
-def _appunto_ai_box(st):
-    """g03: ai box, fermo, una frase breve «Appunto da ultima volta: ...» (una per visita, mai la stessa due volte). Solo se l'ingegnere non e' Muto ne'
-    Silenzioso; mai in pista, mai in frenata (decide la regia: parla solo da fermo o ai box). Costo: un confronto di numeri a ogni lettura, il resto una volta per visita."""
-    box = bool(st.get("collegato") and st.get("in_box") and (st.get("velocita") or 0) < 5)
-    if not box:
-        _appunto_box["nel_box"] = False
-        return
-    if _appunto_box["nel_box"]:
-        return
-    _appunto_box["nel_box"] = True
-    if silenzioso() or _regia.livello == "muto":
-        return
-    v = appunti_vista("prima", {"auto": st.get("auto"), "pista": st.get("pista"), "gioco": st.get("gioco")})
-    f = appunti_uso.frase_box(v.get("lista"), _appunto_box["detti"]) if v.get("ok") and not v.get("occupato") else None
-    if f:
-        _appunto_box["detti"].add(f[0])
-        _regia.proponi({"tipo": "appunto_box", "priorita": 4, "chiave": "appunto_box", "testo": f[1], "valore": "appunto_box|%s" % f[0]})
-
-
 def radio_risposta(codice=None, testo=None, da="tasto", ident=None, extra=None, t0=None):
     """Risposta locale (senza IA) a una domanda fissa o a una segnalazione. `codice` oppure `testo` (da capire).
     Ritorna {ok, codice, testo, tipo} oppure {ok: False} se la frase non è una domanda fissa (va all'ingegnere)."""
@@ -2356,8 +2341,7 @@ def radio_risposta(codice=None, testo=None, da="tasto", ident=None, extra=None, 
 
 def _avanza_percorso(st):
     """s02: il run plan avanza da solo (uscita/ingresso box dal gioco); al box la radio dice in una frase cosa fa il prossimo run."""
-    for ev in _percorso.aggiorna(st, foglio_dati):
-        _regia.proponi({"tipo": "run", "priorita": 3, "chiave": "run", "testo": ev["testo"], "valore": ev["testo"]})
+    _percorso.aggiorna(st, foglio_dati)      # k03: il run plan avanza, ma la radio non legge più i riassunti di run (restano scritti)
 
 
 _curve_cache = {}
@@ -2451,7 +2435,6 @@ def telecomando_tasto(codice):
         if not ev:
             r = {"ok": True, "codice": codice, "tipo": "run", "testo": "Il piano e' gia' finito.", "salvata": True}
         else:
-            _regia.proponi({"tipo": "run", "priorita": 3, "chiave": "run", "testo": ev["testo"], "valore": ev["testo"]})
             r = {"ok": True, "codice": codice, "tipo": "run", "testo": "Run %d finito. %s" % (ev["run"], ev["testo"]), "salvata": True}
         _percorso.ultima = {"codice": codice, "ora": time.strftime("%H:%M:%S"), "salvata": True}
         verifica_prove.RACCOLTA.tasto(codice, True, True)
@@ -2690,7 +2673,12 @@ def radio_ai_eventi(wav, info):
         audio_da_riascoltare()
         _registra_radio(voce)
         scrivi_log("radio AI: errore %s" % e.codice)
-        yield {"errore": e.codice}
+        if e.codice == "chiave":
+            yield {"errore": e.codice}
+        else:      # k03: IA lenta, rete assente o occupata: dopo 4 secondi si dice «Non ho il dato», mai un errore tecnico in cuffia
+            _ultima_detta[0] = radio_ai.NON_HO_IL_DATO
+            yield {"frase": radio_ai.NON_HO_IL_DATO}
+            yield {"fine": {"box": None, "tipo": "errore"}}
 
 
 def radio_ai_misura(d):
@@ -3413,16 +3401,9 @@ class Gestore(BaseHTTPRequestHandler):
                     if "radio_livello" not in carica_impostazioni() and not _regia_iniz[0]:
                         _regia_iniz[0] = True            # prima volta: parte dal livello che Otto aveva già scelto («parla meno/di più»)
                         _regia.imposta_da_tutor(tutor_dati().livello())
-                    try:
-                        f = focus_coach(d.get("gioco") or "")      # t01: in pista il coach parla solo del focus (copia in memoria, ricalcolata ogni 5 minuti)
-                        _regia.imposta_focus(f.get("tipi") if f else None)
-                    except Exception:
-                        pass
+                    for ev in _spontanea.valuta(d):      # k03: gli avvisi spontanei (benzina, bandiere, distacchi in gara, giro migliore vero, minuti)
+                        _regia.proponi(ev)
                     _regia.tick(d)                      # r01: al massimo un avviso, nel momento giusto
-                    try:
-                        _appunto_ai_box(d)      # g03: ai box, una frase breve con un appunto dell'ultima volta (mai in pista)
-                    except Exception:
-                        scrivi_log("appunti ai box: " + traceback.format_exc().splitlines()[-1])
                     _avanza_percorso(d)      # s02: run plan; al box l'ingegnere dice cosa fa il prossimo run
                 except Exception:
                     scrivi_log(traceback.format_exc())
@@ -3892,7 +3873,8 @@ class Gestore(BaseHTTPRequestHandler):
                 self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/radio-evento":
             try:
-                ok = _regia.proponi(self._corpo_json())
+                c = self._corpo_json()
+                ok = regia_radio.dalla_finestra_ok(c) and _regia.proponi(c)      # k03: dalla finestra solo spotter e promesse; il resto lo decide il programma
                 self._invia(200, json.dumps({"ok": ok, "livello": _regia.livello}), "application/json")
             except Exception:
                 scrivi_log(traceback.format_exc())
