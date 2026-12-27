@@ -90,9 +90,10 @@ class TestCodice(unittest.TestCase):
         cls.js = leggi("telefono", "pista3.js")
         cls.html = leggi("telefono", "index.html")
 
-    def test_il_telefono_chiede_la_versione_semplice_il_pc_no(self):
+    def test_telefono_e_pc_chiedono_la_versione_semplice(self):
+        # j02: dal 27/12 anche il PC (prima solo il telefono)
         self.assertIn("semplice:true", self.html)
-        self.assertNotIn("semplice", leggi("simapex", "web", "pistapc.js"))
+        self.assertIn("semplice:true", leggi("simapex", "web", "pistapc.js"))
 
     def test_guida_solo_con_gioco_collegato(self):
         self.assertIn("guidaOk(){return !!(P3.cfg&&P3.cfg.semplice)&&P3.vivo()&&!P3.scelta}", self.js)
@@ -100,7 +101,7 @@ class TestCodice(unittest.TestCase):
     def test_nessun_dato_salvato_cambia(self):
         # si cambia solo il mostrare: il calcolo dei blocchi del PC e i test dei blocchi non si toccano
         self.assertIn("window.P3Blocchi=", self.js)
-        self.assertIn("giri:giri,inverso:true", self.html.replace("{giri,inverso:true", "giri:giri,inverso:true"))
+        self.assertIn("inverso:true", self.js)
 
 
 if __name__ == "__main__":

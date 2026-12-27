@@ -190,6 +190,9 @@ def tempi(st, giri, curve, marche=None, note=None):
             r["s_viola"] = [bool(pulito(g) and migliori_s[k] is not None and s[k] == migliori_s[k]) for k in range(3)]
         righe[i] = r
     out = {"giri": [righe[i] for i in sorted(righe, reverse=True)], "ha_settori": ha_s, "ha_benzina": ha_b}
+    # j02: i giri della sessione in corso, dal piu' vecchio, per la lista semplice di Pista (PC e telefono): la regola delle icone sta in pista3.js
+    out["grezzi"] = [{"n": g.get("giro") if _num(g.get("giro")) else i + 1, "ts": g.get("ts") or 0, "ms": g["tempo_ms"], "sp": not pulito(g),
+                      "sm": motivo(g, curve) if not pulito(g) else None} for i, g in enumerate(giri)]
     try:
         gi = [{"ms": g["tempo_ms"], "ts": g.get("ts") or 0, "sp": not pulito(g), "sess": g.get("sess")} for g in giri]
         blocchi = []
@@ -281,6 +284,7 @@ def costruisci(st, tutti, sessione, curve=None, traccia=None, sez="guida", march
         try:        # h01: «Ultimi giri» sotto i riquadri della Guida (gli stessi numeri di Tempi, solo gli ultimi 6)
             u = tempi(st, sessione[-6:], curve or [], None, note)
             u.pop("blocchi", None)
+            u.pop("grezzi", None)
             out["guida"]["ultimi"] = u
         except Exception:
             pass

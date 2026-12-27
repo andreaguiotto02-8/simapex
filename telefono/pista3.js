@@ -73,6 +73,28 @@ function semplice(sess){
   motivo:mot[i],tipo:!sess[i].sp&&sp[i]?"box":null,boxPrima:!!box[i]}));
  return{righe,mig:mig===null?null:sess[mig].tempo_ms,box:box.filter(Boolean).length}}
 window.P3Semplice=semplice;
+/* j02: la stessa lista e la stessa telemetria per PC e telefono (prima il telefono le calcolava da solo). tP/dP = come si scrivono tempo e differenza. */
+semplice.lista=function(sess,tP){
+ const S=semplice(sess);
+ return{giri:S.righe.map(r=>({n:r.n,k:r.k,txt:tP(r.ms),icona:r.icona,motivo:r.motivo,tipo:r.tipo,boxPrima:r.boxPrima})).reverse(),inverso:true,ha_settori:false}};
+/* i giri toccati in Tempi, uno sull'altro; un giro solo = sul tuo migliore. Null se nessun giro scelto ha la telemetria. */
+semplice.tel=function(sess,tutti,gsel,tP,dP){
+ const tr=g=>g&&g.v&&g.v.length?g:null,pul=g=>!g.sp;
+ const sc=sess.map((g,i)=>({g,i})).filter(x=>gsel.includes(x.g.k)&&tr(x.g));if(!sc.length)return null;
+ const u0=sc[0].g,fast=sc.reduce((m,x)=>x.g.tempo_ms<m.tempo_ms?x.g:m,sc[0].g),un=sc.length===1;
+ const rif=un?tr(tutti.filter(pul).filter(g=>g!==u0&&g.k!==u0.k).reduce((m,g)=>!m||g.tempo_ms<m.tempo_ms?g:m,null)):null;
+ const div=u0.sx&&u0.t&&u0.t.length>3?[u0.sx[0],u0.sx[0]+u0.sx[1]].map(c=>{const i=u0.t.findIndex(x=>x>=c);return i<0?null:i/(u0.t.length-1)}):null;
+ const tel={ok:true,ultimo:{v:u0.v,tempo:tP(u0.tempo_ms)},serie:sc.map(x=>({v:x.g.v,tempo:tP(x.g.tempo_ms),etichetta:'Giro '+(x.i+1)})),rif:rif?{v:rif.v,tempo:tP(rif.tempo_ms)}:null,nome_rif:'Il tuo migliore',
+  div:div&&div[0]!=null&&div[1]!=null?div:null,diff:[]};
+ if(un&&rif)tel.diff.push({k:'Differenza',txt:dP(u0.tempo_ms-rif.tempo_ms),segno:u0.tempo_ms<rif.tempo_ms?'meglio':u0.tempo_ms>rif.tempo_ms?'peggio':'pari'});
+ if(!un)sc.forEach(x=>{if(x.g!==fast)tel.diff.push({k:'Giro '+(x.i+1)+' sul più veloce',txt:dP(x.g.tempo_ms-fast.tempo_ms),segno:'peggio'})});
+ return tel};
+/* gioco acceso: il programma manda i giri della sessione in corso (t.grezzi, dal piu' vecchio) e la lista si rifa' con la stessa regola delle icone. Senza grezzi resta com'era. */
+semplice.vivo=function(t,tP){
+ if(!t||!Array.isArray(t.grezzi)||!t.grezzi.length)return t;
+ const L=semplice.lista(t.grezzi.map(g=>({k:null,ts:g.ts,tempo_ms:g.ms,sp:g.sp?1:0,sm:g.sm||null})),tP);
+ L.giri.forEach(r=>{const g=t.grezzi[r.n-1];if(g&&g.n!=null)r.n=g.n});
+ return L};
 
 const CSS=`
 .p3{display:flex;flex-direction:column;height:100%;background:#05070a;color:#f2f5f8;font-variant-numeric:tabular-nums;font-family:inherit;box-sizing:border-box;overflow:hidden}
@@ -385,7 +407,7 @@ const P3={sez:"guida",sel:{},cache:{},ultimo:"",el:null,cfg:null,occ:false,scelt
  async tick(){
   if(P3.occ||!P3.cfg||!P3.cfg.attivo()||document.hidden)return;
   P3.occ=true;const sez=P3.sezE(),k=P3.scelta,sg=P3.selChiavi().join("|");
-  try{const j=await P3.cfg.carica(sez,P3.scelta,P3.selChiavi());const v=j&&j.v?j.v:j;if(v&&v.ok!==undefined){if(k===P3.scelta&&sg===P3.selChiavi().join("|"))P3.cache[sez]=v}else P3.cache[sez]={ok:false}}
+  try{const j=await P3.cfg.carica(sez,P3.scelta,P3.selChiavi());const v=j&&j.v?j.v:j;if(v&&v.tempi&&P3.cfg.semplice&&sez==="tempi"&&P3.cfg.tP)v.tempi=semplice.vivo(v.tempi,P3.cfg.tP);if(v&&v.ok!==undefined){if(k===P3.scelta&&sg===P3.selChiavi().join("|"))P3.cache[sez]=v}else P3.cache[sez]={ok:false}}
   catch(e){P3.cache[sez]={ok:false}}
   P3.occ=false;
   const w=P3.cache[sez];
