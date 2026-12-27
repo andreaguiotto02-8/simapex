@@ -54,29 +54,33 @@ function blCostruisci(gi,rows,marche){
 window.P3Blocchi={dividi:blDividi,titolo:blTitolo,costruisci:blCostruisci};
 
 /* j01 (27/12/2026): telefono semplice - UNA lista di giri, ognuno con numero, tempo e una icona. Solo per VEDERE i giri: i giri salvati e come si contano non cambiano.
-   Nei giri salvati non c'e' scritto se si e' passati dai box: lo si ricava dai tempi (stessa regola dei blocchi: tra due giri manca piu' di 25 s e piu' di 1,6 giri).
-   Sporco = annullato dal gioco (fuori pista, track limits, nullo) OPPURE giro di uscita (primo giro della sessione e primo dopo i box) OPPURE giro di rientro
-   (l'ultimo prima dei box; e l'ultimo giro della sessione se e' oltre +5% sul migliore pulito, perche' di solito e' il rientro).
-   Il giro piu' veloce e' il migliore tra i giri non sporchi. Righe in ordine di giro (1, 2, 3...). */
-const SEM={ultimoLento:105};
+   k01 (27/12/2026): dal PRIMO all'ULTIMO giro (il giro 1 in alto, i nuovi in fondo). Un cambio di sessione (campo ty: prove libere, qualifica, gara) e' una riga sottile col nome
+   e riparte da capo: niente «Box», niente «Uscita dai box» solo perche' e' il primo giro di una sessione. «Uscita/Rientro ai box» solo se tra due giri della STESSA sessione
+   c'e' davvero una sosta (manca piu' di 25 s e piu' di 1,6 giri: stessa regola dei blocchi) e il giro e' oltre il 103% del migliore della sessione.
+   Sporco = annullato dal gioco (fuori pista, track limits, nullo). Il giro piu' veloce e' il migliore tra i giri non sporchi di ogni sessione. */
+const SEM={entro:103};
+const nomeTy=t=>{t=String(t||"");return t?t.charAt(0).toUpperCase()+t.slice(1):""};
 function semplice(sess){
- const n=sess.length,box=[];                    /* box[i] = true se prima del giro i ci si e' fermati ai box */
- for(let i=1;i<n;i++)box[i]=blBox({ts:sess[i-1].ts,sess:null},{ts:sess[i].ts,ms:sess[i].tempo_ms,sess:null});
+ const n=sess.length,box=[],cambio=[],seg=[],tyD=i=>sess[i].ty||"";
+ for(let i=0;i<n;i++){
+  const nuovo=i>0&&tyD(i)&&tyD(i-1)&&tyD(i)!==tyD(i-1);
+  cambio[i]=!!nuovo;seg[i]=i?seg[i-1]+(nuovo?1:0):0;
+  if(i>0&&!nuovo)box[i]=blBox({ts:sess[i-1].ts,sess:null},{ts:sess[i].ts,ms:sess[i].tempo_ms,sess:null})}
  const mot=new Array(n).fill(null),sp=sess.map(g=>!!g.sp);
  sess.forEach((g,i)=>{if(g.sp)mot[i]=g.sm||"Giro sporco"});
- const segna=(i,t)=>{if(i>=0&&i<n&&!sp[i]){sp[i]=true;mot[i]=t}};
- segna(0,"Uscita dai box");
+ const migS={};sess.forEach((g,i)=>{if(!sp[i]&&(migS[seg[i]]===undefined||g.tempo_ms<sess[migS[seg[i]]].tempo_ms))migS[seg[i]]=i});
+ const segna=(i,t)=>{if(i<0||i>=n||sp[i])return;const m=migS[seg[i]];if(m!==undefined&&sess[i].tempo_ms*100<=sess[m].tempo_ms*SEM.entro)return;sp[i]=true;mot[i]=t};
  for(let i=1;i<n;i++)if(box[i]){segna(i-1,"Rientro ai box");segna(i,"Uscita dai box")}
- let mig=null;sess.forEach((g,i)=>{if(!sp[i]&&(mig===null||g.tempo_ms<sess[mig].tempo_ms))mig=i});
- if(n>1&&!sp[n-1]&&mig!==null&&sess[n-1].tempo_ms*100>sess[mig].tempo_ms*SEM.ultimoLento)segna(n-1,"Rientro ai box");
- const righe=sess.map((g,i)=>({n:i+1,k:g.k||null,ms:g.tempo_ms,icona:sp[i]?"sporco":i===mig?"veloce":"pulito",
-  motivo:mot[i],tipo:!sess[i].sp&&sp[i]?"box":null,boxPrima:!!box[i]}));
- return{righe,mig:mig===null?null:sess[mig].tempo_ms,box:box.filter(Boolean).length}}
+ const mig={};sess.forEach((g,i)=>{if(!sp[i]&&(mig[seg[i]]===undefined||g.tempo_ms<sess[mig[seg[i]]].tempo_ms))mig[seg[i]]=i});
+ const piu=seg[n-1]>0,migi=Object.keys(mig).map(k=>mig[k]);
+ const righe=sess.map((g,i)=>({n:i+1,k:g.k||null,ms:g.tempo_ms,icona:sp[i]?"sporco":mig[seg[i]]===i?"veloce":"pulito",
+  motivo:mot[i],tipo:!sess[i].sp&&sp[i]?"box":null,boxPrima:!!box[i],sessione:(cambio[i]||(i===0&&piu))?nomeTy(tyD(i)):null}));
+ return{righe,mig:migi.length?Math.min.apply(null,migi.map(i=>sess[i].tempo_ms)):null,box:box.filter(Boolean).length}}
 window.P3Semplice=semplice;
 /* j02: la stessa lista e la stessa telemetria per PC e telefono (prima il telefono le calcolava da solo). tP/dP = come si scrivono tempo e differenza. */
 semplice.lista=function(sess,tP){
  const S=semplice(sess);
- return{giri:S.righe.map(r=>({n:r.n,k:r.k,txt:tP(r.ms),icona:r.icona,motivo:r.motivo,tipo:r.tipo,boxPrima:r.boxPrima})).reverse(),inverso:true,ha_settori:false}};
+ return{giri:S.righe.map(r=>({n:r.n,k:r.k,txt:tP(r.ms),icona:r.icona,motivo:r.motivo,tipo:r.tipo,boxPrima:r.boxPrima,sessione:r.sessione})),inverso:false,ha_settori:false}};
 /* i giri toccati in Tempi, uno sull'altro; un giro solo = sul tuo migliore. Null se nessun giro scelto ha la telemetria. */
 semplice.tel=function(sess,tutti,gsel,tP,dP){
  const tr=g=>g&&g.v&&g.v.length?g:null,pul=g=>!g.sp;
@@ -92,9 +96,11 @@ semplice.tel=function(sess,tutti,gsel,tP,dP){
 /* gioco acceso: il programma manda i giri della sessione in corso (t.grezzi, dal piu' vecchio) e la lista si rifa' con la stessa regola delle icone. Senza grezzi resta com'era. */
 semplice.vivo=function(t,tP){
  if(!t||!Array.isArray(t.grezzi)||!t.grezzi.length)return t;
- const L=semplice.lista(t.grezzi.map(g=>({k:null,ts:g.ts,tempo_ms:g.ms,sp:g.sp?1:0,sm:g.sm||null})),tP);
+ const L=semplice.lista(t.grezzi.map(g=>({k:null,ts:g.ts,tempo_ms:g.ms,sp:g.sp?1:0,sm:g.sm||null,ty:TY_LIVE[g.se]||""})),tP);
  L.giri.forEach(r=>{const g=t.grezzi[r.n-1];if(g&&g.n!=null)r.n=g.n});
+ L.vivo=true;
  return L};
+const TY_LIVE={0:"prove libere",1:"qualifica",2:"gara"};
 
 const CSS=`
 .p3{display:flex;flex-direction:column;height:100%;background:#05070a;color:#f2f5f8;font-variant-numeric:tabular-nums;font-family:inherit;box-sizing:border-box;overflow:hidden}
@@ -221,6 +227,7 @@ body:not(.p3on) .p3-el{height:auto;min-height:78dvh}
 .p3-sr.p3-sp .p3-st{color:#9aa6b6;font-weight:600}
 .p3-sr.p3-vl .p3-st{color:#c084fc}
 .p3-bx{display:flex;align-items:center;gap:.6em;min-height:22px;padding:0 .5em;color:#7d8798;font-size:.72em;font-weight:700;text-transform:uppercase;letter-spacing:.1em;border-top:1px solid #131a26}
+.p3-bs{color:#c9d2de;font-size:.78em}
 .p3-bx::before,.p3-bx::after{content:"";flex:1;height:1px;background:#2a3342}
 .p3-vt{all:unset;box-sizing:border-box;cursor:pointer;flex:none;display:block;width:100%;min-height:48px;line-height:48px;text-align:center;font-weight:800;color:#05070a;background:var(--ac,#ff5a1f);border-radius:10px;margin-top:.5em;touch-action:manipulation}
 .p3-vt:focus-visible{outline:2px solid #f2f5f8;outline-offset:2px}
@@ -300,9 +307,10 @@ function tabella(t,blocchi){
  return h+'</tbody></table>'}
 /* j01: la lista semplice. Una sola lista, nessun titolo di gruppo, nessuna media. Tocchi un giro = selezionato; «Telemetria (N)» li apre a confronto. */
 function listaSemplice(t){
- const sel=P3.sel||{};let h='<div class="p3-sl" id="p3scr" role="list">';
+ const sel=P3.sel||{};let h='<div class="p3-sl" id="p3scr" role="list"'+(t.vivo?' data-vivo="1"':'')+'>';
  t.giri.forEach(r=>{
   const bx='<div class="p3-bx" role="separator">Box</div>';
+  if(r.sessione)h+='<div class="p3-bx p3-bs" role="separator">'+E(r.sessione)+'</div>';
   if(r.boxPrima&&!t.inverso)h+=bx;
   const on=!!(r.k&&sel[r.k]);
   h+='<button class="p3-sr'+(r.icona==="sporco"?' p3-sp':r.icona==="veloce"?' p3-vl':'')+'" role="listitem"'+(r.k?' data-p3g="'+E(r.k)+'" aria-pressed="'+on+'"':' disabled')+'><span class="p3-sn">'+E(r.n)+'</span><span class="p3-st">'+E(r.txt)+'</span>'+(r.motivo?'<span class="p3-sm">'+E(r.motivo)+'</span>':'')+icona(r.tipo==="box"?"boxs":r.icona)+'</button>';
@@ -401,9 +409,11 @@ const P3={sez:"guida",sel:{},cache:{},ultimo:"",el:null,cfg:null,occ:false,scelt
   if(!P3.el)return;
   const se=P3.sezE(),h=P3.elenco?elencoHtml(P3.lista,P3.scelta,P3.vivo()):pagina(P3.cache[se]||null,se,P3.cfg&&P3.cfg.alto,!!P3.scelta&&P3.vivo())+"";
   if(h===P3.ultimo)return;
-  const sc=P3.el.querySelector("#p3scr"),y=sc?sc.scrollTop:null;      /* ridisegnando, la lista resta dov'era */
+  const sc=P3.el.querySelector("#p3scr"),y=sc?sc.scrollTop:null,fondo=!!sc&&sc.scrollTop+sc.clientHeight>=sc.scrollHeight-8;      /* ridisegnando, la lista resta dov'era */
   P3.ultimo=h;P3.el.innerHTML=h;
-  if(y!==null){const n=P3.el.querySelector("#p3scr");if(n)n.scrollTop=y}},
+  const n=P3.el.querySelector("#p3scr");
+  if(n){if(n.dataset.vivo&&(!sc||fondo))n.scrollTop=n.scrollHeight;      /* k01: in diretta i giri nuovi arrivano in fondo e la lista li segue, se non sei risalito */
+   else if(y!==null)n.scrollTop=y}},
  async tick(){
   if(P3.occ||!P3.cfg||!P3.cfg.attivo()||document.hidden)return;
   P3.occ=true;const sez=P3.sezE(),k=P3.scelta,sg=P3.selChiavi().join("|");

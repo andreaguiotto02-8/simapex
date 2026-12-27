@@ -224,7 +224,7 @@ def decodifica(leggi, riga_nota=None, classifica_piena=False, pesante_vecchio=No
         # dati in piu' per il cruscotto comune (vedi comune())
         "sterzo": _num(t.mFilteredSteering, 3), "rot_ruote": [_num(abs(w.mRotation), 2) for w in t.mWheels],
         "pos": [_num(t.mPos.x, 1), _num(t.mPos.y, 1), _num(t.mPos.z, 1)],
-        "tempo_giro_s": _num(t.mElapsedTime - t.mLapStartET, 3), "lunghezza_pista": _num(ses.mLapDist, 1),
+        "tempo_giro_s": _num(t.mElapsedTime - t.mLapStartET, 3), "inizio_giro_et": _num(t.mLapStartET, 3), "lunghezza_pista": _num(ses.mLapDist, 1),
         "in_tempo_reale": bool(ses.mInRealtime), "sessione_n": ses.mSession,
         "giri_sessione": ses.mMaxLaps if 0 < ses.mMaxLaps < 500 else None,
         "estesi": estesi_pronti if estesi_pronti is not None else lmu_estesi.auto(t, gen, pesante_vecchio), "tempo_et": _num(t.mElapsedTime, 2)})
@@ -335,6 +335,8 @@ def comune(d):
         "auto_in_pista": d.get("auto_in_pista"), "classe": d.get("classe"),
         "imbardata": d.get("imbardata"), "alt_terra": d.get("alt_terra"), "cartella_utente": d.get("cartella_utente"),
     }
+    if d.get("ultimo_giro_perso"):
+        out["ultimo_giro_perso"] = True       # k01: tempo ricavato dall'orologio, il gioco aveva annullato il giro
     out["ultimo_giro"] = formatta_tempo(out["ultimo_giro_ms"])
     out["miglior_giro"] = formatta_tempo(out["miglior_giro_ms"])
     for k, nome in (("gap_davanti", "gap_lmu_davanti_ms"), ("gap_dietro", "gap_lmu_dietro_ms")):
@@ -380,6 +382,47 @@ def controlla(d):
     return dubbi
 
 
+class RecuperoGiro:
+    """k01: in qualifica (e a volte in gara) Le Mans Ultimate cancella il tempo di un giro con limiti pista superati o interrotto:
+    il contatore dei giri sale ma «ultimo giro» resta vuoto, e Simapex non vedeva nessun giro (Monza 27/12: 8 giri, nessun tempo).
+    Qui il tempo si ricava dall'orologio del gioco (inizio del giro nuovo meno inizio del giro prima): solo se il giro e' stato
+    guidato di fila (mai ai box o in garage, un solo giro in piu', durata possibile per la pista). Il giro e' marcato
+    «ultimo_giro_perso»: il gioco lo ha annullato, quindi resta «sporco» e non diventa mai il migliore.
+    Se il gioco il tempo lo da', non cambia niente."""
+    MIN_MS_PER_M = 9.0        # sotto 9 ms al metro (400 km/h di media) un «giro» non e' un giro intero
+
+    def __init__(self):
+        self.chiave = None        # (auto, pista, sessione) del giro in corso
+        self.n = None             # giri fatti all'ultima lettura
+        self.inizio = None        # inizio (secondi di gioco) del giro in corso
+        self.box = False          # visto ai box o in garage durante il giro in corso
+        self.perso = None         # (n, secondi) del giro appena chiuso senza tempo dal gioco
+
+    def applica(self, d):
+        n, inizio = d.get("giri_fatti"), d.get("inizio_giro_et")
+        if not d.get("in_pista") or n is None or inizio is None:
+            return d
+        chiave = (d.get("auto"), d.get("pista"), d.get("sessione_n"))
+        if chiave != self.chiave or self.n is None or n < self.n or n > self.n + 1 or inizio < (self.inizio or 0):
+            self.chiave, self.perso = chiave, None
+            self.n, self.inizio, self.box = n, inizio, bool(d.get("ai_box"))
+            return d
+        if n == self.n + 1:
+            self.perso = None
+            if not d.get("ultimo_giro") and not self.box and self.inizio is not None:
+                durata = inizio - self.inizio
+                lung = d.get("lunghezza_pista") or 0
+                if 30 < durata < 3600 and (not lung or durata * 1000.0 >= lung * self.MIN_MS_PER_M):
+                    self.perso = (n, round(durata, 3))
+            self.n, self.inizio, self.box = n, inizio, False
+        if d.get("ai_box") or ((d.get("giocatore") or {}).get("in_garage")):
+            self.box = True
+        if self.perso and self.perso[0] == n and not d.get("ultimo_giro"):
+            d["ultimo_giro"] = self.perso[1]
+            d["ultimo_giro_perso"] = True
+        return d
+
+
 class LettoreLMU:
     def __init__(self, log=None):
         self.log = log or (lambda m: None)
@@ -395,6 +438,7 @@ class LettoreLMU:
         self._pesante, self._t_pesante = None, 0.0
         self._sess_estesa = None
         self._gk, self._g = None, None
+        self._recupero = RecuperoGiro()
         self._estesi, self._t_estesi = None, 0.0     # b04: dati dell'auto riusati per 0,2 s
         self._lucchetto = threading.RLock()   # mai leggere mentre un altro thread chiude la memoria
 
@@ -515,6 +559,7 @@ class LettoreLMU:
             elif self._classifica is not None and d.get("in_pista"):
                 d["classifica"] = self._classifica
             d["mappa_trovata"] = True
+            self._recupero.applica(d)
             d["dubbi"] = controlla(d)
         except Exception as e:
             self.log("LMU: lettura non riuscita (%s)" % e)

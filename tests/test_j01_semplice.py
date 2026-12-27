@@ -47,18 +47,23 @@ class TestRegolaIcone(unittest.TestCase):
         # i giri veri di oggi (27/12): 2:20.9 / 2:09.7 / 2:19.5 / box / 2:09.8 / box / 2:06.2 / box / 2:07.2 / 2:07.2 / 2:06.1 / 2:18.2
         s = semplice(giri([140925, 129729, 139491, 129842, 126199, 127151, 127213, 126066, 138168], pausa={3: 520, 4: 610, 5: 680}))
         ic = [r["icona"] for r in s["righe"]]
-        self.assertEqual(ic[0], "sporco")        # uscita dai box
+        # k01: niente piu' «uscita» per il primo giro ne' «rientro» per l'ultimo: solo con una sosta vera e oltre il 103% del migliore (126066 -> 129848)
+        self.assertEqual(ic[0], "pulito")
         self.assertEqual(ic[1], "pulito")
-        self.assertEqual(ic[2], "sporco")        # rientro
+        self.assertEqual(ic[2], "sporco")        # rientro: 2:19.5 prima della sosta
+        self.assertEqual(ic[3], "pulito")        # 2:09.842 e' dentro il 103%: mai sporco per uscita
         self.assertEqual(ic[7], "veloce")
-        self.assertEqual(ic[8], "sporco")        # ultimo giro, +10% sul migliore: rientro
+        self.assertEqual(ic[8], "pulito")
         self.assertEqual(s["mig"], 126066)
         self.assertEqual(s["box"], 3)
         self.assertEqual([i for i, r in enumerate(s["righe"]) if r["boxPrima"]], [3, 4, 5])
 
     def test_giro_prima_e_dopo_i_box_sporchi(self):
         s = semplice(giri([100000] * 6, pausa={3: 400}))
-        self.assertEqual([r["icona"] for r in s["righe"]], ["sporco", "veloce", "sporco", "sporco", "pulito", "pulito"])
+        self.assertEqual([r["icona"] for r in s["righe"]], ["veloce", "pulito", "pulito", "pulito", "pulito", "pulito"])      # k01: tutti dentro il 103%
+        s = semplice(giri([100000, 99000, 120000, 125000, 99000, 99000], pausa={3: 400}))
+        self.assertEqual([r["icona"] for r in s["righe"]], ["pulito", "veloce", "sporco", "sporco", "pulito", "pulito"])
+        self.assertEqual([s["righe"][2]["motivo"], s["righe"][3]["motivo"]], ["Rientro ai box", "Uscita dai box"])
 
     def test_un_giro_mancante_non_e_un_box(self):
         s = semplice(giri([100000] * 5, pausa={2: 100}))
@@ -80,6 +85,10 @@ class TestRegolaIcone(unittest.TestCase):
 
     def test_nessun_giro_pulito_nessun_viola(self):
         s = semplice(giri([100000]))
+        self.assertEqual(s["mig"], 100000)      # k01: un solo giro e' il migliore della sua sessione
+        g1 = giri([100000])
+        g1[0]["sp"] = 1
+        s = semplice(g1)
         self.assertIsNone(s["mig"])
         self.assertEqual(s["righe"][0]["icona"], "sporco")
 
@@ -101,7 +110,7 @@ class TestCodice(unittest.TestCase):
     def test_nessun_dato_salvato_cambia(self):
         # si cambia solo il mostrare: il calcolo dei blocchi del PC e i test dei blocchi non si toccano
         self.assertIn("window.P3Blocchi=", self.js)
-        self.assertIn("inverso:true", self.js)
+        self.assertIn("inverso:false", self.js)      # k01: dal primo all'ultimo giro
 
 
 if __name__ == "__main__":

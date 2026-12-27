@@ -342,7 +342,7 @@ class Analisi:
         if isinstance(sett, (list, tuple)) and len(sett) == 3 and None not in sett:
             g["settori"] = [int(x) for x in sett]
         motivi = []
-        if g["valido"] is False or self.annullato:
+        if g["valido"] is False or self.annullato or d.get("ultimo_giro_perso"):      # k01: tempo cancellato dal gioco = giro annullato
             motivi.append("annullato")
         if self.urto:
             motivi.append("incidente")
