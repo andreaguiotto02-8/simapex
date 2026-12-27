@@ -1251,9 +1251,7 @@ async function appuntiCaricaT(){
   if(a)scrivo('sx_appunti',JSON.stringify(a));else a=JSON.parse(leggo('sx_appunti','null'))}
  catch(e){try{a=JSON.parse(leggo('sx_appunti','null'))}catch(x){a=null}}
  if(a){SESS.ap=a;if(TAB==='sessione'&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('.apRiga')))metti($('s-sessione'),sessioneHtmlT());if(TAB==='pista')appuntiPistaT()}}
-function appuntiPistaT(){const el=$('apPistaT');if(!el)return;
- if(STATO&&STATO.collegato&&SUL_PC){metti(el,'');return}
- metti(el,SESS.ap&&SESS.ap.prima?AppUI.primaHtml(SESS.ap.prima,'pista',!SUL_PC):'')}
+function appuntiPistaT(){const el=$('apPistaT');if(!el)return;metti(el,'')} /* k05: il riquadro Appunti per pista in cima a Pista non c'e' piu'; gli appunti restano salvati */
 async function appuntiAgisciT(id,az){if(!SUL_PC)return;await api('/api/m/appunti',{id,azione:az});await appuntiCaricaT()}
 function disegnaSessioneT(){const el=$('s-sessione');if(!el)return;metti(el,sessioneHtmlT());setTimeout(rcStato,50)}
 document.addEventListener('click',e=>{const el=$('s-sessione');if(!el||!el.contains(e.target))return;const b=e.target.closest('button');if(!b)return;
