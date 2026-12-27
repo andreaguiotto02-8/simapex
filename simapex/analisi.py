@@ -193,6 +193,7 @@ class Analisi:
         self.lim0, self.urto0 = d.get("limiti_pista_passi"), d.get("impatto_et")
         self.danno0, self.pen0, self.taglio0 = d.get("danno_totale"), d.get("penalita_tempo_s"), d.get("penalita_taglio")      # b02 (ACC)
         self.avv0, self.lev0, self.coll0 = d.get("avvisi_taglio"), d.get("limiti_pista_eventi"), d.get("collisioni_n")      # b03 (F1 25)
+        self.carb0, self.en0 = d.get("carburante"), d.get("energia_virtuale")      # k02: benzina ed energia a inizio giro (due numeri gia' letti)
 
     def _salva(self):
         try:
@@ -362,6 +363,16 @@ class Analisi:
         else:
             g["veloce_sessione"] = g["veloce_sempre"] = False
 
+    def _consumo(self, d, g):
+        """k02: quanto ha consumato questo giro (benzina in litri, energia virtuale in %): un solo campo in piu', {"l": .., "e": ..}.
+        Solo se a inizio e a fine giro i due numeri ci sono e sono scesi (se salgono c'e' stato un rifornimento: niente)."""
+        c = {}
+        for k, a, b in (("l", self.carb0, d.get("carburante")), ("e", self.en0, d.get("energia_virtuale"))):
+            if isinstance(a, (int, float)) and isinstance(b, (int, float)) and 0 < a - b < 60:
+                c[k] = round(a - b, 2)
+        if c:
+            g["consumo"] = c
+
     def _consiglio_live(self, g, rif):
         """Una frase brevissima legata all'esercizio scelto, mai la stessa due giri di fila. None se non c'è un esercizio; {} se c'è ma oggi tace (niente consigli generici)."""
         if not self.esercizio:
@@ -393,7 +404,8 @@ class Analisi:
              "frenate": frenate(self.camp), "sovr": _sovrapposizione(self.camp)}
         prima = [x for x in self.giri if x.get("auto") == g["auto"] and x.get("pista") == g["pista"] and x.get("valido", True)]
         self._extra_giro(d, g, prima)
-        rif = min(prima, key=lambda x: x["tempo_ms"]) if prima else None
+        self._consumo(d, g)
+        rif =min(prima, key=lambda x: x["tempo_ms"]) if prima else None
         self.giri = (self.giri + [g])[-TENUTI:]
         self.sessione.append(g)
         self._salva()

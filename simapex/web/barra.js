@@ -95,3 +95,23 @@
   const g=e.target.closest&&e.target.closest("#garageEss [data-gg]");if(g){impostaGioco(g.dataset.gg,"mano");return}
   if(e.target.closest&&e.target.closest("#garImp"))vai("impostazioni")});
 })();
+
+/* k02 (1.4.2): menu ⋮ › Carburante. Lo stesso calcolatore del telefono (carburante.js); i numeri arrivano da /api/m/telefono (giri puliti salvati).
+   Si calcola solo quando si apre la schermata (ai box): niente conti mentre si guida, nulla nel ciclo di lettura del gioco. */
+(function(){
+ let TELC=null;
+ const gioco=()=>GSEL||(ST&&ST.gioco)||"";
+ const piste=()=>((TELC&&TELC.piste)||[]).filter(p=>!gioco()||!p.gioco||p.gioco===gioco());
+ async function disegna(){
+  const el=$("s-carb");if(!el)return;
+  if(!TELC)el.innerHTML='<div class="card"><h2>Carburante</h2><p class="mu">Un attimo...</p></div>';
+  for(let i=0;i<4&&schermo==="carb";i++){      /* in pista il PC non prepara i dati (risponde «occupato»): si riprova da fermo */
+   try{const j=await api("/api/m/telefono");if(j&&j.piste){TELC=j;break}}catch(e){}
+   await new Promise(r=>setTimeout(r,1500))}
+  if(schermo!=="carb")return;
+  if(!TELC||!TELC.piste){el.innerHTML='<div class="card"><h2>Carburante</h2><p class="mu">Non riesco a leggere i tuoi giri adesso (in pista il PC non li prepara): riapri questa schermata ai box.</p></div>';return}
+  Carburante.monta(el,{piste,nome:{pista:x=>bello(x),auto:a=>a.nome_auto||bello(a.auto)},
+   memoria:{leggi:()=>{try{return JSON.parse(localStorage.getItem("simapex_carb")||"null")}catch(e){return null}},scrivi:o=>{try{localStorage.setItem("simapex_carb",JSON.stringify(o))}catch(e){}}}})}
+ window.disegnaCarbPC=disegna;
+ const prima=vai;vai=function(s){prima(s);if(s==="carb")disegna()};
+})();

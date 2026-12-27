@@ -18,6 +18,7 @@
  <nav id="nav">
   <div class="mnGioco"><span>Gioco</span><div id="giocoSel" class="giocoSel" role="group" aria-label="Gioco: tutti i dati che vedi sono di questo gioco"><button data-g="Le Mans Ultimate" title="Le Mans Ultimate">LMU</button><button data-g="ACC" title="Assetto Corsa Competizione">ACC</button><button data-g="F1 25" title="F1 25">F1 25</button></div></div>
   <p class="mnNota" id="mnGiocoNota">In automatico col gioco aperto.</p>
+  <button id="mnCarb" data-s="carb">Carburante<span class="mnSt">quanti litri</span></button>
   <button id="mnTel" data-s="impostazioni">Collega telefono<span class="mnSt" id="mnTelSt"></span></button>
   <span id="mnLez"></span>
   <button id="mnTasti" role="switch" aria-checked="false">Tasti del volante<span class="mnSt" id="mnTastiSt">…</span></button>
@@ -394,6 +395,7 @@
 <section id="s-lezioni" class="schermo" hidden>
  <div id="lezCorpo">Un attimo...</div>
 </section>
+<section id="s-carb" class="schermo" hidden></section>
 <section id="s-sessgioco" class="schermo" hidden>
  <div id="sgCorpo">Un attimo...</div>
 </section>
@@ -501,6 +503,7 @@
 <script src="/sessgioco.js?v=__VERSIONE__"></script>
 <script src="/pista3.js?v=__VERSIONE__"></script>
 <script src="/mese.js?v=__VERSIONE__"></script>
+<script src="/carburante.js?v=__VERSIONE__"></script>
 <script src="/appunti-ui.js?v=__VERSIONE__"></script>
 <script src="/pistapc.js?v=__VERSIONE__"></script>
 <script src="/sessione.js?v=__VERSIONE__"></script>

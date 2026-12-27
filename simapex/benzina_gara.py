@@ -174,3 +174,95 @@ def per_gara_calendario(giri, pista_testo, auto_nomi, sessioni, serbatoio=None):
     nome = next((g.get("nome_auto") for g in reversed(per_auto[auto]) if g.get("nome_auto")), "")
     return {"testo": r["testo"], "auto": auto, "nome_auto": nome, "giri": r["giri"], "litri": r["litri"], "soste": r["soste"],
             "base": "dai tuoi %d giri su questa pista" % len(per_auto[auto])}
+
+
+# ---------------------------------------------------------------- k02: calcolatore di carburante
+# Questo file prepara solo i NUMERI (consumo a giro, energia a giro, tempo medio) dai giri gia' salvati, una volta ogni tanto, fuori dalla guida.
+# Il calcolo vero (quanti giri, quanti litri, le soste) e' in telefono/carburante.js: stesso file su PC e telefono, anche a PC spento.
+SOGLIA_PULITO = 1.07      # oltre il 107% del migliore pulito non e' un giro da gara (uscita/rientro box, errore)
+ULTIMI_GIRI = 40          # conta lo stato di forma recente, non tutta la storia
+
+
+def _ok_num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def _attaccati(a, b):
+    """b e' il giro subito dopo a, senza passare dai box in mezzo (altrimenti la benzina e' cambiata per il rifornimento)."""
+    if not (a.get("ts") and b.get("ts")) or (a.get("sess") is not None and b.get("sess") is not None and a["sess"] != b["sess"]):
+        return False
+    return 0 < b["ts"] - a["ts"] <= b["tempo_ms"] / 1000.0 * 1.3 + 15
+
+
+def _sporco(g):
+    return g.get("valido", True) is False or bool(g.get("sporco"))
+
+
+def misura(giri, auto, pista):
+    """Dai giri salvati di quest'auto su questa pista: {giro_s, consumo, energia, n, n_giri, serbatoio, lung_m} (None dove manca il dato).
+    Solo giri PULITI: non annullati, non sporchi, entro il 107% del migliore pulito. Consumo: il campo `consumo` del giro (da k02) oppure,
+    per i giri vecchi, la differenza con il giro subito prima se attaccato. n = quanti giri hanno dato il consumo. None se non ci sono giri."""
+    lst = sorted([x for x in (giri or []) if x.get("auto") == auto and x.get("pista") == pista and _ok_num(x.get("tempo_ms")) and x["tempo_ms"] > 30000],
+                 key=lambda x: x.get("ts") or 0)[-ULTIMI_GIRI:]
+    if not lst:
+        return None
+    buoni = [x for x in lst if not _sporco(x)] or lst
+    mig = min(x["tempo_ms"] for x in buoni)
+    puliti = [x for x in buoni if x["tempo_ms"] <= mig * SOGLIA_PULITO]
+    ids = {id(x) for x in puliti}
+    campioni = {"l": [], "e": []}
+    for i, g in enumerate(lst):
+        if id(g) not in ids:
+            continue
+        c = g.get("consumo") if isinstance(g.get("consumo"), dict) else None
+        if c:
+            for k in ("l", "e"):
+                if _ok_num(c.get(k)) and c[k] > 0:
+                    campioni[k].append(c[k])
+            continue
+        prec = lst[i - 1] if i else None
+        if prec is None or id(prec) not in ids or not _attaccati(prec, g):
+            continue
+        for k, campo, tetto in (("l", "carburante", 60), ("e", "energia", 60)):
+            a, b = prec.get(campo), g.get(campo)
+            if _ok_num(a) and _ok_num(b) and 0 < a - b < tetto:
+                campioni[k].append(a - b)
+    n_l, n_e = len(campioni["l"]), len(campioni["e"])
+    media = lambda v: round(sum(v) / len(v), 2) if v else None
+    serb = next((x["serbatoio"] for x in reversed(lst) if _ok_num(x.get("serbatoio")) and x["serbatoio"] > 0), None)
+    lung = next((x["lung"] for x in reversed(lst) if _ok_num(x.get("lung")) and x["lung"] > 500), None)
+    return {"giro_s": round(sum(x["tempo_ms"] for x in puliti) / len(puliti) / 1000.0, 2), "n_giri": len(puliti),
+            "consumo": media(campioni["l"]), "energia": media(campioni["e"]), "n": max(n_l, n_e),
+            "serbatoio": round(serb, 1) if serb else None, "lung_m": round(lung) if lung else None}
+
+
+def stima_da_altre_piste(giri, auto, lung_m):
+    """Senza consumo misurato su questa pista: quello a chilometro della STESSA auto sulle altre piste, per la lunghezza di questa.
+    {consumo, energia} oppure None (serve la lunghezza della pista e almeno un'altra pista con il consumo misurato)."""
+    if not lung_m:
+        return None
+    km = {"consumo": [], "energia": []}
+    for p in {x.get("pista") for x in giri or [] if x.get("auto") == auto and x.get("pista")}:
+        m = misura(giri, auto, p)
+        if m and m["lung_m"]:
+            for k in km:
+                if m[k]:
+                    km[k].append(m[k] / (m["lung_m"] / 1000.0))
+    if not km["consumo"] and not km["energia"]:
+        return None
+    f = lambda v: round(sum(v) / len(v) * lung_m / 1000.0, 2) if v else None
+    return {"consumo": f(km["consumo"]), "energia": f(km["energia"])}
+
+
+def per_telefono(giri, auto, pista):
+    """Il riquadro `carb` di una pista nel riassunto del telefono. stima=True quando il consumo non e' misurato qui."""
+    m = misura(giri, auto, pista)
+    if not m:
+        return None
+    r = {"giro_s": m["giro_s"], "n_giri": m["n_giri"], "consumo": m["consumo"], "energia": m["energia"], "n": m["n"],
+         "serbatoio": m["serbatoio"], "stima": False}
+    if not m["consumo"] and not m["energia"]:
+        s = stima_da_altre_piste(giri, auto, m["lung_m"])
+        if s:
+            r.update(consumo=s["consumo"], energia=s["energia"], stima=True, n=0)
+    return r

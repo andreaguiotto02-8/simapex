@@ -3178,6 +3178,8 @@ class Gestore(BaseHTTPRequestHandler):
             self._file_telefono("pista3.js", "application/javascript")
         elif p in ("/mese.js", "/m/mese.js"):       # j03: lo stesso calendario a mese per PC e telefono
             self._file_telefono("mese.js", "application/javascript")
+        elif p in ("/carburante.js", "/m/carburante.js"):       # k02: lo stesso calcolatore di carburante per PC e telefono
+            self._file_telefono("carburante.js", "application/javascript")
         elif p in ("/appunti-ui.js", "/m/appunti-ui.js"):       # g03: gli stessi «appunti» per PC e telefono
             self._file_telefono("appunti-ui.js", "application/javascript")
         elif p == "/api/m/ping":
@@ -4430,7 +4432,7 @@ class GestoreRete(Gestore):
     """La porta del telefono: stessa logica di quella del PC, ma solo da indirizzi di casa, con la chiave,
     e solo per le richieste che servono al telefono (niente chiusura, chiavi, copie dei comandi)."""
     locale = False
-    LIBERI = ("/m", "/m/", "/m/manifest.json", "/m/icona-192.png", "/m/icona-512.png", "/api/m/ping", "/confronto.js", "/m/confronto.js", "/pista3.js", "/m/pista3.js", "/mese.js", "/m/mese.js", "/appunti-ui.js", "/m/appunti-ui.js", "/favicon.ico")
+    LIBERI = ("/m", "/m/", "/m/manifest.json", "/m/icona-192.png", "/m/icona-512.png", "/api/m/ping", "/confronto.js", "/m/confronto.js", "/pista3.js", "/m/pista3.js", "/mese.js", "/m/mese.js", "/carburante.js", "/m/carburante.js", "/appunti-ui.js", "/m/appunti-ui.js", "/favicon.ico")
     GET_OK = ("/api/stato", "/api/adesso", "/api/dafare", "/api/sessioni", "/api/sessione", "/api/pista", "/api/setup", "/api/assistente",
               "/api/coach", "/api/garage", "/api/programma", "/api/m/", "/api/confronto", "/api/richieste", "/api/rotazioni", "/api/allenamento", "/api/simgrid")
     POST_OK = ("/api/carriera", "/api/dafare", "/api/setup-nome", "/api/commento", "/api/corso", "/api/ingegnere", "/api/assistente/proponi",
