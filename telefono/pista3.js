@@ -10,6 +10,7 @@ const IC={
  separazione:'<svg class="p3-ic" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="#6b7587" stroke-width="1.5" stroke-linecap="round" role="img" aria-label="Giro di separazione"><path d="M3 8h10"/></svg>',
  veloce:'<svg class="p3-ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="#a855f7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Giro veloce"><circle cx="8" cy="9.3" r="5.4"/><path d="M8 9.3V6.4"/><path d="M6.3 1.4H9.7M8 1.4V3.6"/><path d="M12.4 4.2L13.3 3.3"/></svg>',
  pulito:'<svg class="p3-ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="#8a93a3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Giro pulito"><path d="M4 8.6L7 11.4L12.2 5.4"/></svg>',
+ boxs:'<svg class="p3-ic" viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="#8a93a3" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Giro di uscita o di rientro ai box"><path d="M5 5L11 11M11 5L5 11"/></svg>',
  sporco:'<svg class="p3-ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="#e5484d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Giro sporco o nullo"><path d="M5 5L11 11M11 5L5 11"/></svg>'};
 const icona=k=>IC[k]||"";
 /* g02: i giri divisi in BLOCCHI (giri veloci / passo gara, con il giro di separazione in mezzo). E' lo stesso calcolo di simapex/blocchi.py (i test lo
@@ -51,6 +52,27 @@ function blCostruisci(gi,rows,marche){
   for(const b of out){if(resto<=0)break;const g=b.giri.slice(0,resto);resto-=g.length;fin.push(Object.assign({},b,{giri:g}))}
   return fin}catch(e){return null}}
 window.P3Blocchi={dividi:blDividi,titolo:blTitolo,costruisci:blCostruisci};
+
+/* j01 (27/12/2026): telefono semplice - UNA lista di giri, ognuno con numero, tempo e una icona. Solo per VEDERE i giri: i giri salvati e come si contano non cambiano.
+   Nei giri salvati non c'e' scritto se si e' passati dai box: lo si ricava dai tempi (stessa regola dei blocchi: tra due giri manca piu' di 25 s e piu' di 1,6 giri).
+   Sporco = annullato dal gioco (fuori pista, track limits, nullo) OPPURE giro di uscita (primo giro della sessione e primo dopo i box) OPPURE giro di rientro
+   (l'ultimo prima dei box; e l'ultimo giro della sessione se e' oltre +5% sul migliore pulito, perche' di solito e' il rientro).
+   Il giro piu' veloce e' il migliore tra i giri non sporchi. Righe in ordine di giro (1, 2, 3...). */
+const SEM={ultimoLento:105};
+function semplice(sess){
+ const n=sess.length,box=[];                    /* box[i] = true se prima del giro i ci si e' fermati ai box */
+ for(let i=1;i<n;i++)box[i]=blBox({ts:sess[i-1].ts,sess:null},{ts:sess[i].ts,ms:sess[i].tempo_ms,sess:null});
+ const mot=new Array(n).fill(null),sp=sess.map(g=>!!g.sp);
+ sess.forEach((g,i)=>{if(g.sp)mot[i]=g.sm||"Giro sporco"});
+ const segna=(i,t)=>{if(i>=0&&i<n&&!sp[i]){sp[i]=true;mot[i]=t}};
+ segna(0,"Uscita dai box");
+ for(let i=1;i<n;i++)if(box[i]){segna(i-1,"Rientro ai box");segna(i,"Uscita dai box")}
+ let mig=null;sess.forEach((g,i)=>{if(!sp[i]&&(mig===null||g.tempo_ms<sess[mig].tempo_ms))mig=i});
+ if(n>1&&!sp[n-1]&&mig!==null&&sess[n-1].tempo_ms*100>sess[mig].tempo_ms*SEM.ultimoLento)segna(n-1,"Rientro ai box");
+ const righe=sess.map((g,i)=>({n:i+1,k:g.k||null,ms:g.tempo_ms,icona:sp[i]?"sporco":i===mig?"veloce":"pulito",
+  motivo:mot[i],tipo:!sess[i].sp&&sp[i]?"box":null,boxPrima:!!box[i]}));
+ return{righe,mig:mig===null?null:sess[mig].tempo_ms,box:box.filter(Boolean).length}}
+window.P3Semplice=semplice;
 
 const CSS=`
 .p3{display:flex;flex-direction:column;height:100%;background:#05070a;color:#f2f5f8;font-variant-numeric:tabular-nums;font-family:inherit;box-sizing:border-box;overflow:hidden}
@@ -165,6 +187,23 @@ body:not(.p3on) .p3-el{height:auto;min-height:78dvh}
  .p3-tab .p3-g .p3-m{display:none}
 }
 @media (orientation:landscape) and (max-height:520px){.p3-gtop{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}.p3-gtop .p3-delta b{font-size:56px}.p3-tab .p3-g .p3-m{display:none}}
+/* j01: lista semplice dei giri (telefono) */
+.p3-sl{flex:1;min-height:0;overflow:auto}
+.p3-sr{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:.7em;width:100%;min-height:48px;padding:.3em .5em;border-top:1px solid #131a26;touch-action:manipulation}
+.p3-sr[aria-pressed=true]{background:#14202f;box-shadow:inset 3px 0 0 var(--ac,#ff5a1f)}
+.p3-sr:focus-visible{outline:2px solid #9aa6b6;outline-offset:-2px}
+.p3-sr .p3-sn{flex:none;width:2.2em;color:#9aa6b6;font-weight:700;text-align:right}
+.p3-sr .p3-st{flex:none;font-weight:800;font-size:1.2em;white-space:nowrap}
+.p3-sr .p3-sm{flex:1;min-width:0;color:#7d8798;font-size:.8em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p3-sr .p3-ic{flex:none;margin-left:auto}
+.p3-sr.p3-sp .p3-st{color:#9aa6b6;font-weight:600}
+.p3-sr.p3-vl .p3-st{color:#c084fc}
+.p3-bx{display:flex;align-items:center;gap:.6em;min-height:22px;padding:0 .5em;color:#7d8798;font-size:.72em;font-weight:700;text-transform:uppercase;letter-spacing:.1em;border-top:1px solid #131a26}
+.p3-bx::before,.p3-bx::after{content:"";flex:1;height:1px;background:#2a3342}
+.p3-vt{all:unset;box-sizing:border-box;cursor:pointer;flex:none;display:block;width:100%;min-height:48px;line-height:48px;text-align:center;font-weight:800;color:#05070a;background:var(--ac,#ff5a1f);border-radius:10px;margin-top:.5em;touch-action:manipulation}
+.p3-vt:focus-visible{outline:2px solid #f2f5f8;outline-offset:2px}
+.p3-semp .p3-tasti{grid-template-columns:repeat(var(--nt,2),1fr)}
+.p3-semp .p3-sxs{min-width:max-content;overflow:visible}
 @media (max-width:600px) and (orientation:portrait){.p3-tab .p3-b,.p3-tab th.p3-b,.p3-tab .p3-nt,.p3-tab th.p3-nt{display:none}.p3-tab .p3-nm{display:inline}.p3-gtop .p3-delta b{font-size:52px}.p3-tab .p3-g .p3-m{display:block}}
 `;
 let st=document.getElementById("p3css");if(!st){st=document.createElement("style");st.id="p3css";st.textContent=CSS;document.head.appendChild(st)}
@@ -179,8 +218,10 @@ const tipoBreve=t=>t==="prove libere"?"prove":String(t||"");
 const nomeAuto=(a,bello)=>{const n=bello?bello(a):String(a||"");return/^\d+$/.test(n)?"F1 "+n:n};
 function sessioni(d,riga,bello){
  const per={};((d&&d.giri)||[]).forEach(g=>{(per[g.s]=per[g.s]||[]).push(g)});
+ const semp=!!(P3.cfg&&P3.cfg.semplice);
  return Object.keys(per).map(Number).map(s=>{const l=per[s].slice().sort((a,b)=>a.ts-b.ts),ok=l.filter(g=>!g.sp),m=ok.reduce((a,g)=>!a||g.tempo_ms<a.tempo_ms?g:a,null),ty=(l.find(g=>g.ty)||{}).ty||"";
-  return{file:riga.file,auto:riga.auto,pista:riga.pista,s,ts:l[l.length-1].ts,n:l.length,mig:m?m.tempo_ms:null,tipo:tipoBreve(ty),
+  const mg=semp?semplice(l).mig:(m?m.tempo_ms:null);
+  return{file:riga.file,auto:riga.auto,pista:riga.pista,s,ts:l[l.length-1].ts,n:l.length,mig:mg,tipo:tipoBreve(ty),
    t_pista:bello?bello(riga.pista):riga.pista,t_auto:nomeAuto(riga.auto,bello)}})}
 function elencoHtml(L,scelta,vivo){
  let h='<div class="p3 p3-el"><div class="p3-bar"><button class="p3-ind" data-p3x="1" aria-label="Chiudi elenco">‹ Indietro</button><span class="p3-dx">Scegli la sessione</span></div><div class="p3-corpo" role="list">';
@@ -192,7 +233,7 @@ function elencoHtml(L,scelta,vivo){
   if(!L.righe.length)h+='<div class="p3-vuoto">Ancora nessuna sessione salvata.<br><small>Compare dopo la prima sessione.</small></div>';
   L.righe.forEach((r,i)=>{
    const sel=scelta&&scelta.file===r.file&&scelta.s===r.s;
-   h+='<button class="p3-rs" role="listitem" data-p3r="'+i+'" aria-current="'+(!!sel)+'"><span><b>'+E(r.t_pista)+' · '+E(giornoDi(r.ts))+' '+E(oraDi(r.ts))+(r.tipo?', '+E(r.tipo):'')+'</b><small>'+E(r.t_auto)+' · '+r.n+(r.n===1?' giro':' giri')+'</small></span>'+
+   h+='<button class="p3-rs" role="listitem" data-p3r="'+i+'" aria-current="'+(!!sel)+'"><span><b>'+(P3.cfg&&P3.cfg.semplice?E(giornoDi(r.ts))+' '+E(oraDi(r.ts))+' · '+E(r.t_pista):E(r.t_pista)+' · '+E(giornoDi(r.ts))+' '+E(oraDi(r.ts))+(r.tipo?', '+E(r.tipo):''))+'</b><small>'+E(r.t_auto)+' · '+r.n+(r.n===1?' giro':' giri')+(P3.cfg&&P3.cfg.semplice&&r.tipo?' · '+E(r.tipo):'')+'</small></span>'+
     (r.mig!=null?'<span class="p3-mg">'+icona("veloce")+E(tt(r.mig))+'</span>':'<span class="p3-mg p3-no">nessun giro pulito</span>')+'</button>'});
   }
  return h+'</div></div>'}
@@ -235,8 +276,23 @@ function tabella(t,blocchi){
    b.giri.forEach(r=>{h+=riga(r,s,b.tipo==="giri veloci",bz,nt)})})}
  else t.giri.forEach(r=>{h+=riga(r,s,!blocchi,bz,nt)});
  return h+'</tbody></table>'}
+/* j01: la lista semplice. Una sola lista, nessun titolo di gruppo, nessuna media. Tocchi un giro = selezionato; «Telemetria (N)» li apre a confronto. */
+function listaSemplice(t){
+ const sel=P3.sel||{};let h='<div class="p3-sl" id="p3scr" role="list">';
+ t.giri.forEach(r=>{
+  const bx='<div class="p3-bx" role="separator">Box</div>';
+  if(r.boxPrima&&!t.inverso)h+=bx;
+  const on=!!(r.k&&sel[r.k]);
+  h+='<button class="p3-sr'+(r.icona==="sporco"?' p3-sp':r.icona==="veloce"?' p3-vl':'')+'" role="listitem"'+(r.k?' data-p3g="'+E(r.k)+'" aria-pressed="'+on+'"':' disabled')+'><span class="p3-sn">'+E(r.n)+'</span><span class="p3-st">'+E(r.txt)+'</span>'+(r.motivo?'<span class="p3-sm">'+E(r.motivo)+'</span>':'')+icona(r.tipo==="box"?"boxs":r.icona)+'</button>';
+  if(r.boxPrima&&t.inverso)h+=bx});
+ return h+'</div>'}
+function nSel(){return Object.keys(P3.sel||{}).length}
 function tempi(v){
  const t=v.tempi;if(!t)return"";
+ if(P3.cfg&&P3.cfg.semplice){
+  if(!t.giri.length)return'<div class="p3-vuoto">Nessun giro ancora.<br><small>Compaiono dopo il primo giro completo.</small></div>';
+  const n=t.giri.some(r=>r.k)?nSel():0;
+  return listaSemplice(t)+(n?'<button class="p3-vt" data-p3vt="1">Telemetria ('+n+')</button>':'')}
  const leg='<div class="p3-leg"><span>'+icona("veloce")+'Giro veloce</span><span>'+icona("pulito")+'Pulito</span><span>'+icona("sporco")+'Sporco o nullo</span><span><i class="p3-vd"></i>Miglior settore</span></div>';
  if(!t.giri.length)return'<div class="p3-vuoto">Nessun giro ancora.<br><small>Compaiono dopo il primo giro completo.</small></div>'+leg;
  return'<div style="flex:1;min-height:0;overflow:auto">'+tabella(t,true)+'</div>'+leg}
@@ -244,40 +300,42 @@ function tempi(v){
 function ultimiGiri(u){
  if(!u||!u.giri||!u.giri.length)return"";
  return'<div class="p3-ult"><span class="p3-k">Ultimi giri</span>'+tabella(Object.assign({},u,{giri:u.giri.slice(0,6)}),false)+'</div>'}
+const COL_G=["var(--ac,#ff5a1f)","#4da3ff","#3ddc84","#ffd24d","#c084fc","#ff6fb1"];
 function grafico(tel){
- const W=1000,H=300,u=tel.ultimo.v,r=tel.rif&&tel.rif.v;
- const vm=Math.max(60,...u,...(r||[0])),top=Math.ceil(vm/50)*50;
+ const W=1000,H=300,se=tel.serie||[{v:tel.ultimo.v}],u=se[0].v,r=tel.rif&&tel.rif.v;
+ const vm=Math.max(60,...se.map(x=>Math.max(...x.v)),...(r||[0])),top=Math.ceil(vm/50)*50;
  const X=(i,n)=>(i/(n-1)*W).toFixed(1),Y=x=>(H-6-(x/top)*(H-12)).toFixed(1);
  const linea=(a,c,w)=>'<polyline fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round" vector-effect="non-scaling-stroke" points="'+a.map((x,i)=>X(i,a.length)+","+Y(x)).join(" ")+'"/>';
  let s='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" role="img" aria-label="Velocità dell\'ultimo giro sul migliore">';
  for(let y=50;y<top;y+=50)s+='<line x1="0" x2="'+W+'" y1="'+Y(y)+'" y2="'+Y(y)+'" stroke="#161d29" stroke-width="1" vector-effect="non-scaling-stroke"/>';
  if(tel.div)tel.div.forEach(p=>{s+='<line x1="'+(p*W).toFixed(1)+'" x2="'+(p*W).toFixed(1)+'" y1="0" y2="'+H+'" stroke="#3a4558" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>'});
  if(r)s+=linea(r,"#7d8798",2);
- s+=linea(u,"var(--ac,#ff5a1f)",2.4)+'</svg>';
+ se.slice().reverse().forEach((x,j)=>{const c=se.length-1-j;s+=linea(x.v,COL_G[c%COL_G.length],2.4)});s+='</svg>';
  let lab="";
  if(tel.div){const pp=[0].concat(tel.div,[1]);for(let k=0;k<3;k++)lab+='<span style="position:absolute;top:4px;left:calc('+(((pp[k]+pp[k+1])/2)*100).toFixed(1)+'% - 1em);color:#9aa6b6;font-size:.75em;font-weight:700">S'+(k+1)+'</span>'}
  return'<div class="p3-gr">'+s+lab+'</div>'}
 function telemetria(v){
  const t=v.tel;if(!t||!t.ok)return'<div class="p3-vuoto">La telemetria compare dopo il primo giro pulito.</div>';
- let h=grafico(t)+'<div class="p3-gl"><span><i style="background:var(--ac,#ff5a1f)"></i>Ultimo giro'+(t.ultimo.tempo?" "+E(t.ultimo.tempo):"")+'</span>'+(t.rif?'<span><i style="background:#7d8798"></i>'+E(t.nome_rif)+(t.rif.tempo?" "+E(t.rif.tempo):"")+'</span>':'<span>Nessun migliore da confrontare.</span>')+'</div>';
+ let h=grafico(t)+'<div class="p3-gl">'+(t.serie?t.serie.map((x,i)=>'<span><i style="background:'+COL_G[i%COL_G.length]+'"></i>'+E(x.etichetta)+(x.tempo?" "+E(x.tempo):"")+'</span>').join(""):'<span><i style="background:var(--ac,#ff5a1f)"></i>Ultimo giro'+(t.ultimo.tempo?" "+E(t.ultimo.tempo):"")+'</span>')+(t.rif?'<span><i style="background:#7d8798"></i>'+E(t.nome_rif)+(t.rif.tempo?" "+E(t.rif.tempo):"")+'</span>':'<span>Nessun migliore da confrontare.</span>')+'</div>';
  if(t.diff&&t.diff.length)h+='<div class="p3-df">'+t.diff.map(d=>'<div class="p3-box"><span class="p3-k">'+E(d.k)+'</span><b class="p3-'+(d.segno||"pari")+'">'+(d.txt?E(d.txt):"–")+'</b></div>').join("")+'</div>';
  return h}
 function pagina(v,sez,alto,torna){
- const b=(v&&v.barra)||{};
+ const b=(v&&v.barra)||{},sp=!!(P3.cfg&&P3.cfg.semplice),sezs=sp?SEZ.filter(x=>x[0]!=="guida"||P3.guidaOk()):SEZ;
  let corpo;
  const et=v&&v.ok&&v.salvato?'<span class="p3-et p3-grigia">non in gioco</span>':v&&v.ok&&v.collegato?'<span class="p3-et p3-verde">in diretta'+(b.tempo?" "+E(b.tempo):"")+'</span>':"";
  if(v&&v.ok&&v.salvato&&v.vuoto)corpo='<div class="p3-vuoto">'+v.vuoto+'</div>';
  else if(v&&v.ok&&v.salvato)corpo=sez==="tempi"?tempi(v):sez==="telemetria"?telemetria(v):guida(v);
+ else if(!v&&sp)corpo='<div class="p3-vuoto">Un attimo…</div>';
  else if(!v||!v.ok)corpo='<div class="p3-vuoto">Non riesco a leggere la pista adesso.</div>';
  else if(!v.collegato)corpo='<div class="p3-vuoto">Il gioco non è collegato.<br><small>Apri il gioco su una pista.</small></div>';
  else corpo=sez==="tempi"?tempi(v):sez==="telemetria"?telemetria(v):guida(v);
- return'<div class="p3 p3-s-'+sez+(alto?' p3-alto':'')+'"><div class="p3-bar">'+(v&&v.ok&&v.salvato&&!v.vuoto?'<span class="p3-sg"><button class="p3-sx p3-sxs" data-p3menu="1" aria-label="Torna all’elenco delle sessioni">‹ Sessioni</button><b class="p3-tit">'+E(b.sx||"Pista")+'</b></span>':'<button class="p3-sx p3-sxv" data-p3menu="1" aria-label="Scegli la sessione"><span class="p3-tit">'+E(b.sx||"In pista")+'</span></button>')+'<span class="p3-dx">'+et+E(String(b.dx||"").split(" · ").filter(x=>!b.tempo||x!==b.tempo).join(" · "))+'</span></div><div class="p3-corpo" id="p3corpo">'+(torna?'<button class="p3-torna" data-p3d="1">Torna alla diretta</button>':'')+corpo+
-  '</div><div class="p3-tasti" role="tablist" aria-label="Schermata in pista">'+SEZ.map(([k,n])=>'<button role="tab" data-p3="'+k+'" aria-selected="'+(k===sez)+'">'+n+'</button>').join("")+'</div></div>'}
+ return'<div class="p3 p3-s-'+sez+(alto?' p3-alto':'')+(sp?' p3-semp':'')+'"'+(sp?' style="--nt:'+sezs.length+'"':'')+'><div class="p3-bar">'+(v&&v.ok&&v.salvato&&!v.vuoto?'<span class="p3-sg"><button class="p3-sx p3-sxs" data-p3menu="1" aria-label="Torna all’elenco delle sessioni">‹ Sessioni</button><b class="p3-tit">'+E(b.sx||"Pista")+'</b></span>':'<button class="p3-sx p3-sxv" data-p3menu="1" aria-label="Scegli la sessione"><span class="p3-tit">'+E(b.sx||"In pista")+'</span></button>')+'<span class="p3-dx">'+et+E(String(b.dx||"").split(" · ").filter(x=>!b.tempo||x!==b.tempo).join(" · "))+'</span></div><div class="p3-corpo" id="p3corpo">'+(torna?'<button class="p3-torna" data-p3d="1">Torna alla diretta</button>':'')+corpo+
+  '</div><div class="p3-tasti" role="tablist" aria-label="Schermata in pista">'+sezs.map(([k,n])=>'<button role="tab" data-p3="'+k+'" aria-selected="'+(k===sez)+'">'+n+'</button>').join("")+'</div></div>'}
 
-const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,scelta:null,elenco:false,lista:null,nl:0,avvio:true,
+const P3={sez:"guida",sel:{},cache:{},ultimo:"",el:null,cfg:null,occ:false,scelta:null,elenco:false,lista:null,nl:0,avvio:true,
  pagina,icona,sessioni,
  /* f01: la sessione scelta resta finche' non ne scegli un'altra; riaprendo l'app si riparte dall'ultima (sta solo in memoria) */
- azzera(){P3.cache={};P3.scelta=null;P3.elenco=false;P3.nl++;P3.lista=null;P3.ultimo="";P3.avvio=true;P3.disegna()},
+ azzera(){P3.cache={};P3.sel={};P3.scelta=null;P3.elenco=false;P3.nl++;P3.lista=null;P3.ultimo="";P3.avvio=true;P3.disegna()},
  /* f02: un errore non resta muto: si riprova una volta dopo 2 s e, se l'elenco resta vuoto, c'e' il tasto «Riprova». Il motivo vero va nel registro (cfg.diag). */
  diag(t){try{if(P3.cfg&&P3.cfg.diag)P3.cfg.diag(String(t))}catch(e){}},
  apriElenco(){
@@ -288,9 +346,14 @@ const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,scelta:null,
   leggi().then(r=>ok(r).stato!=="errore"?r:new Promise(f=>setTimeout(f,2000)).then(()=>k===P3.nl?leggi():r)).then(r=>{if(k===P3.nl){P3.lista=ok(r);P3.disegna()}})},
  chiudiElenco(){P3.elenco=false;P3.nl++;P3.disegna()},
  vaiA(i){const r=P3.lista&&P3.lista.righe&&P3.lista.righe[i];if(!r)return;
-  P3.scelta={file:r.file,auto:r.auto,pista:r.pista,s:r.s};P3.elenco=false;P3.nl++;P3.cache={};P3.ultimo="";P3.disegna();P3.tick()},
- torna(){P3.scelta=null;P3.elenco=false;P3.nl++;P3.cache={};P3.ultimo="";P3.disegna();P3.tick()},
+  P3.scelta={file:r.file,auto:r.auto,pista:r.pista,s:r.s};P3.sel={};P3.elenco=false;P3.nl++;P3.cache={};P3.ultimo="";P3.disegna();P3.tick()},
+ torna(){P3.scelta=null;P3.sel={};P3.elenco=false;P3.nl++;P3.cache={};P3.ultimo="";P3.disegna();P3.tick()},
  vivo(){return !!(P3.cfg&&P3.cfg.vivo&&P3.cfg.vivo())},
+ /* j01: telefono semplice - Guida solo a gioco collegato e non guardando una sessione salvata; altrimenti la scheda di partenza e' Tempi */
+ guidaOk(){return !!(P3.cfg&&P3.cfg.semplice)&&P3.vivo()&&!P3.scelta},
+ sezE(){return P3.cfg&&P3.cfg.semplice&&P3.sez==="guida"&&!P3.guidaOk()?"tempi":P3.sez},
+ selChiavi(){return Object.keys(P3.sel)},
+ tocca(k){if(P3.sel[k])delete P3.sel[k];else P3.sel[k]=1;delete P3.cache.telemetria;P3.disegna()},
  /* cfg: {carica(sez)->Promise<json>, attivo()->bool (la schermata e' aperta), menu()->void (Otto tocca la barra in alto)} */
  monta(el,cfg){
   P3.cfg=cfg;
@@ -298,6 +361,8 @@ const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,scelta:null,
    el.addEventListener("click",e=>{
     const t=e.target.closest("[data-p3]");if(t){P3.imposta(t.dataset.p3);return}
     P3.avvio=false;
+    const gg=e.target.closest("[data-p3g]");if(gg){P3.tocca(gg.dataset.p3g);return}
+    if(e.target.closest("[data-p3vt]")){P3.imposta("telemetria");return}
     if(e.target.closest("[data-p3mappa]")){P3.mappaOn=!P3.mappaOn;P3.ultimo="";P3.disegna();return}
     if(e.target.closest("[data-p3d]")){P3.torna();return}
     if(e.target.closest("[data-p3x]")){P3.chiudiElenco();return}
@@ -308,17 +373,19 @@ const P3={sez:"guida",cache:{},ultimo:"",el:null,cfg:null,occ:false,scelta:null,
   if(!P3.timer)P3.timer=setInterval(P3.tick,cfg.ogni||1000)},
  imposta(sez){
   if(!SEZ.some(x=>x[0]===sez))return false;
-  if(sez!==P3.sez){P3.sez=sez;P3.disegna();P3.tick()}
+  if(sez!==P3.sezE()){P3.sez=sez;P3.disegna();P3.tick()}
   return true},
  disegna(){
   if(!P3.el)return;
-  const h=P3.elenco?elencoHtml(P3.lista,P3.scelta,P3.vivo()):pagina(P3.cache[P3.sez]||null,P3.sez,P3.cfg&&P3.cfg.alto,!!P3.scelta&&P3.vivo())+"";
+  const se=P3.sezE(),h=P3.elenco?elencoHtml(P3.lista,P3.scelta,P3.vivo()):pagina(P3.cache[se]||null,se,P3.cfg&&P3.cfg.alto,!!P3.scelta&&P3.vivo())+"";
   if(h===P3.ultimo)return;
-  P3.ultimo=h;P3.el.innerHTML=h},
+  const sc=P3.el.querySelector("#p3scr"),y=sc?sc.scrollTop:null;      /* ridisegnando, la lista resta dov'era */
+  P3.ultimo=h;P3.el.innerHTML=h;
+  if(y!==null){const n=P3.el.querySelector("#p3scr");if(n)n.scrollTop=y}},
  async tick(){
   if(P3.occ||!P3.cfg||!P3.cfg.attivo()||document.hidden)return;
-  P3.occ=true;const sez=P3.sez,k=P3.scelta;
-  try{const j=await P3.cfg.carica(sez,P3.scelta);const v=j&&j.v?j.v:j;if(v&&v.ok!==undefined){if(k===P3.scelta)P3.cache[sez]=v}else P3.cache[sez]={ok:false}}
+  P3.occ=true;const sez=P3.sezE(),k=P3.scelta,sg=P3.selChiavi().join("|");
+  try{const j=await P3.cfg.carica(sez,P3.scelta,P3.selChiavi());const v=j&&j.v?j.v:j;if(v&&v.ok!==undefined){if(k===P3.scelta&&sg===P3.selChiavi().join("|"))P3.cache[sez]=v}else P3.cache[sez]={ok:false}}
   catch(e){P3.cache[sez]={ok:false}}
   P3.occ=false;
   const w=P3.cache[sez];

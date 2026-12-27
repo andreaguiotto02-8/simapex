@@ -216,7 +216,7 @@ class TestCodice(unittest.TestCase):
 
     def test_la_sezione_cambia_solo_con_un_gesto(self):
         js = leggi("telefono", "pista3.js")
-        self.assertEqual(len(re.findall(r"imposta\(", js)), 4)         # definizione + click + voce + tasto
+        self.assertEqual(len(re.findall(r"imposta\(", js)), 5)         # definizione + click + voce + tasto + «Telemetria (N)» (j01, un tocco di Otto)
         self.assertNotIn("orientation", js.split("imposta(sez)")[1].split("disegna()")[0])
         # il timer chiama solo tick (aggiorna i numeri): mai imposta
         for riga in js.splitlines():
