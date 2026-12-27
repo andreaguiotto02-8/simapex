@@ -141,7 +141,7 @@ class RegistroStile:
 
     def _chiudi(self, d):
         tempo = d.get("ultimo_giro_ms") or 0
-        if self.n < 200 or tempo <= 0:
+        if self.n < 200 or tempo <= 0 or d.get("ultimo_giro_perso"):      # k01: un tempo cancellato dal gioco non entra nel profilo di guida
             return
         n = float(self.n)
         self.giri.append({

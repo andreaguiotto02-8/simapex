@@ -44,12 +44,13 @@ def giri(tempi, pausa=None):
 
 class TestListaCondivisa(unittest.TestCase):
     def test_lista_dall_ultimo_giro_con_box(self):
-        L = js(cmd="lista", sess=giri([140000, 129000, 130000, 129500, 128000], pausa={3: 500}))
-        self.assertEqual([r["n"] for r in L["giri"]], [5, 4, 3, 2, 1])
-        self.assertTrue(L["inverso"])
-        self.assertEqual([r["boxPrima"] for r in L["giri"]], [False, True, False, False, False])
-        self.assertEqual(L["giri"][4]["icona"], "sporco")      # uscita dai box
-        self.assertEqual(L["giri"][0]["txt"], "t128000")
+        L = js(cmd="lista", sess=giri([140000, 129000, 140000, 139500, 128000], pausa={3: 500}))
+        self.assertEqual([r["n"] for r in L["giri"]], [1, 2, 3, 4, 5])      # k01: dal primo all'ultimo
+        self.assertFalse(L["inverso"])
+        self.assertEqual([r["boxPrima"] for r in L["giri"]], [False, False, False, True, False])
+        self.assertEqual(L["giri"][2]["icona"], "sporco")      # rientro ai box
+        self.assertEqual(L["giri"][3]["icona"], "sporco")      # uscita dai box
+        self.assertEqual(L["giri"][4]["txt"], "t128000")
 
     def test_telemetria_di_due_giri_scelti(self):
         s = giri([100000, 99000, 98000, 99500])
@@ -59,13 +60,13 @@ class TestListaCondivisa(unittest.TestCase):
         self.assertIsNone(js(cmd="tel", sess=s, tutti=s, gsel=["nessuno"]))
 
     def test_gioco_acceso_stessa_regola_delle_icone(self):
-        s = giri([140000, 129000, 130000, 129500, 128000], pausa={3: 500})
+        s = giri([140000, 129000, 140000, 139500, 128000], pausa={3: 500})
         gr = [{"n": i + 10, "ts": g["ts"], "ms": g["tempo_ms"], "sp": False, "sm": None} for i, g in enumerate(s)]
         L = js(cmd="vivo", t={"giri": [], "grezzi": gr})
         salvata = js(cmd="lista", sess=s)
         self.assertEqual([r["icona"] for r in L["giri"]], [r["icona"] for r in salvata["giri"]])
         self.assertEqual([r["boxPrima"] for r in L["giri"]], [r["boxPrima"] for r in salvata["giri"]])
-        self.assertEqual([r["n"] for r in L["giri"]], [14, 13, 12, 11, 10])       # i numeri del gioco
+        self.assertEqual([r["n"] for r in L["giri"]], [10, 11, 12, 13, 14])       # i numeri del gioco
         self.assertTrue(all(not r["k"] for r in L["giri"]))
 
     def test_senza_grezzi_resta_com_era(self):

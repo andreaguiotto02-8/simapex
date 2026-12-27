@@ -173,6 +173,8 @@ class Tracce:
                         sp = bool(self.sporco_fn and self.sporco_fn(g["tempo_ms"]))
                     except Exception:
                         sp = False
+                    if d.get("ultimo_giro_perso"):      # k01: il gioco aveva cancellato il tempo: giro sporco
+                        sp = True
                     if sp:
                         g["sp"] = 1
                     prima = self.carica(self.auto, self.pista).get("migliore")
