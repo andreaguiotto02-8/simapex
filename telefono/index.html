@@ -165,6 +165,16 @@ body.p3on header.top,body.p3on nav.barra,body.p3on #msg,body.p3on #sub,body.p3on
 body.p3on main{max-width:none;padding:0}
 body.p3on #p3Vista{height:100dvh}
 #p3Vista .p3{min-height:70dvh}body.p3on #p3Vista .p3{height:100dvh;min-height:0}
+/* j03: calendario a mese (mese.js) */
+.mese{max-width:560px}.meseTesta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}.meseTit{font-size:18px}
+.meseFr{min-width:48px;min-height:44px;font-size:22px;font-weight:700;padding:0 .4em}
+.meseGriglia{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.meseGg{text-align:center;font-size:12px;color:var(--mu,#8f9aae);padding:4px 0}
+.meseVuoto{min-height:46px}.meseG{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-height:46px;padding:5px 0 4px;border:1px solid var(--line,#262d3a);border-radius:10px;background:var(--pan2,#10141b);color:var(--tx,#eef1f6);font:inherit}
+.meseG .meseN{font-size:15px;font-weight:600}.meseG.oggi{border-color:var(--ac,#ff5a1f);box-shadow:inset 0 0 0 1px var(--ac,#ff5a1f)}.meseG.oggi .meseN{color:var(--ac,#ff5a1f);font-weight:800}
+.meseG.sel{background:var(--ac,#ff5a1f);border-color:var(--ac,#ff5a1f);color:#fff}.meseG.sel .meseN{color:#fff}
+.meseP{display:flex;gap:3px;min-height:7px}.mp{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ac,#ff5a1f)}.mp.lezione{background:var(--bl,#4aa3ff)}.meseG.sel .mp{box-shadow:0 0 0 1.5px #fff}
+.meseGiorno{margin-top:12px}.meseGiorno h3{margin:0 0 6px;font-size:17px}.meseEv{padding:8px 0;border-top:1px solid var(--line,#262d3a)}.meseEv.lezione{border-left:3px solid var(--bl,#4aa3ff);padding-left:8px}.meseEv.gara{border-left:3px solid var(--ac,#ff5a1f);padding-left:8px}
+.meseLeg{margin:10px 0 0;font-size:13px}.meseNiente{margin:10px 0 0}
 </style></head><body>
 <header class="top"><div class="testa"><button class="ind" id="indietro" aria-label="Indietro" hidden>←</button><div class="tt"><h1 id="titolo">Pista</h1><span class="tsub" id="tsub"></span></div><span class="pill" id="col" hidden></span><span class="pill gp" id="gpill">non in gioco</span><button class="tb" id="ingBtn" aria-label="Ingegnere" aria-haspopup="true" aria-expanded="false" data-u="ingegnere">🎧<small id="ingSt"></small></button><button class="rot" id="rotellina" aria-label="Menu" aria-haspopup="true" aria-expanded="false" data-u="rotellina"></button></div>
 <div class="mnT" id="mnIng" role="menu" hidden><div class="mnH">Ingegnere</div><button role="menuitemradio" data-ing="parla">Parla<span>voce in cuffia</span></button><button role="menuitemradio" data-ing="appunti">Solo appunti<span>ascolta solo gli appunti</span></button><button role="menuitemradio" data-ing="muto">Muto<span>niente voce</span></button></div>
@@ -177,6 +187,7 @@ body.p3on #p3Vista{height:100dvh}
 <div id="toast" role="status" hidden><span id="toast-t"></span><button id="toast-annulla">Annulla</button></div>
 <script src="confronto.js"></script>
 <script src="pista3.js"></script>
+<script src="mese.js"></script>
 <script src="appunti-ui.js"></script>
 <script src="diretto.js"></script>
 <script>
@@ -247,18 +258,18 @@ const ICONE={pista:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5l3.6-3.6
  giri:'<path d="M3 17c3 0 3-10 8-10s4 8 8 8c3 0 2-8-1-8"/>',crono:'<circle cx="12" cy="14" r="7.5"/><path d="M12 14V9.5M10 2.8h4M12 2.8v3.7M18.2 7.2l1.4-1.4"/>',sessione:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>',setupbox:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',imp:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',richieste:'<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10h6"/>',gare:'<path d="M5 21V4"/><path d="M5 4h14v9H5"/><path d="M12 4v9M5 8.5h14"/>'};
 /* MODELLO COMUNE (s01): 5 voci in basso (Sessione, Calendario, Progressi, Garage, Impostazioni); il resto sono schermate con «Indietro».
    Le schermate di prima (Oggi, Tempi, Altro...) stanno in «Archivio» (Impostazioni › Archivio) e funzionano come sempre. */
-const PRINC=['pista','sessione','calendario','setupbox'];
-const SEZ=PRINC.concat(['carriera','imp','home','piste','altro','rot','comanda','collega','calendario','gare','setup','setupbox','setupv','giri','storico','imp','novita','profilo','comeandata','passate','richieste','allena','tcomm','cruscotto','lezioni','prepost','guidam','sessg']).filter((k,i,a)=>a.indexOf(k)===i);
-const TIT={pista:'Pista',sessione:'Sessione',home:'Oggi',piste:'Tempi',carriera:'Progressi',altro:'Archivio',comanda:'Ingegnere',collega:'Collega il PC',calendario:'Calendario',gare:'Gare online',
- setup:'Modifiche al setup',setupbox:'Garage',setupv:'Setup provati',giri:'Confronta i giri',richieste:'Richieste',storico:'Traguardi e sessioni',imp:'Impostazioni',novita:'Novità',profilo:'Profilo pilota',comeandata:'Com’è andata',passate:'Sessioni passate',rot:'Rotazione circuiti',allena:'Allenamento',tcomm:'Tempi community',cruscotto:'Cruscotto di guida',lezioni:'Lezioni col coach',prepost:'Prima e dopo la gara',guidam:'Guida nei menu',sessg:'Sessioni di gioco'};
-const SUB={sessg:'Ogni sessione di gioco con i suoi stint: tocca per vedere i giri.',guidam:'Dove cliccare per entrare in una gara online, e cosa fare se ti perdi nei menu. A casa, con il PC acceso.',prepost:'Giro guidato di ogni pista, riassunto dell’ultima sessione e obiettivi di tempo. A voce usa il PC.',lezioni:'Cosa ha detto il coach, in breve. La registrazione si accende dal PC e resta sul PC.',cruscotto:'Scegli la versione, la grandezza dei numeri e i colori. Per spostare i riquadri usa il PC.',tcomm:'Tempi di riferimento di una community di piloti (Le Mans Ultimate), con le fasce di livello.',allena:'Un tema alla volta: 5-10 minuti di simulatore.',rot:'Gira i disegni come preferisci: vale su PC e telefono.',comeandata:'La sessione appena finita, in breve.',passate:'Tutte le tue sessioni, divise per gioco.',comanda:'Tocca una domanda: l’ingegnere risponde qui e in cuffia.',setupbox:'Tutte le modifiche, in ordine come nel gioco. Spunta quelle fatte.',setup:'«Avanti» legge la modifica dopo. Fatta nel gioco? Tocca «Fatto».',
+const PRINC=['pista','calendario','setupbox'];
+const SEZ=PRINC.concat(['sessione','setupmod','carriera','imp','home','piste','altro','rot','comanda','collega','calendario','gare','setup','setupmod','setupv','giri','storico','imp','novita','profilo','comeandata','passate','richieste','allena','tcomm','cruscotto','lezioni','prepost','guidam','sessg']).filter((k,i,a)=>a.indexOf(k)===i);
+const TIT={pista:'Pista',home:'Oggi',piste:'Tempi',carriera:'Progressi',altro:'Archivio',comanda:'Ingegnere',collega:'Collega il PC',calendario:'Calendario',gare:'Gare online',
+ setup:'Modifiche al setup',setupmod:'Setup ai box',setupbox:'Garage',sessione:'Telecomando',setupv:'Setup provati',giri:'Confronta i giri',richieste:'Richieste',storico:'Traguardi e sessioni',imp:'Impostazioni',novita:'Novità',profilo:'Profilo pilota',comeandata:'Com’è andata',passate:'Sessioni passate',rot:'Rotazione circuiti',allena:'Allenamento',tcomm:'Tempi community',cruscotto:'Cruscotto di guida',lezioni:'Lezioni col coach',prepost:'Prima e dopo la gara',guidam:'Guida nei menu',sessg:'Sessioni di gioco'};
+const SUB={sessg:'Ogni sessione di gioco con i suoi stint: tocca per vedere i giri.',guidam:'Dove cliccare per entrare in una gara online, e cosa fare se ti perdi nei menu. A casa, con il PC acceso.',prepost:'Giro guidato di ogni pista, riassunto dell’ultima sessione e obiettivi di tempo. A voce usa il PC.',lezioni:'Cosa ha detto il coach, in breve. La registrazione si accende dal PC e resta sul PC.',cruscotto:'Scegli la versione, la grandezza dei numeri e i colori. Per spostare i riquadri usa il PC.',tcomm:'Tempi di riferimento di una community di piloti (Le Mans Ultimate), con le fasce di livello.',allena:'Un tema alla volta: 5-10 minuti di simulatore.',rot:'Gira i disegni come preferisci: vale su PC e telefono.',comeandata:'La sessione appena finita, in breve.',passate:'Tutte le tue sessioni, divise per gioco.',comanda:'Tocca una domanda: l’ingegnere risponde qui e in cuffia.',setupmod:'Tutte le modifiche, in ordine come nel gioco. Spunta quelle fatte.',setup:'«Avanti» legge la modifica dopo. Fatta nel gioco? Tocca «Fatto».',
  giri:'Scegli tu i giri: anche di sessioni e giorni diversi.',richieste:'Una risposta veloce, quando hai un momento.',piste:'Scegli la pista: il tuo migliore è già qui. Anche a PC spento.',
- calendario:'Le tue gare. Tocca una gara per i dettagli.',gare:'Le tue gare, quelle che ti consiglio e tutte le altre del gioco scelto.',
+ calendario:'Le tue gare online e le lezioni col coach. Tocca un giorno.',gare:'Le tue gare, quelle che ti consiglio e tutte le altre del gioco scelto.',
  carriera:SUL_PC?'Cosa fare adesso, il livello e le domande dell’ingegnere.':'Il tuo livello, i traguardi e le ultime sessioni.',
  storico:'Il livello, i traguardi e le ultime sessioni.',profilo:'Uguale in tutti i giochi: come guidi, quanto guidi, i progressi.',setupv:'I setup che hai provato e com’è andata.',collega:'Si fa una volta sola, con il Wi-Fi di casa.'};
 const DAL_PC=s=>s==='comanda'||s==='cruscotto';          // q10: solo il comando parla con il PC; tutto il resto si legge dai dati online, anche fuori casa
 const VECCHIE={box:'comanda',oggi:'home',storico:SUL_PC?'storico':'carriera',cal:'calendario'};  // nomi delle versioni prima della 0.74
-const SUL_PC_SCHERMO={comanda:'setup',setup:'dafare',setupbox:'dafare',carriera:'adesso',giri:'sessioni'};
+const SUL_PC_SCHERMO={comanda:'setup',setup:'dafare',setupmod:'dafare',setupbox:'dafare',carriera:'adesso',giri:'sessioni'};
 let TAB='pista',BASE='pista',cfAperto=false,dopoCollega='';
 /* IL GIOCO: uno solo alla volta, scelto dal tasto in alto. Tutto quello che si vede è di quel gioco. */
 const GIOCHI_T=[['Le Mans Ultimate','LMU'],['ACC','ACC'],['F1 25','F1 25']];
@@ -277,7 +288,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 const svg=(k,cl)=>`<svg viewBox="0 0 24 24" aria-hidden="true"${cl?' class="'+cl+'"':''}>${ICONE[k]}</svg>`;
 function vuoto(ico,frase,cosa,tasto,attr,pieno){return`<div class="vuoto">${svg(ico)}<h2>${frase}</h2><p>${cosa}</p><button class="${pieno?'pri ':''}largo" ${attr}>${tasto}</button></div>`}
 function struttura(){$('sezioni').innerHTML=SEZ.map(k=>`<section id="s-${k}" hidden></section>`).join('');disegnaBarra();
- $('s-setupbox').addEventListener('change',clicSetupBox);$('s-setupbox').addEventListener('click',e=>{if(e.target.closest('button[data-sbazzera]'))clicSetupBox(e)});
+ $('s-setupmod').addEventListener('change',clicSetupBox);$('s-setupmod').addEventListener('click',e=>{if(e.target.closest('button[data-sbazzera]'))clicSetupBox(e)});
  $('barra').onclick=e=>{const b=e.target.closest('.tab');if(b){Uso.tasto('barra-'+b.dataset.s);vai(b.dataset.s,true)}};
  $('indietro').onclick=()=>{Uso.tasto('indietro');indietro()};
  $('s-richieste').addEventListener('click',clicRich);$('s-allena').addEventListener('click',clicAllena);$('s-giri').addEventListener('click',clicGiri);$('s-tcomm').addEventListener('click',clicTcomm);$('s-prepost').addEventListener('change',cambiaPrepostT);$('s-guidam').addEventListener('click',clicGuidaT);$('s-cruscotto').addEventListener('click',clicCru);$('s-tcomm').addEventListener('input',inputTcomm);
@@ -287,14 +298,14 @@ const novitaNuova=()=>leggo('sx_nov','')!==VER||!!novitaNota();
 function disegnaBarra(){const nuova=novitaNuova();const ro=$('rotellina');if(ro){ro.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>'+(nRich()?'<i class="badge n" data-n="'+nRich()+'" title="Richieste da rispondere"></i>':nuova?'<i class="punto" title="Novità da leggere"></i>':'');if(TAB==='imp')ro.setAttribute('aria-current','page');else ro.removeAttribute('aria-current')}
  $('barra').innerHTML=PRINC.map(k=>`<button class="tab" data-s="${k}"${k===BASE?' aria-current="page"':''}>${svg(k)}${TIT[k]}</button>`).join('')}
 function vai(s,mio){s=VECCHIE[s]||s;if(!SEZ.includes(s))s='pista';
- if(!SUL_PC&&s==='setup')s='setupbox';            // da internet la lista delle modifiche è «Setup ai box» (stessi dati, anche a PC spento)
+ if(!SUL_PC&&s==='setup')s='setupmod';            // da internet la lista delle modifiche è «Setup ai box» (stessi dati, anche a PC spento)
  if(!SUL_PC&&DAL_PC(s)){if(fuoriCasa()){informa((s==='cruscotto'?'Il cruscotto di guida':'L’ingegnere')+' funziona solo a casa, con il Wi-Fi e Simapex aperto. Tutto il resto lo vedi da qui.');return}if(LINK.c){informa('Non sono ancora collegato al PC: a casa, con Simapex aperto, si collega da solo.');return}if(apriPc(''))return;dopoCollega=s;s='collega'}
  if(SUL_PC&&s==='collega')s='comanda';
  if(s==='piste'&&TAB==='piste'&&mio)pvAzzera();       // toccare di nuovo «Tempi» riporta all'elenco delle piste
  if(cfAperto||s==='piste'){cfAperto=false;TAB=s;disegnaPiste()}
  TAB=s;if(PRINC.includes(s))BASE=s;
  SEZ.forEach(k=>$('s-'+k).hidden=k!==s);testa();if(mio)avviso('');disegnaBarra();window.scrollTo(0,0);Uso.schermata(s);
- if(s==='pista')disegnaPista();else if(s==='sessione')disegnaSessioneT();else if(s==='altro')disegnaAltro();else if(s==='profilo')disegnaProfilo();else if(s==='novita')disegnaNovita();else if(s==='imp')disegnaImp();else if(s==='collega')disegnaCollega();else if(s==='home')disegnaHome();else if(s==='setupbox')disegnaSetupBox();else if(s==='comeandata')disegnaComeAndata();else if(s==='passate')disegnaPassate();else if(s==='lezioni')caricaLezioni();else if(s==='allena')disegnaAllena();else if(s==='tcomm')disegnaTcomm();else if(s==='prepost')disegnaPrepostT();else if(s==='guidam')disegnaGuidaT();else if(s==='sessg')disegnaSessG();else if(s==='cruscotto')disegnaCruscotto();else if(s==='richieste'){disegnaRichieste();if(!SUL_PC)caricaRichieste()}else if(s==='giri'&&!SUL_PC)disegnaGiri(true);else if(s==='gare'&&!SUL_PC)caricaGare();else if(s==='rot')disegnaRot();
+ if(s==='pista')disegnaPista();else if(s==='sessione')disegnaSessioneT();else if(s==='altro')disegnaAltro();else if(s==='profilo')disegnaProfilo();else if(s==='novita')disegnaNovita();else if(s==='imp')disegnaImp();else if(s==='collega')disegnaCollega();else if(s==='home')disegnaHome();else if(s==='setupmod')disegnaSetupBox();else if(s==='setupbox')disegnaGarageT();else if(s==='calendario')meseDisegnaT();else if(s==='comeandata')disegnaComeAndata();else if(s==='passate')disegnaPassate();else if(s==='lezioni')caricaLezioni();else if(s==='allena')disegnaAllena();else if(s==='tcomm')disegnaTcomm();else if(s==='prepost')disegnaPrepostT();else if(s==='guidam')disegnaGuidaT();else if(s==='sessg')disegnaSessG();else if(s==='cruscotto')disegnaCruscotto();else if(s==='richieste'){disegnaRichieste();if(!SUL_PC)caricaRichieste()}else if(s==='giri'&&!SUL_PC)disegnaGiri(true);else if(s==='gare'&&!SUL_PC)caricaGare();else if(s==='rot')disegnaRot();
  if(SUL_PC){apri(s);if(s==='comanda'&&CHIAVE)Uso.inizia('chiedi-ingegnere')}
 }
 /* h01: testata compatta e menu a tendina (Ingegnere, Gioco, Collega al PC, Registra lezione, Archivio, Impostazioni) */
@@ -359,7 +370,7 @@ function disegnaAltro(){const nuova=novitaNuova(),r=(go,t,x)=>`<button class="vr
  $('s-altro').innerHTML=`<p class="mu" style="margin:0 0 8px">Archivio: le schermate di prima, funzionano come sempre.</p>${r('home','Oggi','la vecchia Home ')}${r('piste','Tempi','piste e giri migliori ')}${r('carriera','Progressi')}<button class="vriga" data-az="tutorial" data-u="come-funziona">Come funziona<span>›</span></button>
  <button class="vriga" data-go="novita">Novità<span>${nuova?'<i class="punto"></i> nuove ':''}›</span></button>${r('imp','Impostazioni')}
  <button class="vriga" data-go="richieste">Richieste<span>${nRich()?'<i class="badge">'+nRich()+'</i> ':''}›</span></button>
- <div class="cg">Altre cose</div>${r('allena','Allenamento')}${r('lezioni','Lezioni col coach')}${r('cruscotto','Cruscotto di guida')}${r('sessg','Sessioni di gioco','stint e giri ')}${r('passate','Sessioni passate')}${r('calendario','Calendario')}${r('setupbox','Setup ai box')}${SUL_PC?r('setup','Modifiche al setup'):''}${r('setupv','Setup provati')}${r('giri','Confronta i giri')}${r('gare','Gare online')}${r('tcomm','Tempi community')}${r('prepost','Prima e dopo la gara')}${r('guidam','Guida nei menu')}${SUL_PC?r('storico','Traguardi e sessioni'):''}
+ <div class="cg">Altre cose</div>${r('allena','Allenamento')}${r('lezioni','Lezioni col coach')}${r('cruscotto','Cruscotto di guida')}${r('sessg','Sessioni di gioco','stint e giri ')}${r('passate','Sessioni passate')}${r('calendario','Calendario')}${SUL_PC?r('sessione','Telecomando','radio dell’ingegnere '):''}${r('setupmod','Setup ai box')}${SUL_PC?r('setup','Modifiche al setup'):''}${r('setupv','Setup provati')}${r('giri','Confronta i giri')}${r('gare','Gare online')}${r('tcomm','Tempi community')}${r('prepost','Prima e dopo la gara')}${r('guidam','Guida nei menu')}${SUL_PC?r('storico','Traguardi e sessioni'):''}
  <p class="mu">Versione ${esc(VER)}${pcv&&pcv!=='__VERSIONE__'?' · Simapex sul PC '+esc(pcv):''}</p>`}
 
 /* --- CRUSCOTTO DI GUIDA (q21): a casa si sceglie la versione, la grandezza dei numeri e i colori; i riquadri si spostano sul PC --- */
@@ -508,8 +519,8 @@ function ricevi(v){const passo=VISTA.df_passo;VISTA=v;disegnaTesta();
  if(v.box&&v.box.id===domandaId&&v.box.r){const r=$('boxRisp');if(r)r.textContent=v.box.r}
  if(v.df_passo!==passo)disegnaSetup();
  if(TAB==='imp')disegnaImp()}
-function apri(s){if(!CHIAVE)return;if(s==='home'||s==='sessione'){caricaCose();caricaAdesso();caricaRichieste()}else if(s==='comanda'||s==='carriera')caricaAdesso();else if(s==='setup'||s==='setupbox')caricaSetup();else if(s==='giri')disegnaGiri(true);else if(s==='richieste'||s==='altro')caricaRichieste();
- else if(s==='imp')disegnaImp();else if(s==='gare')caricaGare();else if(['piste','calendario','storico','setupv','profilo'].includes(s))caricaCose()}
+function apri(s){if(!CHIAVE)return;if(s==='home'||s==='sessione'){caricaCose();caricaAdesso();caricaRichieste()}else if(s==='comanda'||s==='carriera')caricaAdesso();else if(s==='setup'||s==='setupmod')caricaSetup();else if(s==='giri')disegnaGiri(true);else if(s==='richieste'||s==='altro')caricaRichieste();
+ else if(s==='imp')disegnaImp();else if(s==='gare')caricaGare();else if(['piste','calendario','setupbox','storico','setupv','profilo'].includes(s))caricaCose()}
 /* q23: Lezioni col coach (solo i riassunti: l'audio e la trascrizione restano sul PC) */
 const lezL=(t,l)=>l&&l.length?`<h3>${t}</h3><ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
 function htmlLezione(r){const d=new Date((r.inizio||0)*1000),min=Math.round((r.durata_s||0)/60);
@@ -529,7 +540,7 @@ function creaBox(){$('s-comanda').innerHTML=`<div class="card" id="boxSes">Un at
  <div class="riga2"><input id="boxTxt" maxlength="200" placeholder="Altra domanda…" enterkeyhint="send" aria-label="Altra domanda"><button id="boxVai">Chiedi</button></div>
  <div class="tre"><button data-cmd="indietro">◀ Indietro sul PC</button><button data-cmd="ripeti">Ripeti</button><button data-cmd="avanti">Avanti sul PC ▶</button></div>
  <button class="largo" data-cmd="stop">■ Stop ingegnere</button>
- <button class="vriga" data-go="setupbox">Setup ai box (lista da spuntare)<span>›</span></button><button class="vriga" data-go="setup">Modifiche al setup<span>›</span></button>`;
+ <button class="vriga" data-go="setupmod">Setup ai box (lista da spuntare)<span>›</span></button><button class="vriga" data-go="setup">Modifiche al setup<span>›</span></button>`;
  const chiedi=q=>{q=(q||'').trim();if(!q)return;domandaId=String(Date.now());$('boxRisp').textContent='Un attimo…';comanda({box:{q,id:domandaId}});Uso.ok('chiedi-ingegnere');Uso.inizia('chiedi-ingegnere');
   const id=domandaId;setTimeout(()=>{if(domandaId===id&&$('boxRisp').textContent==='Un attimo…'){Uso.errore('ingegnere');$('boxRisp').textContent='Il PC non ha risposto: controlla che Simapex sia aperto e chiedi di nuovo.'}},12000)};
  $('s-comanda').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.q)chiedi(b.dataset.q);else if(b.dataset.cmd)comanda({box:{cmd:b.dataset.cmd,id:String(Date.now())}});else if(b.id==='boxVai'){chiedi($('boxTxt').value);$('boxTxt').value=''}};
@@ -565,7 +576,7 @@ function setupAzione(az,b){if(b)b.disabled=true;return api('/api/dafare',{azione
 function clicSetup(e){const b=e.target.closest('button');if(!b)return;
  if(b.dataset.passo){const P=passi(),i=Math.max(0,Math.min(P.length-1,(VISTA.df_passo==null?-1:VISTA.df_passo)+(+b.dataset.passo)));VISTA.df_passo=i;disegnaSetup();comanda({df_passo:i,leggi:1})}
  else if(b.dataset.df){const az=b.dataset.df;if(DF_CONFERMA[az]){Uso.inizia('setup-fatto');conferma(DF_CONFERMA[az],()=>setupAzione(az),()=>Uso.abbandono('setup-fatto'))}else{informa(az==='analizza'?'Analizzo i giri…':'Preparo il setup…');setupAzione(az,b)}}}
-setInterval(()=>{if(SUL_PC&&CHIAVE&&!document.hidden&&!STATO.in_pista){if(TAB==='setup'||TAB==='setupbox')caricaSetup();else if(TAB==='comanda'||TAB==='carriera')caricaAdesso()}},5000);
+setInterval(()=>{if(SUL_PC&&CHIAVE&&!document.hidden&&!STATO.in_pista){if(TAB==='setup'||TAB==='setupmod')caricaSetup();else if(TAB==='comanda'||TAB==='carriera')caricaAdesso()}},5000);
 /* --- COM'È ANDATA (0.79): a fine sessione la scheda si apre da sola (una volta), poi resta in «Sessioni passate», per gioco. */
 let SESS_ID=null;
 const passate=G=>(carDi(G).sessioni_passate)||[];
@@ -634,7 +645,7 @@ function spunte(){try{return JSON.parse(leggo('sx_spunte','{}'))||{}}catch(e){re
 function spunteDi(id){const v=spunte()[id];return Array.isArray(v)?v:[]}
 function salvaSpunte(id,v){const o=spunte();delete o[id];o[id]=v;const k=Object.keys(o);k.slice(0,Math.max(0,k.length-12)).forEach(x=>delete o[x]);scrivo('sx_spunte',JSON.stringify(o))}
 function tesseraSetupBox(G){const x=schedaBox(G);if(!x||x.stato!=='da_fare'||!x.righe.length)return'';const n=x.righe.length,f=spunteDi(x.id).length;
- return`<button class="tessera sbx" data-go="setupbox">${svg('setup')}<span>Setup ai box<small>${f>=n?'Tutte fatte ✓':(f?f+' di '+n+' fatte':n+(n===1?' modifica da fare':' modifiche da fare'))}</small></span></button>`}
+ return`<button class="tessera sbx" data-go="setupmod">${svg('setup')}<span>Setup ai box<small>${f>=n?'Tutte fatte ✓':(f?f+' di '+n+' fatte':n+(n===1?' modifica da fare':' modifiche da fare'))}</small></span></button>`}
 /* v01 Garage: campo visivo, guida del volante G29, storico delle modifiche. Stessa formula di simapex/garage.py (provata in tests/test_v01_garage.py). */
 const G_FORM={'16:9':[16,9],'16:10':[16,10],'21:9':[21,9],'32:9':[32,9],'4:3':[4,3]};
 function gFov(diag,formato,dist,n){diag=+diag;dist=+dist;n=+n;const f=G_FORM[formato];
@@ -643,7 +654,7 @@ function gFov(diag,formato,dist,n){diag=+diag;dist=+dist;n=+n;const f=G_FORM[for
  return{lmu:r(cl(v,10,100)),acc:r(cl(v,10,120)),f1:r(cl(p,-20,20)),f1_fuori:p<-20||p>20,n:n}}
 let G_PASSO=0,G_DATI=null,G_CHIESTO=false;
 function garageDati(){return(CONS&&CONS.garage)||G_DATI||{}}
-function garageCarica(){if(G_CHIESTO||(CONS&&CONS.garage)||!SUL_PC)return;G_CHIESTO=true;api('/api/garage').then(j=>{G_DATI=j;const el=$('s-setupbox');if(el&&el.dataset.h){el.dataset.h='';disegnaSetupBox()}}).catch(()=>{G_CHIESTO=false})}
+function garageCarica(){if(G_CHIESTO||(CONS&&CONS.garage)||!SUL_PC)return;G_CHIESTO=true;api('/api/garage').then(j=>{G_DATI=j;const el=$('s-setupmod');if(el&&el.dataset.h){el.dataset.h='';disegnaSetupBox()}}).catch(()=>{G_CHIESTO=false})}
 function garageT(){const g=garageDati(),P=g.guida||[],S=g.storico||[],fatti=JSON.parse(leggo('sx_g29','[]')),op=(l)=>l.map(x=>'<option>'+x+'</option>').join('');
  let h=`<div class="card"><h2>Campo visivo (FOV)</h2><p class="mu">Scrivi lo schermo e dove siedi: ti dico il numero per ogni gioco.</p>
   <div class="gtR"><label>Diagonale (pollici)<input type="number" inputmode="decimal" id="gtDiag" value="27"></label><label>Formato<select id="gtForm">${op(Object.keys(G_FORM))}</select></label>
@@ -661,14 +672,14 @@ function garageCalcola(){const r=$('gtRis');if(!r)return;const f=gFov($('gtDiag'
  scrivo('sx_fov',JSON.stringify({d:$('gtDiag').value,f:$('gtForm').value,s:$('gtDist').value,n:$('gtN').value}));
  r.innerHTML=`<div class="gtT"><span>Le Mans Ultimate</span><b>${f.lmu}° verticale</b><span>ACC</span><b>${f.acc}° verticale</b><span>F1 25</span><b>${f.f1} (scala del gioco, -20…+20)</b></div>
   <p class="mu">F1 25 non usa i gradi: è una stima della comunità (0 = 77° orizzontali, 2° a passo), non di EA. Provalo e correggilo a occhio.${f.f1_fuori?' Era fuori scala: ho messo il limite.':''}${f.n>1?' Con '+f.n+' schermi vale il verticale di UNO schermo.':''}</p>`}
-function garageInit(){const el=$('s-setupbox');if(!el||!$('gtDiag'))return;garageCarica();
+function garageInit(){const el=$('s-setupmod');if(!el||!$('gtDiag'))return;garageCarica();
  if(el.dataset.gi!==el.dataset.h){try{const p=JSON.parse(leggo('sx_fov','null'));if(p){$('gtDiag').value=p.d;$('gtForm').value=p.f;$('gtDist').value=p.s;$('gtN').value=p.n}}catch(e){}el.dataset.gi=el.dataset.h}
  garageCalcola()}
 document.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#gtDiag,#gtForm,#gtDist,#gtN'))garageCalcola()});
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-gtp]');if(!b)return;const P=garageDati().guida||[],a=b.dataset.gtp;
  if(a==='ok'){const f=JSON.parse(leggo('sx_g29','[]')),id=P[G_PASSO]&&P[G_PASSO].id;if(id&&!f.includes(id))f.push(id);scrivo('sx_g29',JSON.stringify(f));if(G_PASSO<P.length-1)G_PASSO++}else G_PASSO=Math.max(0,G_PASSO+(+a));
- $('s-setupbox').dataset.h='';disegnaSetupBox()});
-function disegnaSetupBox(){const el=$('s-setupbox');if(!el)return;const G=giocoOra(),x=schedaBox(G);
+ $('s-setupmod').dataset.h='';disegnaSetupBox()});
+function disegnaSetupBox(){const el=$('s-setupmod');if(!el)return;const G=giocoOra(),x=schedaBox(G);
  if(!x||!x.righe.length){metti(el,vuoto('setup','Nessuna modifica al setup di '+esc(nomeGioco(G))+'.','Quando l’ingegnere prepara un setup nuovo ai box, qui trovi la lista da fare con calma.',SUL_PC?'Aggiorna':'Aggiorna adesso','data-az="'+(SUL_PC?'riprova':'aggiorna')+'"')+garageT());garageInit();return}
  const ok=spunteDi(x.id),n=x.righe.length,f=ok.length;
  let h=`<div class="card"><div class="mu">${esc(x.gioco)} · ${esc(bello(x.auto))}${x.quando?' · '+esc(x.quando):''}</div><h2 style="margin:4px 0">${esc(bello(x.pista))}</h2>
@@ -683,10 +694,10 @@ function disegnaSetupBox(){const el=$('s-setupbox');if(!el)return;const G=giocoO
  if(f)h+='<button class="largo" data-sbazzera="1">Togli le spunte</button>';
  metti(el,h+garageT());garageInit()}
 function clicSetupBox(e){const c=e.target.closest('input[data-sb]'),b=e.target.closest('button[data-sbazzera]'),x=schedaBox(giocoOra());if(!x)return;
- if(b){salvaSpunte(x.id,[]);Uso.tasto('setupbox-azzera');disegnaSetupBox();return}if(!c)return;
- const i=+c.dataset.sb;let v=spunteDi(x.id).filter(n=>n!==i);if(c.checked)v.push(i);salvaSpunte(x.id,v);Uso.tasto('setupbox-spunta');
- if(v.length===x.righe.length){Uso.ok('setupbox');informa('Tutte fatte. Buona uscita!');if(SUL_PC&&x.stato==='da_fare')api('/api/dafare',{azione:'spuntato',g:giocoOra()}).catch(()=>{})}
- $('s-setupbox').dataset.h='';disegnaSetupBox();if(TAB==='home')disegnaHome()}
+ if(b){salvaSpunte(x.id,[]);Uso.tasto('setupmod-azzera');disegnaSetupBox();return}if(!c)return;
+ const i=+c.dataset.sb;let v=spunteDi(x.id).filter(n=>n!==i);if(c.checked)v.push(i);salvaSpunte(x.id,v);Uso.tasto('setupmod-spunta');
+ if(v.length===x.righe.length){Uso.ok('setupmod');informa('Tutte fatte. Buona uscita!');if(SUL_PC&&x.stato==='da_fare')api('/api/dafare',{azione:'spuntato',g:giocoOra()}).catch(()=>{})}
+ $('s-setupmod').dataset.h='';disegnaSetupBox();if(TAB==='home')disegnaHome()}
 /* --- CARRIERA (con il PC: cosa fare adesso, domande, debrief) --- */
 const piega=(id,t,c)=>`<details data-apri="${id}" ${aperti.has(id)?'open':''}><summary>${t}</summary>${c}</details>`;
 function disegnaCarriera(){const el=$('s-carriera');if(!el||!SUL_PC)return;const C=AD&&AD.carriera;
@@ -793,7 +804,7 @@ function avviaComando(){CHIAVE=HASH.get('t')||leggo('sx_t','');const chiesta=HAS
  $('s-carriera').addEventListener('toggle',e=>{const id=e.target.dataset&&e.target.dataset.apri;if(id)e.target.open?aperti.add(id):aperti.delete(id)},true);
   mostraConsulta();
  if(!CHIAVE){vai('pista');stato(false);avviso('Questo telefono non è abbinato al PC. Sul PC apri Simapex › Impostazioni › Telefono e inquadra il codice.',true,'Riprova','data-az="ricarica"');return}
- usoAvvia();collega();leggiRot();vai(chiesta||'sessione',!!chiesta);
+ usoAvvia();collega();leggiRot();vai(chiesta||'pista',!!chiesta);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){collega();apri(TAB)}})}
 
 /* =================== CONSULTAZIONE (pagina da internet, anche fuori casa) =================== */
@@ -1025,15 +1036,29 @@ function cambiaPrepostT(e){if(e.target.id==='pp-p'&&PPT.d){PPT.p=e.target.value;
 const SESS={min:+leggo('sx_sess_min','60')||60,fase:'prima',d:null,n:0,db:null,data:null,ap:null};
 /* u01 «Calendario dinamico» (telefono): allenamenti costruiti intorno a lezioni e gare; ogni allenamento apre il SUO foglio.
    A casa: /api/m/piano (e si puo' aggiungere lezione/gara subito). Fuori casa: la copia in pc/prepost.json; le voci nuove partono come file in pc/calendario-telefono. */
-const PIANO={d:null,t:0,msg:''},PG=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
-function pianoHtmlT(j){
- if(!j||!j.sessioni)return '<div class="card"><h2>I tuoi allenamenti</h2><p class="mu">Il piano compare quando il PC lo ha preparato. Intanto puoi aggiungere una lezione o una gara qui sotto.</p>'+pianoFormT()+'</div>';
- let h='<div class="card"><h2>I tuoi allenamenti</h2><p class="mu" style="margin:0 0 6px">Costruiti intorno a lezioni e gare. Se salti una sessione il piano si sposta da solo, senza arretrati.</p>';
- h+=(j.note||[]).map(n=>'<p class="fAvvT">'+sE(n)+'</p>').join('');
- h+=j.sessioni.length?j.sessioni.map(s=>s.stato==='fatto'?`<div class="ob"><b>${sE(s.giorno_bello||s.data)}</b> <span class="mu">fatto, bravo.</span></div>`
-  :`<div class="ob"><b>${sE(s.giorno_bello)}${s.ora?', '+sE(s.ora):''}</b> · ${sE(s.titolo)}${s.spostata?' <span class="mu">(spostata)</span>':''}<div class="mu">${sE(s.motivo||'')}${s.focus?'. '+sE(s.focus):''}</div><button class="bg" data-pfoglio="${sE(s.data)}">Apri il foglio di lavoro</button></div>`).join('')
-  :'<p class="mu">Nessun allenamento nei giorni scelti. Aggiungi una gara o una lezione.</p>';
- return h+pianoFormT()+(SUL_PC&&j.prefs?pianoPrefsT(j.prefs):'')+'</div>'}
+const MESE=Object.assign(Mese.iniziale(),{extra:[]}),PIANO={d:null,t:0,msg:''},PG=['Lun','Mar','Mer','Gio','Ven','Sab','Dom'];
+/* j03: Calendario = un mese normale (mese.js, uguale sul PC). Solo gare online e lezioni col coach; tocchi un giorno e vedi i suoi eventi. */
+function meseVoci(){const G=giocoOra(),v=((TEL&&TEL.calendario)||[]).filter(x=>Mese.tipo(x)==='lezione'||(x.gioco||'Le Mans Ultimate')===G||x.gioco==='Altro gioco'),vistiK=new Set(v.map(x=>String(x.quando).slice(0,16)+'|'+x.titolo));
+ return v.concat(MESE.extra.filter(x=>!vistiK.has(String(x.quando).slice(0,16)+'|'+x.titolo)))}
+function meseDisegnaT(){const el=$('meseT');if(!el)return;
+ el.innerHTML=Mese.html(meseVoci(),MESE,e=>Mese.tipo(e)==='gara'?voceCal(e):'<div class="card meseEv lezione"><div class="mu">Lezione col coach'+(/[ T](\d\d:\d\d)/.test(e.quando)?' · '+esc(RegExp.$1):'')+'</div><b>'+esc(e.titolo||'')+'</b></div>')}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mese]');if(!b||!$('meseT')||!$('meseT').contains(b))return;
+ Object.assign(MESE,Mese.tocca(MESE,b.dataset.mese));Uso.tasto('mese-'+b.dataset.mese.split(':')[0]);meseDisegnaT()});
+/* j03: Garage = solo l'essenziale: i giochi, le auto e le piste che hai usato, le impostazioni. Il resto (lista modifiche, campo visivo, volante) sta in Archivio. */
+function disegnaGarageT(){const el=$('s-setupbox');if(!el)return;const G=giocoOra();
+ const conta=g=>vociPiste(g).reduce((n,v)=>n+(v.giri||0),0);
+ let h='<div class="card"><h2>Giochi</h2>'+GIOCHI_T.map(([g,n])=>`<button class="rp tt${g===G?' sel':''}" data-gg="${esc(g)}" aria-pressed="${g===G}"><span><b>${esc(nomeGioco(g))}</b><small>${conta(g)?conta(g)+' giri':'ancora nessun giro'}</small></span><span class="num">${g===G?'scelto':''}</span></button>`).join('')+'</div>';
+ const V=vociPiste(G),au={},pi={};
+ V.forEach(v=>{const a=au[v.auto]=au[v.auto]||{n:nomeAutoV(v),giri:0,ts:0};a.giri+=v.giri||0;a.ts=Math.max(a.ts,v.ultimo_ts||0);
+  const q=pi[v.pista]=pi[v.pista]||{giri:0,ts:0};q.giri+=v.giri||0;q.ts=Math.max(q.ts,v.ultimo_ts||0)});
+ const riga=(t,giri,ts)=>`<div class="kv"><span>${esc(t)}</span><b>${giri} ${giri===1?'giro':'giri'}${ts?' · '+esc(fa(ts)):''}</b></div>`;
+ const auL=Object.values(au).sort((a,b)=>b.ts-a.ts),piL=Object.entries(pi).sort((a,b)=>b[1].ts-a[1].ts);
+ h+=`<div class="card"><h2>Auto usate · ${esc(nomeGioco(G))}</h2>${auL.length?auL.map(a=>riga(a.n,a.giri,a.ts)).join(''):'<p class="mu" style="margin:0">Compaiono dopo i primi giri.</p>'}</div>`;
+ h+=`<div class="card"><h2>Piste usate · ${esc(nomeGioco(G))}</h2>${piL.length?piL.map(([k,q])=>riga(bello(k),q.giri,q.ts)).join(''):'<p class="mu" style="margin:0">Compaiono dopo i primi giri.</p>'}</div>`;
+ h+=`<button class="vriga" data-go="imp">Impostazioni<span>›</span></button>`;
+ metti(el,h)}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#s-setupbox [data-gg]');if(!b)return;Uso.tasto('garage-gioco');scegliGioco(b.dataset.gg,'mano');disegnaGarageT()});
+function pianoHtmlT(j){return pianoFormT()}
 function pianoFormT(){return `<details style="margin-top:8px"><summary><b>Aggiungi lezione o gara</b></summary><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px">
  <select id="pfK"><option value="lezione">Lezione col coach (in chiamata)</option><option value="gara">Gara online</option></select>
  <input id="pfQ" type="datetime-local"><input id="pfT" placeholder="Nome (es. Lezione con Marco, Gara Monza)" autocomplete="off"><button class="bg" data-paggiungi="1">Aggiungi al calendario</button><span class="mu" id="pfMsg">${sE(PIANO.msg)}</span></div></details>`}
@@ -1041,35 +1066,25 @@ function pianoPrefsT(p){const ch=(l,a)=>PG.map((n,i)=>`<label style="margin-righ
  return `<details style="margin-top:8px"><summary><b>Giorni e orari preferiti</b></summary><p class="mu">In settimana la sera; nel weekend solo se serve a preparare una gara o una lezione.</p>
  <div>${ch('giorni',p.giorni)} alle <input type="time" style="width:auto" id="ppSera" value="${sE(p.ora_sera)}"></div><div style="margin-top:6px">${ch('weekend',p.weekend)} alle <input type="time" style="width:auto" id="ppWe" value="${sE(p.ora_weekend)}"></div>
  <div style="margin-top:6px">Al massimo <input type="number" id="ppMax" min="1" max="7" value="${p.max_settimana}" style="width:3.5em"> a settimana · <button class="bg" data-psalva="1">Salva</button> <span class="mu" id="ppMsg"></span></div></details>`}
-async function pianoCaricaT(forza){
- const el=$('pianoT');if(!el)return;
- if(!PIANO.d){try{PIANO.d=JSON.parse(leggo('sx_piano','null'))}catch(e){}}
- el.innerHTML=pianoHtmlT(PIANO.d);
- if(!forza&&Date.now()-PIANO.t<20000)return;PIANO.t=Date.now();
- try{let j=null;
-  if(SUL_PC)j=await api('/api/m/piano?gioco='+encodeURIComponent(giocoOra()));
-  else if(leggo('sx_k','')){const n=await scarica('pc/prepost.json');j=n&&n.piano}
-  if(j&&j.sessioni){PIANO.d=j;scrivo('sx_piano',JSON.stringify(j));const e2=$('pianoT');if(e2)e2.innerHTML=pianoHtmlT(j)}}catch(e){}}
+async function pianoCaricaT(forza){const el=$('pianoT');if(el)el.innerHTML=pianoFormT()}
 async function pianoAggiungi(){
  const q=($('pfQ')||{}).value,k=($('pfK')||{}).value,t=(($('pfT')||{}).value||'').trim();
  if(!q){PIANO.msg='Scegli giorno e ora.';pianoCaricaT();return}
  const c={azione:'aggiungi',tipo:k,quando:q.replace('T',' '),titolo:t||(k==='lezione'?'Lezione col coach':'Gara online'),gioco:giocoOra()};
  try{
-  if(SUL_PC){const j=await api('/api/m/calendario',c);if(j&&j.sessioni){PIANO.d=j;scrivo('sx_piano',JSON.stringify(j))}PIANO.msg='Aggiunta. Il piano si è aggiornato.'}
+  if(SUL_PC){const j=await api('/api/m/calendario',c);if(j&&j.sessioni){PIANO.d=j;scrivo('sx_piano',JSON.stringify(j))}MESE.extra.push({quando:q.replace('T',' '),titolo:c.titolo,tipo:c.tipo,gioco:c.gioco,online:true});PIANO.msg='Aggiunta al calendario.'}
   else if(leggo('sx_k','')){const f='c'+Date.now()+Math.floor(Math.random()*1e4)+'.json';
    const r=await fetch(GH+'pc/calendario-telefono/'+f,{method:'PUT',headers:{Authorization:'Bearer '+leggo('sx_k',''),Accept:'application/vnd.github+json','Content-Type':'application/json'},
     body:JSON.stringify({message:'calendario dal telefono',content:b64(JSON.stringify({tipo:c.tipo,quando:c.quando,titolo:c.titolo,gioco:c.gioco}))})});
-   PIANO.msg=(r.status===200||r.status===201)?'Salvata. Il PC la legge appena Simapex è acceso e il piano si aggiorna.':'Non riesco a mandarla ora: riprova tra poco.'}
+   if(r.status===200||r.status===201)MESE.extra.push({quando:q.replace('T',' '),titolo:c.titolo,tipo:c.tipo,gioco:c.gioco,online:true});PIANO.msg=(r.status===200||r.status===201)?'Salvata. Il PC la legge appena Simapex è acceso.':'Non riesco a mandarla ora: riprova tra poco.'}
   else PIANO.msg='Per aggiungere da fuori casa serve abbinare il telefono (Impostazioni).'}
  catch(e){PIANO.msg='Non riesco ad aggiungerla adesso: riprova tra poco.'}
- pianoCaricaT()}
+ pianoCaricaT();meseDisegnaT()}
 async function pianoSalvaPrefs(){
  const g=l=>[...document.querySelectorAll('input[data-ppg="'+l+'"]:checked')].map(x=>+x.value);
  try{const j=await api('/api/m/piano',{gioco:giocoOra(),prefs:{giorni:g('giorni'),weekend:g('weekend'),ora_sera:$('ppSera').value,ora_weekend:$('ppWe').value,max_settimana:+$('ppMax').value}});
   if(j&&j.sessioni){PIANO.d=j;scrivo('sx_piano',JSON.stringify(j))}pianoCaricaT();const m=$('ppMsg');if(m)m.textContent='Salvato.'}catch(e){const m=$('ppMsg');if(m)m.textContent='Non sono riuscito a salvare.'}}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.pfoglio){SESS.data=b.dataset.pfoglio;SESS.d=null;SESS.fase='prima';vai('sessione',true);return}
- if(b.dataset.pfoggi){SESS.data=null;SESS.d=null;disegnaSessioneT();return}
  if(b.dataset.paggiungi){pianoAggiungi();return}
  if(b.dataset.psalva){pianoSalvaPrefs()}});
 
@@ -1219,17 +1234,8 @@ function debriefHtmlT(d){
  <div class="dbPT"><span class="dbKT">Le tue segnalazioni</span>${seg.length?'<ul>'+seg.map(x=>'<li>'+sE(x.testo)+'</li>').join('')+'</ul>':'<p class="mu">Nessuna segnalazione in questa sessione.</p>'}</div>
  <p class="mu" style="margin:6px 0 0">Sessione segnata come fatta.</p></div>`}
 function sessioneHtmlT(){
- /* e1: una pagina sola (niente tasti Prima / In pista / Dopo / Run): foglio, telecomando a casa, debriefing, poi le altre schermate */
- let h='';
- if(SESS.data)h+=`<div class="card">Allenamento del calendario: <b>${sE(SESS.data)}</b> <button class="bg" data-pfoggi="1">Foglio di oggi</button></div>`;
- if(SESS.ap&&SESS.ap.prima)h+=AppUI.primaHtml(SESS.ap.prima,'sess',!SUL_PC);
- h+='<div class="card"><b>Prima · quanto tempo hai?</b><div class="tre">'+[30,60,90].map(m=>`<button data-smin="${m}" aria-pressed="${SESS.min===m}" class="${SESS.min===m?'sel':''}">${m} minuti</button>`).join('')+'</div></div>';
- h+=SESS.d?foglioHtmlT(SESS.d):'<p class="mu">Preparo il foglio…</p>';
- if(SUL_PC)h+='<div class="cg">Telecomando</div>'+telecomandoHtml()+'<div class="cg">Mostra sul PC</div>'+mostraSulPcHtml();
- h+='<div class="cg">Dopo</div>'+debriefHtmlT(SESS.db)+(SESS.ap?AppUI.dopoHtml(SESS.ap.dopo,!SUL_PC):'');
- const r=(go,t,x)=>`<button class="vriga" data-go="${go}">${t}<span>${x||''}›</span></button>`;
- h+='<div class="cg">Progressi e archivio</div>'+r('carriera','Progressi','livello, traguardi, ultime sessioni ')+r('comeandata','Com’è andata')+r('prepost','Prima e dopo la gara')+r('sessg','Sessioni di gioco','stint e giri ')+r('passate','Sessioni passate')+r('giri','Confronta i giri')+r('allena','Allenamento')+r('lezioni','Lezioni col coach')+r('piste','Tempi','piste e giri migliori ')+r('altro','Archivio','tutte le altre schermate ');
- return h}
+ /* j03: la pagina «Sessione» (lavoro da fare, foglio, debriefing) non c'è più; resta solo il telecomando della radio, raggiungibile da Archivio */
+ return(SUL_PC?'<div class="cg">Telecomando</div>'+telecomandoHtml()+'<div class="cg">Mostra sul PC</div>'+mostraSulPcHtml():'<div class="rcAvv">Il telecomando funziona solo a casa, con il Wi-Fi di casa e Simapex aperto sul PC.</div>')}
 async function debriefCaricaT(){
  const el=$('s-sessione');let d=null;
  try{if(SUL_PC){const j=await api('/api/m/debriefing');d=j&&j.ok?j.debrief:null}
@@ -1249,14 +1255,7 @@ function appuntiPistaT(){const el=$('apPistaT');if(!el)return;
  if(STATO&&STATO.collegato&&SUL_PC){metti(el,'');return}
  metti(el,SESS.ap&&SESS.ap.prima?AppUI.primaHtml(SESS.ap.prima,'pista',!SUL_PC):'')}
 async function appuntiAgisciT(id,az){if(!SUL_PC)return;await api('/api/m/appunti',{id,azione:az});await appuntiCaricaT()}
-async function disegnaSessioneT(){AppUI.aggancia($('s-sessione'),appuntiAgisciT,null);appuntiCaricaT();const el=$('s-sessione');if(!el)return;metti(el,sessioneHtmlT());debriefCaricaT();setTimeout(rcStato,50);
- const gen=++SESS.n,m=SESS.min,G=giocoOra();
- try{let f=null;
-  if(SUL_PC)f=await api('/api/m/foglio?minuti='+m+'&gioco='+encodeURIComponent(G)+(SESS.data?'&d='+encodeURIComponent(SESS.data):''));
-  else if(leggo('sx_k','')){const n=await scarica('pc/prepost.json');f=SESS.data?(n&&n.piano&&n.piano.fogli&&n.piano.fogli[SESS.data]):(n&&n.foglio&&n.foglio[String(m)])}
-  if(gen!==SESS.n)return;if(f&&f.ok&&!SESS.data)scrivo('sx_foglio_'+m,JSON.stringify(f));else if(!SESS.data){try{f=f&&f.ok?f:JSON.parse(leggo('sx_foglio_'+m,'null'))}catch(e){f=null}}
-  SESS.d=f;metti(el,sessioneHtmlT())}
- catch(e){if(gen!==SESS.n)return;try{SESS.d=JSON.parse(leggo('sx_foglio_'+m,'null'))}catch(x){SESS.d=null}metti(el,sessioneHtmlT())}}
+function disegnaSessioneT(){const el=$('s-sessione');if(!el)return;metti(el,sessioneHtmlT());setTimeout(rcStato,50)}
 document.addEventListener('click',e=>{const el=$('s-sessione');if(!el||!el.contains(e.target))return;const b=e.target.closest('button');if(!b)return;
  if(b.dataset.rc){rcTasto(b.dataset.rc);return}
  if(b.dataset.smin){SESS.min=+b.dataset.smin;scrivo('sx_sess_min',String(SESS.min));SESS.d=null;disegnaSessioneT()}});
@@ -1461,12 +1460,12 @@ function disegnaProfilo(){const el=$('s-profilo');if(!el)return;const p=profiloD
 function mostraConsulta(){const G=giocoOra(),cal=calDi(G);
  if(!SUL_PC&&!leggo('sx_gare','')&&leggo('sx_k','')&&!mostraConsulta.g){mostraConsulta.g=1;scarica('pc/gare.json').then(j=>{if(j){scrivo('sx_gare',JSON.stringify(j));mostraConsulta()}}).catch(()=>{})}
  disegnaGsel();disegnaHome();disegnaPiste();
- metti($('s-calendario'),'<div id="pianoT"></div>'+conBox(cal.length?cal.map(voceCal).join(''):vuoto('calendario','Nessuna gara in programma.','Quando ti iscrivi a una gara su SimGrid, tocca Condividi › Simapex. Intanto guarda le gare online.','Vedi le gare online','data-go="gare"')));gcDisegna();pianoCaricaT();
+ metti($('s-calendario'),'<div id="meseT"></div><div id="pianoT"></div>'+conBox(''));meseDisegnaT();gcDisegna();pianoCaricaT();if(TAB==='setupbox')disegnaGarageT();
  metti($('s-storico'),htmlStorico(G));if(!SUL_PC){metti($('s-carriera'),'<div id="scuolaT"></div>'+voceProfilo()+htmlStorico(G));setTimeout(scuolaCaricaT,0)}if(TAB==='profilo')disegnaProfilo();
  const s=((CONS&&CONS.setup)||[]).filter(x=>(x.gioco||'')===G);
  metti($('s-setupv'),s.length?s.map(x=>`<div class="card"><div class="mu">${esc(x.gioco)} · ${esc(bello(x.auto))}</div><h2>${esc(bello(x.pista))}</h2><div class="cr">Caricato<span>${esc(x.caricato||'-')}</span></div>${x.storia.map(p=>`<div class="ob"><b>${esc(p.nome)}</b> <span class="mu">${esc(p.quando)} ${esc(p.esito)}</span><div class="mu">${esc(p.modifiche.join('; '))}</div></div>`).join('')}</div>`).join('')
   :vuoto('setup','Nessun setup provato di '+esc(nomeGioco(G))+'.','Compaiono qui dopo le prime «Modifiche al setup».','Apri le modifiche al setup','data-go="setup"'));
- if(TAB==='setupbox')disegnaSetupBox();if(TAB==='altro')disegnaAltro();disegnaBarra()}
+ if(TAB==='setupmod')disegnaSetupBox();if(TAB==='altro')disegnaAltro();disegnaBarra()}
 async function scarica(file){const r=await fetch('https://api.github.com/repos/'+REPO+'/contents/'+file,{headers:{Authorization:'Bearer '+leggo('sx_k',''),Accept:'application/vnd.github.raw+json'},cache:'no-store'});
  if(r.status===401||r.status===403){try{localStorage.removeItem('sx_k')}catch(e){}throw new Error('chiave')}if(r.status===404)return null;if(!r.ok)throw new Error('rete');return r.json()}
 let caricando=null,ultimoCarico=0;

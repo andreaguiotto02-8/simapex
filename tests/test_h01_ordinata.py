@@ -18,7 +18,7 @@ class TestBarra(unittest.TestCase):
 
     def test_una_barra_sola_con_le_quattro_sezioni(self):
         top = self.h[self.h.index('<header id="top">'):self.h.index("</header>")]
-        for s in ("inpista", "sessione", "community", "setup"):
+        for s in ("inpista", "community", "garage"):
             self.assertIn('data-s="%s"' % s, top)
         self.assertIn('id="ingSel"', top)
         self.assertIn('id="menuBtn"', top)

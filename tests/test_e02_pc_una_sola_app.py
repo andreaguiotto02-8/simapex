@@ -24,8 +24,8 @@ class TestPcUnaSolaApp(unittest.TestCase):
     def test_menu_a_quattro_voci(self):
         barra = self.h[self.h.index('<nav class="barra"'):]
         barra = barra[:barra.index("</nav>")]
-        self.assertEqual(re.findall(r'data-s="([a-z]+)"', barra), ["inpista", "sessione", "community", "setup"])
-        self.assertEqual([x.strip() for x in re.findall(r"</svg>([^<]+)</button>", barra)], ["Pista", "Sessione", "Calendario", "Garage"])
+        self.assertEqual(re.findall(r'data-s="([a-z]+)"', barra), ["inpista", "community", "garage"])
+        self.assertEqual([x.strip() for x in re.findall(r"</svg>([^<]+)</button>", barra)], ["Pista", "Calendario", "Garage"])
         self.assertNotIn("tabAltro", self.h)
 
     def test_rotellina_e_archivio(self):

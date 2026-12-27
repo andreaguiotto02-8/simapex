@@ -42,31 +42,56 @@
  setInterval(barraDisegna,700);barraDisegna();
 })();
 
-/* h01: riga sottile con le schede di Sessione (Prima / Dopo / Progressi) e, a destra, dove sei («Imola · Prove · P6 · 24:18 · giro 13»).
-   Prima e Dopo sono le due metà della pagina Sessione di prima (non si perde niente); Progressi è la schermata dei livelli. Si cambia solo con un tocco. */
+/* j03 (1.4.0): la sezione «Sessione» (lavoro da fare) non c'è più: niente schede Prima / Dopo in alto. La barra è Pista, Calendario, Garage.
+   Si tolgono solo le schermate: i dati salvati e i file restano dove sono. */
+
+/* j03: Calendario = un mese normale (mese.js, lo stesso del telefono). Solo gare online e lezioni col coach; un tocco su un giorno mostra i suoi eventi. */
 (function(){
- const SS={sc:"prima"};
- const mk=attiva=>{const d=document.createElement("div");d.className="sezTab";d.setAttribute("role","tablist");
-  d.innerHTML='<button role="tab" data-ss="prima">Prima</button><button role="tab" data-ss="dopo">Dopo</button><button role="tab" data-ss="progressi">Progressi</button><span class="sezCtx"></span>';
-  d.querySelectorAll("button").forEach(b=>{b.setAttribute("aria-selected",b.dataset.ss===attiva?"true":"false");b.onclick=()=>scegli(b.dataset.ss)});return d};
- function mostra(){const p=SS.sc!=="dopo";["apPrimaS","sessPrima"].forEach(i=>{const e=$(i);if(e)e.hidden=!p});const d=$("sessDopo");if(d)d.hidden=p;
-  document.querySelectorAll("#s-sessione .sezTab button").forEach(b=>b.setAttribute("aria-selected",b.dataset.ss===SS.sc?"true":"false"))}
- function scegli(k){
-  if(k==="progressi"){vai("carriera");return}
-  SS.sc=k;if(schermo!=="sessione")vai("sessione");mostra()}
- const s1=$("s-sessione"),s2=$("s-carriera");
- if(s1)s1.insertBefore(mk("prima"),s1.firstChild);
- if(s2)s2.insertBefore(mk("progressi"),s2.firstChild);
- mostra();
- window.sessioneScheda=scegli;
- const pulisci=t=>String(t||"").replace(/^lmu_|^f1_/,"");
- function contesto(){
-  let t="";
-  if(ST&&ST.collegato){const q=[];const n=ST.nome_pista||ST.pista;if(n)q.push(String(n).replace(/^lmu_/,"").replace(/^./,c=>c.toUpperCase()));
-   const ty=String(ST.tipo_sessione||"").toLowerCase();if(ty)q.push(ty.charAt(0).toUpperCase()+ty.slice(1));
-   if(ST.posizione>0)q.push("P"+ST.posizione);
-   if(ST.tempo_rimasto_s>0){const s=Math.round(ST.tempo_rimasto_s);q.push(Math.floor(s/60)+":"+String(s%60).padStart(2,"0"))}
-   if(typeof ST.giri_completati==="number")q.push("giro "+(ST.giri_completati+1));t=q.join(" · ")}
-  document.querySelectorAll(".sezTab .sezCtx").forEach(e=>{if(e.textContent!==t)e.textContent=t})}
- setInterval(contesto,1000);contesto();
+ const MP=Object.assign(Mese.iniziale(),{voci:[]});
+ const oraDi=q=>{const m=String(q||"").match(/[ T](\d\d:\d\d)/);return m?m[1]:""};
+ function evento(v){
+  const t=Mese.tipo(v),ora=oraDi(v.quando),p=String(v.titolo||"").split(" · ");
+  if(t==="lezione")return'<div class="meseEv lezione"><div class="mu">Lezione col coach'+(ora?" · "+esc(ora):"")+'</div><b>'+esc(v.titolo||"")+'</b>'+(v.sola_lettura?"":' <button data-mtogli="'+esc(v.id)+'">Togli</button>')+'</div>';
+  const pista=pistaCorta(v.sola_lettura&&p.length>1?p[p.length-1]:v.titolo),camp=v.sola_lettura&&p.length>1?p.slice(0,-1).join(" · "):"";
+  return'<div class="meseEv gara"><div class="mu">Gara online'+(ora?" · "+esc(ora):"")+'</div><b style="font-size:1.15em">'+esc(pista)+'</b>'+(camp?'<div class="mu">'+esc(camp)+'</div>':"")+
+   (v.benzina&&v.benzina.testo?'<div class="mu">'+esc(v.benzina.testo)+'</div>':"")+(v.link?' <a href="'+esc(v.link)+'" target="_blank" rel="noopener">Apri su SimGrid</a>':"")+(v.sola_lettura?"":' <button data-mtogli="'+esc(v.id)+'">Togli</button>')+'</div>'}
+ async function disegna(rifai){
+  const B=$("meseP");if(!B)return;
+  if(rifai!==false){try{const j=await api("/api/calendario?g=");MP.voci=(j&&j.voci)||[]}catch(e){}}      /* tutte le voci: le lezioni col coach valgono per ogni gioco, le gare solo per quello scelto */
+  const G=GSEL||"Le Mans Ultimate";
+  B.innerHTML=Mese.html(MP.voci.filter(v=>Mese.tipo(v)==="lezione"||!v.gioco||v.gioco===G||v.gioco==="Altro gioco"),MP,evento)}
+ window.meseDisegnaPC=disegna;
+ const dc0=window.disegnaCal;      /* ogni volta che l'elenco del calendario cambia (aggiungi, togli) si rifà anche il mese */
+ if(typeof dc0==="function")window.disegnaCal=async function(v){try{await dc0(v)}catch(e){}disegna()};
+ document.addEventListener("click",async e=>{
+  const t=e.target.closest&&e.target.closest("#meseP [data-mtogli]");
+  if(t){try{const r=await fetch("/api/calendario",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({azione:"togli",id:+t.dataset.mtogli,gioco:GSEL})}).then(x=>x.json());if(r.ok)disegna()}catch(x){}return}
+  const b=e.target.closest&&e.target.closest("#meseP [data-mese]");if(!b)return;
+  Object.assign(MP,Mese.tocca(MP,b.dataset.mese));disegna(false)});
+ document.addEventListener("DOMContentLoaded",()=>disegna());
+})();
+
+/* j03: Garage = solo l'essenziale: i giochi, le auto e le piste che hai usato, le impostazioni base.
+   Il resto (setup con l'assistente, campo visivo, guida del volante, setup provati) è in ⋮ › Archivio › Box: stessa schermata di prima. */
+(function(){
+ const GAR={idx:null,g:""};
+ const data=ts=>ts?new Date(ts*1000).toLocaleDateString("it-IT",{day:"numeric",month:"short"}):"";
+ const riga=(t,n,ts)=>'<div class="rich"><b>'+esc(t)+'</b> <span class="mu">'+n+(n===1?" giro":" giri")+(ts?" · "+data(ts):"")+'</span></div>';
+ async function disegna(){
+  const B=$("garageEss");if(!B)return;
+  const G=GSEL||"Le Mans Ultimate";
+  let occupato=false;
+  try{const j=await api("/api/confronto/indice?g="+encodeURIComponent(G));if(j&&j.occupato)occupato=true;else{GAR.idx=(j&&Array.isArray(j.piste))?j.piste:[];GAR.g=G}}catch(e){}
+  const idx=GAR.g===G?(GAR.idx||[]):[],au={},pi={};
+  idx.forEach(v=>{const a=au[v.auto]=au[v.auto]||{n:0,ts:0};a.n+=v.n||0;a.ts=Math.max(a.ts,v.ultimo_ts||0);const q=pi[v.pista]=pi[v.pista]||{n:0,ts:0};q.n+=v.n||0;q.ts=Math.max(q.ts,v.ultimo_ts||0)});
+  const ord=o=>Object.entries(o).sort((x,y)=>y[1].ts-x[1].ts);
+  const vuoto='<p class="mu">'+(occupato&&GAR.g!==G?"Sei in pista: l'elenco si apre ai box.":"Compaiono dopo i primi giri.")+'</p>';
+  B.innerHTML='<div class="card"><h2>Giochi</h2><div class="row" id="garGiochi">'+GIOCHI3.map(g=>'<button class="grande'+(g===GSEL?" act pri":"")+'" data-gg="'+esc(g)+'" aria-pressed="'+(g===GSEL)+'">'+esc(g)+'</button>').join("")+'</div></div>'+
+   '<div class="card"><h2>Auto usate</h2>'+(ord(au).length?ord(au).map(([k,v])=>riga(bello(k),v.n,v.ts)).join(""):vuoto)+'</div>'+
+   '<div class="card"><h2>Piste usate</h2>'+(ord(pi).length?ord(pi).map(([k,v])=>riga(pistaCorta(bello(k)),v.n,v.ts)).join(""):vuoto)+'</div>'+
+   '<div class="card"><button class="grande" id="garImp">Impostazioni</button></div>'}
+ window.garageEssDisegna=disegna;
+ document.addEventListener("click",e=>{
+  const g=e.target.closest&&e.target.closest("#garageEss [data-gg]");if(g){impostaGioco(g.dataset.gg,"mano");return}
+  if(e.target.closest&&e.target.closest("#garImp"))vai("impostazioni")});
 })();

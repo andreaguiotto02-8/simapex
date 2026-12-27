@@ -33,7 +33,7 @@ function cdLega(){
   const m=$("cdMsg");try{CD.d=await api("/api/piano",{gioco:GSEL||"",prefs:{giorni:g("giorni"),weekend:g("weekend"),ora_sera:$("cdOraSera").value,ora_weekend:$("cdOraWe").value,max_settimana:+$("cdMax").value,minuti:+$("cdMin").value}});
    B.innerHTML=cdHtml(CD.d);cdLega();const mm=$("cdMsg");if(mm)mm.textContent="Salvato."}catch(e){if(m)m.textContent="Non sono riuscito a salvare."}}}
 /* l'allenamento del calendario apre la schermata Sessione › Prima con il suo foglio gia' pronto */
-function cdApri(data){SF.data=data;SF.d=null;SF.fase="prima";vai("sessione")}
+function cdApri(data){SF.data=data;SF.d=null;SF.fase="prima";vai("inpista")}
 async function cdAggiungi(){
  const q=$("cdQ").value.replace("T"," "),k=$("cdK").value,t=$("cdT").value.trim(),m=$("cdAggMsg");
  if(!q){m.textContent="Scegli giorno e ora.";return}

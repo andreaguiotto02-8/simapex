@@ -8,9 +8,8 @@
  <b class="logo">SIMAPEX</b>
  <nav class="barra" id="barra" aria-label="Sezioni principali">
  <button class="tab" data-s="inpista" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 20c0-6 4-8 8-8s5-2 5-5-2-4-5-4"/><path d="M14 20h7"/><circle cx="6" cy="20" r="0.5"/></svg>Pista</button>
- <button class="tab" data-s="sessione"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Sessione</button>
  <button class="tab" data-s="community"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario</button>
- <button class="tab" data-s="setup"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Garage</button>
+ <button class="tab" data-s="garage"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Garage</button>
 </nav>
  <span class="sp"></span>
  <span class="pill" id="acc">non in gioco</span>
@@ -30,7 +29,7 @@
   <button data-s="carriera" class="arch">Progressi</button>
   <button data-s="adesso" class="arch">Prima della pista</button>
   <button data-s="allena" class="arch">Allenamento</button>
-  <button data-s="setup" class="arch">Box</button>
+  <button data-s="setup" class="arch">Box (setup, campo visivo, volante)</button>
   <button data-s="dafare" class="arch">Setup da fare</button>
   <span class="navsep">Mentre guidi</span>
   <button data-s="guida" class="arch">Guida</button>
@@ -278,6 +277,9 @@
 </section>
 
 <!-- SETUP -->
+<section id="s-garage" class="schermo" hidden>
+ <div id="garageEss"></div>
+</section>
 <section id="s-setup" class="schermo" hidden>
  <div class="card" id="radioBoxCard" hidden><h2>Dall’ingegnere</h2><p id="radioBoxTxt" style="white-space:pre-line"></p></div>
  <div id="garageBox" class="gaBox"></div>
@@ -318,24 +320,32 @@
 </section>
 <!-- GARE E CALENDARIO -->
 <section id="s-community" class="schermo" hidden>
- <div class="card scheda" data-scheda="community"><h2>Gare e calendario</h2><p class="mu">Le tue gare, quelle che ti consiglio e tutte le altre del gioco scelto in alto. Orari italiani.</p></div>
- <div class="card" id="cdCard"><h2>I tuoi allenamenti</h2><p class="mu">Simapex li costruisce intorno alle tue lezioni col coach e alle tue gare. Se salti una sessione, il piano si sposta da solo: niente arretrati, vince la gara più vicina.</p><div id="cdLista">Carico...</div>
-  <div class="row cdAgg"><select id="cdK"><option value="lezione">Lezione col coach (in chiamata)</option><option value="gara">Gara online</option></select><input id="cdQ" type="datetime-local"><input id="cdT" placeholder="Nome (es. Lezione con Marco, Gara Monza)" size="30"><button id="cdAdd" class="pri">Aggiungi al calendario</button></div><div class="st" id="cdAggMsg"></div></div>
- <div class="card"><h2>Le tue gare</h2><div id="evMie" class="mu">Carico...</div></div>
- <div class="card" id="evConsigliCard" hidden><h2>Ti consiglio</h2><p class="mu">Gare a cui fai ancora in tempo a iscriverti, scelte tra quelle che conosci.</p><div id="evConsigli"></div></div>
- <details class="card"><summary><b>Tutte le altre gare</b> <span class="mu" id="evQuante"></span></summary><div id="evLista" class="mu">Carico...</div><div class="row"><button id="evAgg">Aggiorna</button></div></details>
- <div class="card"><h2>Il mio calendario</h2><div id="calLista" class="mu"></div>
-  <div class="row"><input id="calQ" type="datetime-local"><input id="calT" placeholder="Cosa fai (es. Misano, 5 giri)" size="26"><button id="calAdd">Aggiungi</button><button id="calProp">Proponi la prossima</button></div></div>
- <div class="card" id="gcalCard"><h2>Le mie gare nel Google Calendar</h2><p class="mu" id="gcalSt">Controllo...</p>
+ <div class="card scheda" data-scheda="community"><h2>Calendario</h2><p class="mu">Le tue gare online e le lezioni col coach. Tocca un giorno per vedere cosa c’è. Orari italiani.</p></div>
+ <div class="card" id="meseP"></div>
+ <details class="card" id="meseAgg"><summary><b>Aggiungi una gara o una lezione</b></summary>
+  <div class="row cdAgg" style="margin-top:8px"><select id="cdK"><option value="lezione">Lezione col coach (in chiamata)</option><option value="gara">Gara online</option></select><input id="cdQ" type="datetime-local"><input id="cdT" placeholder="Nome (es. Lezione con Marco, Gara Monza)" size="30"><button id="cdAdd" class="pri">Aggiungi al calendario</button></div><div class="st" id="cdAggMsg"></div>
+ <div class="meseBlocco" style="margin-top:12px"><h2>Aggiungi una gara SimGrid</h2><p class="mu">Ti sei iscritto a una gara? Incolla qui il link della sua pagina su SimGrid (thesimgrid.com/championships/...). Dal telefono è più veloce: su SimGrid tocca Condividi › Simapex.</p>
+  <div class="row"><input id="gcLink" placeholder="Incolla link gara" size="40" autocomplete="off"><button class="pri" id="gcAggiungi">Aggiungi</button></div><div class="st" id="gcMsg"></div></div>
+ <div class="meseBlocco" id="gcalCard" style="margin-top:12px"><h2>Le mie gare nel Google Calendar</h2><p class="mu" id="gcalSt">Controllo...</p>
   <div id="gcalPassi" hidden><ol class="mu" style="margin:.4em 0 .6em 1.2em;padding:0">
    <li>Tocca «Copia il codice» qui sotto.</li>
    <li>Apri <a href="https://script.google.com/home/start" target="_blank" rel="noopener">script.google.com</a> con il tuo account Google › «Nuovo progetto», cancella tutto e incolla il codice (Ctrl+V).</li>
    <li>In alto a destra «Distribuisci» › «Nuova distribuzione» › ingranaggio «Applicazione web» › «Chi ha accesso»: <b>Chiunque</b> › «Distribuisci». Accetta il permesso del Calendario (se Google dice «app non verificata»: Avanzate › Vai a progetto).</li>
    <li>Copia l'«URL applicazione web» e incollalo qui sotto.</li></ol>
    <div class="row"><button id="gcalCopia">Copia il codice</button><input id="gcalUrl" placeholder="https://script.google.com/macros/s/.../exec" size="44" autocomplete="off"><button class="pri" id="gcalCollega">Collega</button></div></div>
+
   <div class="row"><button class="pri" id="gcalInizia">Collega Google Calendar</button><button id="gcalOra" hidden>Aggiorna ora</button><button id="gcalToglie" hidden>Scollega</button></div><div class="st" id="gcalMsg"></div></div>
- <div class="card"><h2>Aggiungi una gara SimGrid</h2><p class="mu">Ti sei iscritto a una gara? Incolla qui il link della sua pagina su SimGrid (thesimgrid.com/championships/...). Dal telefono è più veloce: su SimGrid tocca Condividi › Simapex.</p>
-  <div class="row"><input id="gcLink" placeholder="Incolla link gara" size="40" autocomplete="off"><button class="pri" id="gcAggiungi">Aggiungi</button></div><div class="st" id="gcMsg"></div></div>
+ </details>
+ <div hidden id="meseVecchio">
+ <div class="card" id="cdCard"><h2>I tuoi allenamenti</h2><p class="mu">Simapex li costruisce intorno alle tue lezioni col coach e alle tue gare. Se salti una sessione, il piano si sposta da solo: niente arretrati, vince la gara più vicina.</p><div id="cdLista">Carico...</div>
+</div>
+ <div class="card"><h2>Le tue gare</h2><div id="evMie" class="mu">Carico...</div></div>
+ <div class="card" id="evConsigliCard" hidden><h2>Ti consiglio</h2><p class="mu">Gare a cui fai ancora in tempo a iscriverti, scelte tra quelle che conosci.</p><div id="evConsigli"></div></div>
+ <details class="card"><summary><b>Tutte le altre gare</b> <span class="mu" id="evQuante"></span></summary><div id="evLista" class="mu">Carico...</div><div class="row"><button id="evAgg">Aggiorna</button></div></details>
+ <div class="card"><h2>Il mio calendario</h2><div id="calLista" class="mu"></div>
+  <div class="row"><input id="calQ" type="datetime-local"><input id="calT" placeholder="Cosa fai (es. Misano, 5 giri)" size="26"><button id="calAdd">Aggiungi</button><button id="calProp">Proponi la prossima</button></div></div>
+
+ </div>
 </section>
 <!-- TEMPI COMMUNITY (q17) -->
 <section id="s-tcomm" class="schermo" hidden>
@@ -490,6 +500,7 @@
 <script src="/prepost.js?v=__VERSIONE__"></script>
 <script src="/sessgioco.js?v=__VERSIONE__"></script>
 <script src="/pista3.js?v=__VERSIONE__"></script>
+<script src="/mese.js?v=__VERSIONE__"></script>
 <script src="/appunti-ui.js?v=__VERSIONE__"></script>
 <script src="/pistapc.js?v=__VERSIONE__"></script>
 <script src="/sessione.js?v=__VERSIONE__"></script>

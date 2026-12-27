@@ -120,7 +120,7 @@ class TestApp(unittest.TestCase):
             self.assertIn(p, self.d)
 
     def test_menu_a_quattro_voci_resta(self):
-        self.assertIn("const PRINC=['pista','sessione','calendario','setupbox']", self.h)
+        self.assertIn("const PRINC=['pista','calendario','setupbox']", self.h)
 
 
 class ProvaCondividiCollegata(unittest.TestCase):

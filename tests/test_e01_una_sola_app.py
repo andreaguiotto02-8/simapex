@@ -49,7 +49,7 @@ class TestTelefonoUnaSolaApp(unittest.TestCase):
         cls.p3 = leggi("telefono", "pista3.js")
 
     def test_menu_a_quattro_voci_e_rotellina(self):
-        self.assertIn("const PRINC=['pista','sessione','calendario','setupbox'];", self.t)
+        self.assertIn("const PRINC=['pista','calendario','setupbox'];", self.t)
         self.assertIn("pista:'Pista'", self.t)
         self.assertIn("setupbox:'Garage'", self.t)
         self.assertIn('id="rotellina"', self.t)
@@ -60,7 +60,7 @@ class TestTelefonoUnaSolaApp(unittest.TestCase):
         self.assertNotIn("data-sfase", self.t)
         self.assertNotIn("fasiT\" role", self.t)
         self.assertIn("telecomandoHtml()", self.t)
-        for voce in ("data-go=\"carriera\"", "'carriera','Progressi'", "'altro','Archivio'", "r('prepost'", "r('sessg'"):
+        for voce in ("data-go=\"carriera\"", "'carriera','Progressi'", "r('prepost'", "r('sessg'"):
             self.assertIn(voce.replace('data-go="carriera"', "'carriera','Progressi'"), self.t)
 
     def test_pista_salvata_e_in_diretta_stessa_schermata(self):

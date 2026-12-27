@@ -500,10 +500,6 @@ nav#nav button[data-n]::before{display:none}
 nav#nav .giocoSel button{white-space:nowrap}
 nav#nav .giocoSel{flex:0 0 auto}
 /* h01: riga sottile delle schede di sezione (Sessione) */
-.sezTab{display:flex;align-items:stretch;gap:0;border-bottom:1px solid var(--line);margin:-.6em -.6em .6em;padding:0 .8em;position:sticky;top:-.6em;z-index:3;background:var(--bg)}
-.sezTab button{background:transparent;border:0;border-radius:0;border-bottom:3px solid transparent;color:var(--mu);font-weight:600;min-height:38px;padding:0 1.2em}
-.sezTab button[aria-selected=true]{color:var(--tx);border-bottom-color:var(--ac)}
-.sezTab .sezCtx{margin-left:auto;align-self:center;color:var(--tx);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #p3Vista .p3{min-height:calc(100dvh - 6em)}
 .p3-tab .p3-sep .p3-no-x{color:#7d8798}
 @media (max-width:600px){
@@ -511,3 +507,14 @@ nav#nav .giocoSel{flex:0 0 auto}
  header#top{gap:.35em}
  header#top #acc{font-size:.72em;padding:.12em .55em}
 }
+
+/* j03: calendario a mese (mese.js) */
+.mese{max-width:560px}.meseTesta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}.meseTit{font-size:18px}
+.meseFr{min-width:48px;min-height:44px;font-size:22px;font-weight:700;padding:0 .4em}
+.meseGriglia{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.meseGg{text-align:center;font-size:12px;color:var(--mu,#8f9aae);padding:4px 0}
+.meseVuoto{min-height:46px}.meseG{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-height:46px;padding:5px 0 4px;border:1px solid var(--line,#262d3a);border-radius:10px;background:var(--pan2,#10141b);color:var(--tx,#eef1f6);font:inherit}
+.meseG .meseN{font-size:15px;font-weight:600}.meseG.oggi{border-color:var(--ac,#ff5a1f);box-shadow:inset 0 0 0 1px var(--ac,#ff5a1f)}.meseG.oggi .meseN{color:var(--ac,#ff5a1f);font-weight:800}
+.meseG.sel{background:var(--ac,#ff5a1f);border-color:var(--ac,#ff5a1f);color:#fff}.meseG.sel .meseN{color:#fff}
+.meseP{display:flex;gap:3px;min-height:7px}.mp{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ac,#ff5a1f)}.mp.lezione{background:var(--bl,#4aa3ff)}.meseG.sel .mp{box-shadow:0 0 0 1.5px #fff}
+.meseGiorno{margin-top:12px}.meseGiorno h3{margin:0 0 6px;font-size:17px}.meseEv{padding:8px 0;border-top:1px solid var(--line,#262d3a)}.meseEv.lezione{border-left:3px solid var(--bl,#4aa3ff);padding-left:8px}.meseEv.gara{border-left:3px solid var(--ac,#ff5a1f);padding-left:8px}
+.meseLeg{margin:10px 0 0;font-size:13px}.meseNiente{margin:10px 0 0}
