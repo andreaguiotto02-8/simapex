@@ -5,7 +5,7 @@ import json
 import os
 import time
 
-from . import classi, coach, community, corso, giochi, livelli, obiettivi, sessioni_gioco, tracce
+from . import benzina_gara, classi, coach, community, corso, giochi, livelli, obiettivi, sessioni_gioco, tracce
 from .squadra import annota_gare
 from .telemetria import formatta_tempo
 
@@ -88,6 +88,12 @@ def costruisci(cartella, giri, versione, adesso=None, giri_pieni=None):
                 "migliore_ms": mig, "migliore": formatta_tempo(mig),
                 "ultimo": formatta_tempo(lst[-1]["tempo_ms"]), "ultimi_ms": ultimi, "progressi": progressi,
                 "ultimo_ts": lst[-1].get("ts") or 0, "sessioni": ses, "deboli": punti_deboli(lst)}
+        try:      # k02: numeri per il calcolatore di carburante (consumo, energia, tempo medio): mai fuori posto se manca qualcosa
+            cb = benzina_gara.per_telefono(giri_pieni if giri_pieni is not None else giri, auto, pista)
+            if cb:
+                voce["carb"] = cb
+        except Exception:
+            pass
         if voce["gioco"] == giochi.LMU:      # q17: livello rispetto ai tempi della community (solo se pista e classe si abbinano con certezza)
             lv = livelli.livello(cartella, pista, voce["classe"], auto, mig)
             if lv:

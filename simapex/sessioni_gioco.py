@@ -21,7 +21,7 @@ def _ts(g):
 
 TOLLERANZA_TS = 5      # i due registri scrivono lo stesso giro a pochi istanti di distanza
 CAMPI_ANALISI = ("valido", "nome_auto", "nome_pista", "usura", "energia", "serbatoio", "classe",
-                 "settori", "sporco", "sporco_motivo", "sporco_motivi", "veloce_sessione", "veloce_sempre")
+                 "settori", "sporco", "sporco_motivo", "sporco_motivi", "veloce_sessione", "veloce_sempre", "consumo", "lung")
 
 
 def arricchisci(giri_stile, giri_analisi, aggiungi_mancanti=False):
