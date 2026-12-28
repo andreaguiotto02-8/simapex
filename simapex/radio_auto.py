@@ -16,6 +16,7 @@ from . import box_radio
 
 SOGLIA_DISTACCO_MS = 500          # il distacco cambia di oltre mezzo secondo: si dice
 OGNI_GIRI = 3                     # oppure ogni 3 giri
+SAVE_OGNI_GIRI = 5                # «la benzina non basta» si ripete dopo 5 giri, o subito se manca un giro in più
 GIRI_BENZINA = (5, 2)             # a 5 e a 2 giri dalla fine del carburante
 MINUTI = (300, 120)               # ultimi 5 e 2 minuti
 LIMITE_MIGLIORE = 1.02            # un «nuovo migliore» oltre il 102% del migliore noto è un dato sballato
@@ -62,6 +63,7 @@ class Spontanea:
         self.nuovo_giro = False
         self.giri = []            # tempi dei giri veri della sessione (esclusi uscita, rientro, annullati)
         self.benz_detti = set()
+        self.save_detto = None    # (giro, giri che mancano) dell'ultimo «non basta»
         self.carb_prev = None
         self.band = None
         self.sc = None
@@ -77,6 +79,7 @@ class Spontanea:
         carb = _num(st.get("carburante"))
         if carb is not None and self.carb_prev is not None and carb > self.carb_prev + 0.5:
             self.benz_detti.clear()                 # rifornimento: i giri di benzina ripartono da capo
+            self.save_detto = None
         if carb is not None:
             self.carb_prev = carb
         if fermo:
@@ -91,11 +94,17 @@ class Spontanea:
                 self.benz_detti.update(m for m in GIRI_BENZINA if m >= n)      # se parto già sotto i 2 non dico anche i 5
                 if margine is not None and margine >= 1:
                     break                           # la gara finisce prima della benzina: niente allarmi
-                t = "Benzina per %d giri: box adesso." % max(1, int(giri)) if n <= 2 else "Benzina per %d giri." % max(1, int(giri))
+                g = max(1, int(giri))
+                quanti = "un giro" if g == 1 else "%d giri" % g
+                t = "Benzina per %s: box adesso." % quanti if n <= 2 else "Benzina per %s." % quanti
                 out.append({"tipo": "carb", "priorita": 2, "chiave": "carb%d" % n, "testo": t, "valore": "%d|%s" % (n, gc),
                             "ko": bool(margine is not None and margine < 0)})
                 break
         if margine is not None and margine < 0 and giri > GIRI_BENZINA[1]:
+            u = self.save_detto
+            if u is not None and gc is not None and gc - u[0] < SAVE_OGNI_GIRI and abs(margine) < u[1] + 1:
+                return out                          # già detto da poco e non è peggiorato di un giro
+            self.save_detto = (gc if gc is not None else 0, abs(margine))
             out.append({"tipo": "save", "priorita": 2, "chiave": "save", "ko": True,
                         "testo": "Benzina non basta: mancano %s giri." % _sec(abs(margine) * 1000), "valore": "save|%d" % int(abs(margine))})
         return out

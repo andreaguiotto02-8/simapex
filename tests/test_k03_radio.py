@@ -452,5 +452,45 @@ class TestIaQuattroSecondi(unittest.TestCase):
         self.assertIn({"errore": "chiave"}, ev)
 
 
+class TestK07Prova(unittest.TestCase):
+    """k07: ritocchi dalla prova con i giri veri di Sebring (frasi inventate)."""
+
+    def test_un_solo_giro_di_benzina_si_dice_un_giro(self):
+        g = Gara(sessione=0, consumo_giro=2.0, giri_completati=4)
+        g.tick(carburante=40.0)
+        g.tick(carburante=10.0)
+        e = g.tick(carburante=2.5)
+        self.assertEqual(e[0]["testo"], "Benzina per un giro: box adesso.")
+
+    def test_benzina_non_basta_non_si_ripete_a_ogni_giro(self):
+        g = Gara(giri_totali=30, consumo_giro=2.2)
+        dette = 0
+        for gc in range(1, 12):
+            e = g.tick(carburante=60.0 - 2.2 * gc, giri_completati=gc, giri_totali=30)
+            dette += len([x for x in e if x["tipo"] == "save"])
+        self.assertLessEqual(dette, 3)                           # primo avviso, poi solo dopo 5 giri (o se peggiora)
+
+    def test_benzina_non_basta_si_ripete_subito_se_peggiora_di_un_giro(self):
+        s = radio_auto.Spontanea()
+        s.valuta(st(giri_completati=1, giri_totali=30, consumo_giro=2.0, carburante=50.0))      # primo «non basta»
+        a = s.valuta(st(giri_completati=2, giri_totali=30, consumo_giro=2.0, carburante=48.0))
+        b = s.valuta(st(giri_completati=3, giri_totali=30, consumo_giro=2.0, carburante=40.0))     # perde 3 giri in uno
+        self.assertEqual([x["tipo"] for x in a if x["tipo"] == "save"], [])
+        self.assertEqual([x["tipo"] for x in b if x["tipo"] == "save"], ["save"])
+
+    def test_quanti_giri_mancano_in_gara_a_tempo_dice_anche_i_giri(self):
+        d = {"collegato": True, "gioco": "Le Mans Ultimate", "tempo_rimasto_s": 780, "miglior_giro_ms": 126000, "giri_completati": 9}
+        t = risposte_radio.rispondi("rimasti", d)
+        self.assertIn("13 minuti", t)
+        self.assertIn("circa 8 giri", t)
+
+    def test_quando_rientro_dice_la_finestra(self):
+        d = {"collegato": True, "gioco": "Le Mans Ultimate", "giri_completati": 9, "giri_totali": 30, "carburante": 80.0, "consumo_giro": 2.0,
+             "finestra_sosta": {"giro_ideale": 14}}
+        self.assertIn("giro 14", risposte_radio.rispondi("rientro", d))
+        d.pop("finestra_sosta")
+        self.assertEqual(risposte_radio.rispondi("rientro", d), "Per ora non serve rientrare.")
+
+
 if __name__ == "__main__":
     unittest.main()

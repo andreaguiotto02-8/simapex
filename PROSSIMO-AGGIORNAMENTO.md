@@ -439,3 +439,8 @@ Limiti: il numero delle curve lente a runtime deve restare uguale (Imola 7, Spa 
 - Corretto il KeyError dei danni (LMU li dà come insieme con «ammaccature»): `box_radio.lista_danni`; la scheda e il contesto della radio ora sono a pezzi indipendenti: un dato mancante toglie solo il suo pezzo.
 - Non toccato: spotter (macchina di fianco), come si salvano/contano i giri, versione (resta 1.4.2 fino all'uscita).
 - Da provare con LMU vero: quante frasi in una gara (obiettivo: poche, tutte utili) e se le soglie (5/2 giri, 0,5 s, 100 km/h) vanno bene a Otto.
+
+## k07 (1.5.0, ramo uscita-1-5-0): ritocchi dalla prova con i giri veri di Sebring
+- «Benzina per un giro» (non «1 giri»); «la benzina non basta» non si ripete a ogni giro (dopo 5 giri, o subito se manca un giro in più).
+- «Quanti giri mancano» in gara a tempo dice anche i giri stimati; «quando rientro» dice il giro della finestra box se c'è.
+- NON provato: le conversazioni grezze del 27/12 non sono nel ramo dati (solo riassunto e giri), quindi niente rigioco frase per frase.

@@ -395,6 +395,10 @@ def r_rimasti(d):
     tot, fatti = d.get("giri_totali"), d.get("giri_completati")
     if tot and tot < 1000 and fatti is not None:
         parti.append("%d giri" % max(0, int(tot) - int(fatti)))
+    elif parti:
+        n = giri_rimasti(d)                       # gara a tempo: i giri si stimano dal passo
+        if n:
+            parti.append("circa %d giri" % n if n > 1 else "circa un giro")
     if not parti:
         return NON_DATO
     return "Mancano %s." % " e ".join(parti)
@@ -410,6 +414,10 @@ def r_rientro(d):
         return "Gomme al %d per cento: rientra presto." % round(max(u))
     if m is None and u is None:
         return NON_DATO
+    f = d.get("finestra_sosta")
+    ideale = f.get("giro_ideale") if isinstance(f, dict) else None
+    if isinstance(ideale, (int, float)) and not isinstance(ideale, bool) and ideale > 0:
+        return "Per ora no. Finestra box al giro %d." % int(ideale)
     return "Per ora non serve rientrare."
 
 
