@@ -246,6 +246,12 @@ def r_benzina(d):
     return t + "."
 
 
+def _giri(x):
+    """«un giro» / «2 giri» / «1,5 giri»: mai «1 giri» né «0 giri»."""
+    n = _num(x)
+    return "un giro" if n == "1" else ("meno di un giro" if n == "0" else "%s giri" % n)
+
+
 def r_basta_benzina(d):
     if d.get("carburante") is None:
         return NON_DATO
@@ -255,10 +261,10 @@ def r_basta_benzina(d):
     if r is None:
         return "Benzina per %d giri. Non so quanti ne mancano." % int(g)
     if m >= 0.3:
-        return "Sì, la benzina basta: avanzano %s giri." % _num(m)
+        return "Sì, la benzina basta: avanzano %s." % _giri(m)
     if m >= 0:
         return "Sì, ma al limite: risparmia."
-    return "No, mancano %s giri di benzina." % _num(abs(m))
+    return "No, mancano %s di benzina." % _giri(abs(m))
 
 
 def litri_sosta(d):

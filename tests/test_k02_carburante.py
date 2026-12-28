@@ -261,7 +261,7 @@ class CollegamentiTest(unittest.TestCase):
 
     def test_versione_e_novita(self):
         from simapex import versione
-        self.assertEqual(versione.VERSIONE, "1.5.0")
+        self.assertEqual(versione.VERSIONE, "1.5.1")
         self.assertIn("1.4.2: Nuovo: Carburante nel menu ⋮", leggi("telefono", "index.html"))
         self.assertIn("1.4.2: Nuovo: Carburante nel menu ⋮", leggi("simapex", "web", "app.js"))
 
