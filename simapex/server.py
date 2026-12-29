@@ -20,7 +20,7 @@ from .telemetria import Lettore
 from . import debriefing, ing_setup
 from . import punteggi, gradini
 from . import allenamento, confronto, consulta, rete, giochi, profilo, gare_giochi, simgrid_cal, gare_condivise, consigli_gare, canale_gare, calendario_google, piano
-from . import vista_pista, inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, radio_auto, risposte_radio, riconoscimento_win, verifica_prove, appunti, blocchi, appunti_uso
+from . import vista_pista, inpista, foglio, tutor, regolazioni_lmu, impara, memoria_ing, prepost, obiettivo_tempo, guida_menu, regia_radio, radio_auto, risposte_radio, riconoscimento_win, verifica_prove, appunti, blocchi, appunti_uso, voce_orus
 from .versione import VERSIONE
 
 PORTA = 8765
@@ -1417,7 +1417,22 @@ def _voce_servizio(percorso=None, testo=None):
             return False
 
 
+def motore_voce():
+    """k09: «orus» (predefinita se c'è la chiave Gemini) oppure «windows»."""
+    m = carica_impostazioni().get("voce_motore")
+    return m if m in voce_orus.MOTORI else "orus"
+
+
+_orus = voce_orus.Orus(cartella_dati(), chiave=lambda: carica_impostazioni().get("gemini_key") or "", motore=lambda: motore_voce(),
+                       log=lambda m: scrivi_log(m))
+
+
 def sintetizza_voce(testo):
+    """Voce per la radio: Orus (archivio o internet, con tempo massimo) oppure Windows; mai più tardi di Windows. None se non riesce."""
+    return _orus.voce(testo, _sintetizza_windows)
+
+
+def _sintetizza_windows(testo):
     """Voce di Windows (SAPI) salvata in un file audio: il browser può poi amplificarla oltre il 100%. None se non riesce."""
     import hashlib
     import tempfile
@@ -3534,6 +3549,9 @@ class Gestore(BaseHTTPRequestHandler):
                                           for x in cur for b in x.get("blocchi", []) if b.get("pos") is not None]
                     det["quaderno"] = [x for x in carica_quaderno() if x.get("auto") == det["auto"] and x.get("pista") == det["pista"]][-6:]
                 self._invia(200, json.dumps({"sessione": det}), "application/json")
+            elif self.path == "/api/motore-voce":
+                self._invia(200, json.dumps({"motore": motore_voce(), "chiave": bool(carica_impostazioni().get("gemini_key")),
+                                             "misure": _orus.misure()}), "application/json")
             elif self.path.startswith("/api/voce"):
                 from urllib.parse import parse_qs, urlparse
                 b = sintetizza_voce((parse_qs(urlparse(self.path).query).get("t") or [""])[0])
@@ -3803,6 +3821,18 @@ class Gestore(BaseHTTPRequestHandler):
                 _lez_lavoro.update(errore="", prossima=0, saltate={})
                 self._invia(200, json.dumps(vista_lezioni()), "application/json")
             except Exception:
+                self._invia(200, json.dumps({"ok": False}), "application/json")
+        elif self.path == "/api/motore-voce":
+            try:
+                m = self._corpo_json().get("motore")
+                if m in voce_orus.MOTORI:
+                    imp = carica_impostazioni()
+                    imp["voce_motore"] = m
+                    salva_impostazioni(imp)
+                    scrivi_log("voce dell'ingegnere: " + m)
+                self._invia(200, json.dumps({"ok": m in voce_orus.MOTORI, "motore": motore_voce()}), "application/json")
+            except Exception:
+                scrivi_log(traceback.format_exc())
                 self._invia(200, json.dumps({"ok": False}), "application/json")
         elif self.path == "/api/silenzioso":
             try:
@@ -5290,6 +5320,10 @@ def main(apri_browser=True):
             time.sleep(15)
     threading.Thread(target=_ciclo_lento, daemon=True).start()
     aggiorna.pulisci_vecchi()
+    try:
+        _orus.avvia_precarica(voce_orus.frasi_fisse())      # k09: frasi fisse in anticipo, in sottofondo e con calma
+    except Exception:
+        scrivi_log(traceback.format_exc())
     avviato = [False]
 
     def inizio(ver):

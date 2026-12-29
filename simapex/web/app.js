@@ -479,6 +479,7 @@ $("ingVoceBox").onchange=e=>{try{localStorage.setItem("simapex_voce_box",e.targe
 $("ingVoce").onchange=e=>{ING.voce=e.target.checked;try{localStorage.setItem("simapex_voce",ING.voce?"1":"0")}catch(x){}};
 if($("ingPot")){$("ingPot").checked=potOn();$("ingPot").onchange=e=>{try{localStorage.setItem("simapex_pot",e.target.checked?"1":"0")}catch(x){}$("ingProva").click()}}
 if($("ingVol")){try{$("ingVol").value=Math.round(volIng()*100)}catch(e){}$("ingVol").onchange=e=>{try{localStorage.setItem("simapex_vol",String(e.target.value/100))}catch(x){}$("ingVolN").textContent=e.target.value+"%";$("ingProva").click()};$("ingVolN").textContent=Math.round(volIng()*100)+"%"}
+if($("ingMotore")){const mi=()=>api("/api/motore-voce").then(r=>{$("ingMotore").value=r.motore;$("ingMotoreInfo").textContent=r.motore==="orus"&&!r.chiave?"Manca la chiave Gemini: parla Windows.":""}).catch(()=>{});mi();$("ingMotore").onchange=e=>{api("/api/motore-voce",{motore:e.target.value}).then(mi).catch(()=>{})}}
 if($("ingVoceSel"))$("ingVoceSel").onchange=e=>{try{localStorage.setItem("simapex_voce_nome",e.target.value)}catch(x){}$("ingProva").click()};
 setTimeout(riempiVoci,800);
 $("ingProva").onclick=()=>{const v=ING.voce;ING.voce=true;parla(null,"Prova radio. Qui è l'ingegnere di pista, mi senti?",0,true);ING.voce=v;if(!window.speechSynthesis)$("ingRis").textContent="Questo programma non ha la voce: puoi comunque leggere i messaggi qui."};
