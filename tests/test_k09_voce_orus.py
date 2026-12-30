@@ -207,5 +207,78 @@ class TestGoogleFinto(Base):
             V.chiedi_a_gemini("AIzaFinta", "Ultimo giro.", 5)
 
 
+class TestComandiVoce(unittest.TestCase):
+    """k09b: «voce vecchia» / «voce nuova» a voce, senza IA, in qualsiasi momento."""
+
+    def setUp(self):
+        from unittest import mock
+        from simapex import server, radio_ai
+        self.server = server
+        self.imp = {"voce_motore": "orus"}
+        self.reg = []
+        self._p = [mock.patch.object(server, "carica_impostazioni", lambda: dict(self.imp)),
+                   mock.patch.object(server, "salva_impostazioni", lambda i: self.imp.update(i)),
+                   mock.patch.object(server, "_registra_radio", lambda r: self.reg.append(r)),
+                   mock.patch.object(server, "scrivi_log", lambda m: None),
+                   mock.patch.object(radio_ai, "chiedi", side_effect=AssertionError("l'IA non deve partire"))]
+        for p in self._p:
+            p.start()
+
+    def tearDown(self):
+        for p in self._p:
+            p.stop()
+
+    def test_frasi_riconosciute_senza_ia(self):
+        from simapex import risposte_radio as rr
+        for f in ("voce vecchia", "Voce vecchia!", "voce di prima", "torna alla voce di prima", "passa alla voce vecchia", "voce di Windows"):
+            self.assertEqual(rr.capisci(f), "voce_vecchia", f)
+        for f in ("voce nuova", "Voce nuova.", "voce Orus", "torna alla voce nuova", "rimetti la voce nuova"):
+            self.assertEqual(rr.capisci(f), "voce_nuova", f)
+        self.assertIsNone(rr.capisci("la voce dell'ingegnere e' troppo alta, secondo te"))
+
+    def test_voce_vecchia_passa_a_windows_e_si_salva(self):
+        r = self.server.radio_risposta(None, "voce vecchia", da="windows")
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["testo"], "Voce vecchia.")
+        self.assertEqual(self.imp["voce_motore"], "windows")
+        self.assertEqual(self.server.motore_voce(), "windows")
+        self.assertEqual(self.reg[-1]["tipo"], "locale")
+
+    def test_voce_nuova_torna_a_orus(self):
+        self.imp["voce_motore"] = "windows"
+        r = self.server.radio_risposta(None, "voce nuova", da="windows")
+        self.assertEqual(r["testo"], "Voce nuova.")
+        self.assertEqual(self.imp["voce_motore"], "orus")
+        self.assertEqual(self.server.motore_voce(), "orus")
+
+    def test_anche_senza_gioco_e_in_pista(self):
+        from unittest import mock
+        with mock.patch.object(self.server, "_dati_radio", lambda: {"collegato": True}):
+            self.assertEqual(self.server.radio_risposta("voce_vecchia", None, da="tel")["testo"], "Voce vecchia.")
+        with mock.patch.object(self.server, "_dati_radio", lambda: {"collegato": False}):
+            self.assertEqual(self.server.radio_risposta("voce_nuova", None, da="tel")["testo"], "Voce nuova.")
+
+    def test_il_cambio_vale_dalla_frase_successiva(self):
+        o = V.Orus(self._dir(), chiave=lambda: "AIzaFinta", motore=lambda: self.server.motore_voce(),
+                   chiama=lambda k, t, n: ORUS)
+        o.archivio.metti("Voce nuova.", ORUS)
+        self.imp["voce_motore"] = "windows"
+        self.assertEqual(o.voce("Voce nuova.", lambda t: WIN), WIN)
+        self.server.radio_risposta(None, "voce nuova", da="windows")
+        self.assertEqual(o.voce("Voce nuova.", lambda t: WIN), ORUS)
+        self.server.radio_risposta(None, "voce vecchia", da="windows")
+        self.assertEqual(o.voce("Voce vecchia.", lambda t: WIN), WIN)
+
+    def _dir(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        return t.name
+
+    def test_risposte_nelle_frasi_preparate(self):
+        n = [V.normalizza(x) for x in V.frasi_fisse()]
+        self.assertIn("voce nuova.", n)
+        self.assertIn("voce vecchia.", n)
+
+
 if __name__ == "__main__":
     unittest.main()

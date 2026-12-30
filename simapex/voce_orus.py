@@ -300,7 +300,7 @@ def frasi_fisse():
           "Mancano 5 minuti.", "Mancano 2 minuti.", "Ultimo giro.", "Finestra box aperta: rientra questo giro."]
     f += [radio_ai.NON_HO_IL_DATO, radio_ai.NON_SENTITO, radio_ai.ANCORA_NON_SENTITO, radio_ai.ANCORA_RICEVUTO]
     f += [rr.NON_DATO, rr.NON_MISURATO, rr.NON_COLLEGATO, rr.RIPETI_NON_SENTITO, rr.SENZA_RETE]
-    f += list(regia_radio.PAROLE_LIVELLO.values())
+    f += list(regia_radio.PAROLE_LIVELLO.values()) + list(rr.RISPOSTA_VOCE.values())
     f += [appunti.CONFERMA_VOCE] + ["Segnato, curva %d." % n for n in range(1, 31)]
     f += [fr for _, fr in radio.GUASTI.values()]
     visti, out = set(), []

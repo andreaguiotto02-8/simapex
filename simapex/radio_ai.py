@@ -499,9 +499,9 @@ CODICI_SPECIALI = ("libera", "niente", "appunto", "dubbio")      # g01: appunto 
 def istruzioni_codifica():
     """Istruzioni cortissime (meno di 600 caratteri): l'attesa di Gemini cresce con il testo che deve leggere."""
     from . import risposte_radio
-    return ("Radio di un pilota di simulatori. Trascrivi e scegli il codice. Rispondi SOLO: CODICE|trascrizione. Codici: "
+    return ("Radio di un pilota. Trascrivi e scegli il codice. Rispondi SOLO: CODICE|trascrizione. Codici: "
             + " ".join(risposte_radio.CODICI) + ". libera = domanda o altro; niente = silenzio o rumore. "
-            "trazione = pattina in uscita. appunto = nota o consiglio di guida a se stesso, anche senza «appunto»; dubbio = forse nota.")
+            "trazione = pattina in uscita. appunto = nota di guida a se stesso, anche senza «appunto»; dubbio = forse nota.")
 
 
 def corpo_codifica(wav):

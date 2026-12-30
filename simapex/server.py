@@ -1423,6 +1423,17 @@ def motore_voce():
     return m if m in voce_orus.MOTORI else "orus"
 
 
+def imposta_motore_voce(m):
+    """k09b: salva la voce scelta (Impostazioni) e la usa dalla frase successiva. Ritorna True se valida."""
+    if m not in voce_orus.MOTORI:
+        return False
+    imp = carica_impostazioni()
+    imp["voce_motore"] = m
+    salva_impostazioni(imp)
+    scrivi_log("voce dell'ingegnere: " + m)
+    return True
+
+
 _orus = voce_orus.Orus(cartella_dati(), chiave=lambda: carica_impostazioni().get("gemini_key") or "", motore=lambda: motore_voce(),
                        log=lambda m: scrivi_log(m))
 
@@ -2333,6 +2344,10 @@ def radio_risposta(codice=None, testo=None, da="tasto", ident=None, extra=None, 
         doppia = _ultima_segnalazione["k"] == codice and time.time() - _ultima_segnalazione["t"] < 3
         salvata = radio_segnala(codice, testo or "") or doppia
         t = risposte_radio.conferma(codice)
+    elif codice in risposte_radio.CODICI_VOCE:        # k09b: «voce vecchia» / «voce nuova»: vale dalla frase successiva (questa e' gia' con la voce scelta)
+        tipo = "voce"
+        imposta_motore_voce(risposte_radio.CODICI_VOCE[codice])
+        t = risposte_radio.rispondi(codice, None)
     elif codice in risposte_radio.CODICI_LIVELLO:
         tipo = "livello"
         _regia.imposta_livello(codice)
@@ -3825,11 +3840,7 @@ class Gestore(BaseHTTPRequestHandler):
         elif self.path == "/api/motore-voce":
             try:
                 m = self._corpo_json().get("motore")
-                if m in voce_orus.MOTORI:
-                    imp = carica_impostazioni()
-                    imp["voce_motore"] = m
-                    salva_impostazioni(imp)
-                    scrivi_log("voce dell'ingegnere: " + m)
+                imposta_motore_voce(m)
                 self._invia(200, json.dumps({"ok": m in voce_orus.MOTORI, "motore": motore_voce()}), "application/json")
             except Exception:
                 scrivi_log(traceback.format_exc())

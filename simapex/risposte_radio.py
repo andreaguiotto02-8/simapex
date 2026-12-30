@@ -51,6 +51,8 @@ DOMANDE = {
     "coach": ["coach", "livello coach", "passa a coach", "metti coach", "modalita coach"],
     "briefing": ["briefing", "fammi il briefing", "dammi il briefing", "il briefing", "foglio di lavoro", "leggimi il foglio", "cosa facciamo oggi",
                  "programma della sessione", "che programma abbiamo", "cosa devo fare oggi"],
+    "voce_vecchia": ["voce vecchia", "voce di prima", "torna alla voce di prima", "voce di windows", "rimetti la voce vecchia", "passa alla voce vecchia"],
+    "voce_nuova": ["voce nuova", "voce orus", "torna alla voce nuova", "rimetti la voce nuova", "passa alla voce nuova"],
     "mi_senti": ["mi senti", "mi ricevi", "mi senti bene", "mi ricevi bene", "radio check", "prova radio", "mi senti ingegnere"],
 }
 # segnalazioni del pilota: codice -> (frasi, id del sintomo come in memoria_ing/squadra, parole della conferma)
@@ -79,6 +81,8 @@ SEGNALAZIONI = {
 DA_SEGNALAZIONE = {k: v for k, v in SEGNALAZIONI.items()}
 CODICI = tuple(DOMANDE) + tuple(SEGNALAZIONI)
 CODICI_LIVELLO = ("muto", "essenziale", "coach")
+CODICI_VOCE = {"voce_vecchia": "windows", "voce_nuova": "orus"}        # k09b: cambio voce a comando, senza IA, anche in pista
+RISPOSTA_VOCE = {"voce_vecchia": "Voce vecchia.", "voce_nuova": "Voce nuova."}
 
 
 def normalizza(t):
@@ -101,6 +105,8 @@ _FRASE_A_CODICE = {normalizza(f): c for f, c in tutte_le_frasi()}
 # parole chiave per frasi non identiche a quelle in elenco (ordine = priorità; la prima che combacia vince)
 REGOLE = [
     ("mi_senti", r"\b(mi senti|mi ricevi|radio check|prova radio)\b"),
+    ("voce_vecchia", r"^(rimetti |passa a |torna a )?(la )?voce (vecchia|di prima|di windows)$|^(torna|ritorna) alla voce (vecchia|di prima)$"),
+    ("voce_nuova", r"^(rimetti |passa a |torna a )?(la )?voce (nuova|orus)$|^(torna|ritorna) alla voce (nuova|orus)$"),
     ("ripeti", r"^(ripet\w*|ridill\w*|ridic\w*|repet\w*)\b|\b(non ho (sentito|capito)|cosa hai detto|come hai detto|di nuovo)\b"),
     ("muto", r"^(livello |passa a |metti )?muto$|\b(stai zitto|zitto)\b"),
     ("essenziale", r"^(livello |passa a |metti )?essenziale$"),
@@ -446,7 +452,7 @@ def r_meteo(d):
 RISPOSTE = {"benzina": r_benzina, "basta_benzina": r_basta_benzina, "benzina_sosta": r_benzina_sosta, "gomme": r_gomme, "pressioni": r_pressioni,
             "usura": r_usura, "davanti": r_davanti, "dietro": r_dietro, "posizione": r_posizione, "ultimo_giro": r_ultimo_giro,
             "giro_migliore": r_giro_migliore, "delta": r_delta, "rimasti": r_rimasti, "rientro": r_rientro, "meteo": r_meteo}
-SENZA_GIOCO = ("ripeti", "mi_senti", "briefing", "muto", "essenziale", "coach")
+SENZA_GIOCO = ("ripeti", "mi_senti", "briefing", "voce_vecchia", "voce_nuova", "muto", "essenziale", "coach")
 
 
 def rispondi(codice, dati, ultima=None):
@@ -455,6 +461,8 @@ def rispondi(codice, dati, ultima=None):
         return "Forte e chiaro."
     if codice == "ripeti":
         return regia_radio.accorcia(ultima, 40) if ultima else "Non ho ancora detto niente."
+    if codice in RISPOSTA_VOCE:
+        return RISPOSTA_VOCE[codice]
     if codice in CODICI_LIVELLO:
         return regia_radio.PAROLE_LIVELLO[codice]
     f = RISPOSTE.get(codice)
