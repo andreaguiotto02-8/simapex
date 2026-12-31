@@ -34,6 +34,8 @@ _vista = rete.Vista()                  # cosa mostra il PC e a che passo si e' (
 _limite_rete = rete.Limitatore()
 _rete = {"srv": None, "visti": {}, "sse": 0}
 _cache_breve = {"t": 0.0, "d": {}}
+FERMO_DOPO = 10.0        # k10: se i numeri della guida non cambiano per 10 secondi il gioco non sta girando (menu, monitor, pausa): non e' «in pista"
+_fermo = {"firma": None, "da": 0.0}
 _cache_consulta = {"t": 0.0, "d": None}
 _cache_telefono = {"t": 0.0, "d": None}
 
@@ -1241,37 +1243,52 @@ def registratore():
     return _registratore[0]
 
 
+_vita = {"campionatore": 0.0, "campionatore_errori": 0, "sessione": None, "ciclo_passo": "", "ciclo_da": 0.0, "ciclo_fine": 0.0, "avvio": time.time()}
+
+
+def _passo(nome, f, *a):
+    """k10: un pezzo del lavoro. Se sbaglia lo scrive nel registro (la prima volta e poi ogni 50) e GLI ALTRI vanno avanti."""
+    try:
+        return f(*a)
+    except Exception as e:
+        _vita["campionatore_errori"] += 1
+        n = _passo_errori.get(nome, 0) + 1
+        _passo_errori[nome] = n
+        if n in (1, 50, 500):
+            scrivi_log("errore in %s (%d volte): %s" % (nome, n, traceback.format_exc().strip().splitlines()[-1][:200]))
+    return None
+
+
+_passo_errori = {}
+
+
 def _campionatore():
     tick = 0
     while not _fermati.is_set():
         try:
             d = _lettore.stato()
-            registro_stile().alimenta(d)
-            registratore().alimenta(d)
-            box_corsia().alimenta(d)
-            try:      # c01: l'analisi prima delle tracce, cosi' un giro sporco non diventa il «migliore» del delta
-                misure().alimenta(d, lunghezza_pista(d.get("pista")) if tick % 50 == 0 or d.get("pista") in _lunghezze else None)
-            except Exception:
-                pass
-            tracce_giri().alimenta(d)
-            try:
-                box_squadra().alimenta(d)
-            except Exception:
-                scrivi_log(traceback.format_exc())
+            _vita["campionatore"] = time.time()
+            _vita["sessione"] = d.get("tipo_sessione") or d.get("sessione")
+            _passo("registro giri", registro_stile().alimenta, d)
+            _passo("registratore", registratore().alimenta, d)
+            _passo("corsia box", box_corsia().alimenta, d)
+            # c01: l'analisi prima delle tracce, cosi' un giro sporco non diventa il «migliore» del delta
+            _passo("analisi giri", lambda: misure().alimenta(d, lunghezza_pista(d.get("pista")) if tick % 50 == 0 or d.get("pista") in _lunghezze else None))
+            _passo("tracce", tracce_giri().alimenta, d)
+            _passo("squadra", lambda: box_squadra().alimenta(d))
             if _avvisi.attivi and tick % 5 == 0:
-                try:
-                    _avvisi.alimenta(d, _giri_di(d), tracce_giri().consiglio, consumo_per_giro(d.get("auto"), d.get("pista")))
-                except Exception:
-                    scrivi_log(traceback.format_exc())
+                _passo("avvisi", lambda: _avvisi.alimenta(d, _giri_di(d), tracce_giri().consiglio, consumo_per_giro(d.get("auto"), d.get("pista"))))
             r = ruota_bloccata(d)
             if r is not None:
                 _blocco.update(t=time.time(), ruota=r)
             if tick % 10 == 0:
-                campiona_gomme(d)
+                _passo("gomme", campiona_gomme, d)
             if tick % 300 == 150:
-                aggiorna_esiti()
-        except Exception:
-            pass
+                _passo("esiti", aggiorna_esiti)
+        except Exception as e:
+            _passo_errori["lettura"] = _passo_errori.get("lettura", 0) + 1
+            if _passo_errori["lettura"] in (1, 50, 500):
+                scrivi_log("campionatore: lettura non riuscita (%s)" % e)
         tick += 1
         _fermati.wait(0.1)
 
@@ -2767,9 +2784,15 @@ def stato_breve():
     if time.time() - _cache_breve["t"] >= 1.0:
         try:
             st = _lettore.stato()
+            ora = time.time()
+            firma = (st.get("velocita"), st.get("pos_norm"), st.get("giri_motore"), st.get("sterzo"), st.get("giro_corrente_ms"), st.get("tempo_sessione_s"))
+            if firma != _fermo["firma"]:
+                _fermo["firma"], _fermo["da"] = firma, ora
+            fermo = ora - _fermo["da"] >= FERMO_DOPO
             _cache_breve["d"] = {"collegato": bool(st.get("collegato")), "gioco": st.get("gioco") or gioco_aperto() or "",
                                  "auto": st.get("nome_auto") or st.get("auto") or "", "pista": st.get("nome_pista") or st.get("pista") or "",
-                                 "in_pista": bool(st.get("collegato") and not st.get("in_box") and (st.get("velocita") or 0) > 20),
+                                 "in_pista": bool(st.get("collegato") and not st.get("in_box") and (st.get("velocita") or 0) > 20 and not fermo),
+                                 "sessione": st.get("tipo_sessione") or st.get("sessione"),
                                  "giro": st.get("giri_completati"), "annuncio": (box_squadra().annuncio or {}).get("id")}
         except Exception:
             pass
@@ -5013,43 +5036,152 @@ def _invio_telefono():
     giri_mandati = _giri_mandati
     liv = {}
     while not _fermati.wait(150):
-        try:
-            imp = carica_impostazioni()
-            if _canale["attesa"] and not in_pista_ora():
-                _canale_gare_lavora()      # q24: gare arrivate mentre si guidava (o senza rete)
-            if imp.get("gcal_url") and not in_pista_ora():
-                gcal_sincronizza()      # q25: le gare iscritte nel Google Calendar di Otto (solo se cambiano, mai in pista)
-            if imp.get("simgrid_ical") and not in_pista_ora():
-                simgrid_gare()      # q19: si tiene aggiornato da solo (al massimo ogni 3 ore, mai in pista), anche senza il telefono
-            if not imp.get("gh_token"):
-                continue
-            if in_pista_ora():      # linea rossa: mentre si guida non si calcola e non si manda niente
-                continue
-            _invio_rete(imp, rete_stato)
-            if not in_pista_ora():
-                _calendario_dal_telefono(imp)      # u01: lezioni e gare scritte a mano sul telefono fuori casa
-                _letture_dal_telefono(imp)      # y01: il telefono ha letto il Dopo fuori casa (prova 9)
-                _gare_dal_telefono(imp)      # q22: gare condivise dal telefono (menu Condividi) e controllo leggero degli orari
-            _invio_consulta(imp, ultima_consulta)
-            _invio_giri(imp, giri_mandati)
-            if not in_pista_ora():
-                _invio_rotazioni(imp)
-            if not in_pista_ora():
-                _invio_gare(imp, _stato_gare)
-            if not in_pista_ora():
-                _invio_livelli(imp, liv)
-            if not in_pista_ora():
-                _invio_prepost(imp, _stato_prepost)
-            if not in_pista_ora():
-                _invio_appunti(imp, _stato_appunti)      # g01: gli appunti a voce nei dati privati
-            if not in_pista_ora():
-                _invio_verifica(imp)      # y01: controllo delle prove e risposte di Otto
-            _invio_riassunto(imp, ultimo)
-            errore[0] = 0
-        except Exception as e:
-            errore[0] += 1
-            if errore[0] in (1, 20):
-                scrivi_log("telefono: invio non riuscito (%s)" % e)
+        _un_ciclo_telefono(rete_stato, ultimo, errore, ultima_consulta, giri_mandati, liv)
+
+
+def _al_passo(nome):
+    """k10: dice al «battito» a che punto e' il ciclo (se si pianta si vede dove)."""
+    _vita["ciclo_passo"], _vita["ciclo_da"] = nome, time.time()
+
+
+def _ciclo_passo(nome, f, *a):
+    """k10: un passo del ciclo dell'invio. Se sbaglia lo scrive nel registro e i passi dopo di lui partono lo stesso
+    (prima un solo errore in un passo fermava il riassunto per il telefono per sempre)."""
+    _al_passo(nome)
+    try:
+        return f(*a)
+    except Exception as e:
+        n = _passo_errori.get("ciclo " + nome, 0) + 1
+        _passo_errori["ciclo " + nome] = n
+        if n in (1, 20):
+            scrivi_log("telefono: passo «%s» non riuscito (%s)" % (nome, str(e)[:160]))
+    return None
+
+
+def _un_ciclo_telefono(rete_stato, ultimo, errore, ultima_consulta, giri_mandati, liv, pista=None):
+    """Un giro del ciclo dell'invio al telefono (ogni ~2,5 minuti). Ogni passo e' isolato: un errore non ferma gli altri."""
+    try:
+        imp = carica_impostazioni()
+        in_pista = pista or in_pista_ora
+        if _canale["attesa"] and not in_pista():
+            _ciclo_passo("gare condivise", _canale_gare_lavora)      # q24: gare arrivate mentre si guidava (o senza rete)
+        if imp.get("gcal_url") and not in_pista():
+            _ciclo_passo("google calendar", gcal_sincronizza)      # q25: le gare iscritte nel Google Calendar di Otto (solo se cambiano, mai in pista)
+        if imp.get("simgrid_ical") and not in_pista():
+            _ciclo_passo("simgrid", simgrid_gare)      # q19: si tiene aggiornato da solo (al massimo ogni 3 ore, mai in pista), anche senza il telefono
+        if not imp.get("gh_token"):
+            return
+        if in_pista():      # linea rossa: mentre si guida non si calcola e non si manda niente
+            _al_passo("in pista")
+            return
+        _ciclo_passo("rete", _invio_rete, imp, rete_stato)
+        if not in_pista():
+            _ciclo_passo("calendario dal telefono", _calendario_dal_telefono, imp)      # u01: lezioni e gare scritte a mano sul telefono fuori casa
+            _ciclo_passo("letture dal telefono", _letture_dal_telefono, imp)      # y01: il telefono ha letto il Dopo fuori casa (prova 9)
+            _ciclo_passo("gare dal telefono", _gare_dal_telefono, imp)      # q22: gare condivise dal telefono (menu Condividi) e controllo leggero degli orari
+        _ciclo_passo("consulta", _invio_consulta, imp, ultima_consulta)
+        _ciclo_passo("giri", _invio_giri, imp, giri_mandati)
+        if not in_pista():
+            _ciclo_passo("rotazioni", _invio_rotazioni, imp)
+        if not in_pista():
+            _ciclo_passo("gare", _invio_gare, imp, _stato_gare)
+        if not in_pista():
+            _ciclo_passo("livelli", _invio_livelli, imp, liv)
+        if not in_pista():
+            _ciclo_passo("prima e dopo", _invio_prepost, imp, _stato_prepost)
+        if not in_pista():
+            _ciclo_passo("appunti", _invio_appunti, imp, _stato_appunti)      # g01: gli appunti a voce nei dati privati
+        if not in_pista():
+            _ciclo_passo("verifica", _invio_verifica, imp)      # y01: controllo delle prove e risposte di Otto
+        _ciclo_passo("riassunto", _invio_riassunto, imp, ultimo)
+        errore[0] = 0
+    except Exception as e:
+        errore[0] += 1
+        if errore[0] in (1, 20):
+            scrivi_log("telefono: invio non riuscito (%s)" % e)
+    finally:
+        _vita["ciclo_fine"] = time.time()
+        _al_passo("attesa")
+
+
+def _thread_che_riparte(nome, f, pausa=5.0):
+    """k10: esegue f in un ciclo: se f finisce con un errore (o ritorna mentre il programma e' acceso) lo scrive nel registro e la fa ripartire.
+    Un thread dell'invio non deve mai morire da solo."""
+    def corpo():
+        n = 0
+        while not _fermati.is_set():
+            try:
+                f()
+                return          # fine normale (es. il programma si sta chiudendo)
+            except Exception:
+                n += 1
+                if n in (1, 5, 50):
+                    scrivi_log("thread «%s» fermato da un errore (%d volte), riparte: %s" % (nome, n, traceback.format_exc().strip().splitlines()[-1][:200]))
+                if _fermati.wait(pausa):
+                    return
+    th = threading.Thread(target=corpo, daemon=True, name="sx-" + nome)
+    th.start()
+    return th
+
+
+OGNI_BATTITO = 120      # k10: un «battito» piccolissimo ogni 2 minuti, anche in pista
+FILE_BATTITO = "pc/diag_breve.json"
+_battito = {"ultimo_ok": None, "ultimo_errore": None, "n": 0}
+
+
+def battito_dati(ora=None):
+    """k10: poche righe che dicono se Simapex e' vivo e a che punto e': ora, versione, gioco, sessione, giri contati, ultimo invio riuscito, ultimo errore.
+    Non chiama il gioco (legge solo cio' che e' gia' in memoria): non puo' bloccarsi."""
+    ora = time.time() if ora is None else ora
+    st = dict(_cache_breve.get("d") or {})
+    errori = {k: v for k, v in _passo_errori.items() if v}
+    ultimo_err = invio.stato_invii.get("ultimo_errore")
+    try:
+        giri = len(registro_stile().giri)
+    except Exception:
+        giri = None
+    return {"ora": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ora)), "versione": VERSIONE,
+            "acceso_da_s": int(ora - _vita["avvio"]),
+            "gioco": st.get("gioco"), "collegato": st.get("collegato"), "in_pista": st.get("in_pista"), "sessione": _vita.get("sessione"),
+            "giro_in_corso": st.get("giro"), "giri_contati": giri,
+            "campionatore_s": round(ora - _vita["campionatore"], 1) if _vita["campionatore"] else None,
+            "ciclo_passo": _vita["ciclo_passo"], "ciclo_passo_s": round(ora - _vita["ciclo_da"]) if _vita["ciclo_da"] else None,
+            "ciclo_ultimo_giro_s": round(ora - _vita["ciclo_fine"]) if _vita["ciclo_fine"] else None,
+            "invio_giri": {"ultimo_s": round(ora - _giri_veloci["t"]) if _giri_veloci["t"] else None, "errori": _giri_veloci["errori"], "ultimo_ms": _giri_veloci["ultimo_ms"]},
+            "ultimo_invio_ok": invio.stato_invii.get("ultimo_ok"), "ultimo_errore": (invio.stato_invii.get("ultimo_errore_ora") or "") + " " + ultimo_err if ultimo_err else None,
+            "richieste_abbandonate": invio.stato_invii.get("abbandonate"), "errori_passi": errori or None}
+
+
+def _battito_passo(imp=None):
+    """Un battito: se c'e' la chiave lo manda (tempo massimo, un solo tentativo). Mai un'eccezione fuori."""
+    try:
+        imp = imp if imp is not None else carica_impostazioni()
+        if not imp.get("gh_token"):
+            return False
+        d = battito_dati()
+        _battito["n"] += 1
+        fine = _con_tempo_max(lambda: invio.carica_file(imp.get("gh_repo", invio.DEPOSITO_PREDEFINITO), imp["gh_token"], FILE_BATTITO,
+                                                         json.dumps(d, ensure_ascii=False, separators=(",", ":")), "battito " + d["ora"][11:16], veloce=True), 25)
+        if fine:
+            _battito["ultimo_ok"], _battito["ultimo_errore"] = time.time(), None
+        else:
+            _battito["ultimo_errore"] = "oltre 25 secondi"
+        return bool(fine)
+    except Exception as e:
+        _battito["ultimo_errore"] = str(e)[:120]
+        if _battito["n"] in (1, 30):
+            scrivi_log("battito: invio non riuscito (%s)" % e)
+        return False
+
+
+def _invio_battito():
+    invio.priorita_bassa()
+    if _fermati.wait(20):
+        return
+    while True:
+        _battito_passo()
+        if _fermati.wait(OGNI_BATTITO):
+            return
 
 
 def _gioco_attivo():
@@ -5358,12 +5490,13 @@ def main(apri_browser=True):
             apri_finestra("http://127.0.0.1:%d/" % PORTA)
     threading.Thread(target=_guardiano, daemon=True).start()
     avvia_rete()
-    threading.Thread(target=_invio_telefono, daemon=True).start()
-    threading.Thread(target=_invio_giri_subito, daemon=True).start()      # i01: giri al telefono a ogni giro finito, anche in gioco
-    threading.Thread(target=_recupero_avvio, daemon=True).start()      # i01: recupero degli invii rimasti indietro
+    _thread_che_riparte("invio telefono", _invio_telefono)
+    _thread_che_riparte("invio giri", _invio_giri_subito)      # i01: giri al telefono a ogni giro finito, anche in gioco
+    _thread_che_riparte("recupero avvio", _recupero_avvio)      # i01: recupero degli invii rimasti indietro
+    _thread_che_riparte("battito", _invio_battito)      # k10: «sono vivo» ogni 2 minuti, anche in pista
     threading.Thread(target=_canale_gare_ascolto, daemon=True).start()      # q24: gare condivise dal telefono, subito, anche fuori casa
     threading.Thread(target=_aggiorna_livelli, daemon=True).start()
-    threading.Thread(target=_campionatore, daemon=True).start()
+    _thread_che_riparte("campionatore", _campionatore)
     threading.Thread(target=_ciclo_conversazioni, daemon=True).start()
     threading.Thread(target=_ciclo_lezioni, daemon=True).start()
     _fermati.wait()

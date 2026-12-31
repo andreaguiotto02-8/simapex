@@ -211,8 +211,8 @@ class Recupero(Base):
 
     def test_i_thread_partono_all_avvio(self):
         s = open(os.path.join(os.path.dirname(__file__), "..", "simapex", "server.py"), encoding="utf-8").read()
-        self.assertIn("target=_invio_giri_subito,", s)
-        self.assertIn("target=_recupero_avvio,", s)
+        self.assertIn("_thread_che_riparte(\"invio giri\", _invio_giri_subito)", s)
+        self.assertIn("_thread_che_riparte(\"recupero avvio\", _recupero_avvio)", s)
 
 
 if __name__ == "__main__":

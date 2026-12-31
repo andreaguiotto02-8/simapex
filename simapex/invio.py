@@ -49,7 +49,33 @@ def base_api():
     return os.environ.get("SIMAPEX_GH_API", "https://api.github.com")
 
 
+SCADENZA_TOTALE = TEMPO_MAX + 10      # k10: una richiesta non puo' durare di piu' (il tempo di urlopen vale solo per ogni passo: DNS o handshake bloccati lo superano)
+ATTESA_LOCK = 90                      # k10: nessun invio aspetta per sempre un altro invio
+stato_invii = {"ultimo_ok": None, "ultimo_errore": None, "ultimo_errore_ora": None, "abbandonate": 0}
+
+
 def _richiesta(metodo, url, token=None, corpo=None):
+    """k10: la richiesta vera gira in un thread a parte e qui si aspetta al massimo SCADENZA_TOTALE secondi: se la rete si pianta
+    (Wi-Fi che dorme, DNS che non risponde) l'invio fallisce e libera il lucchetto, invece di bloccare per sempre tutti gli invii dopo di lui."""
+    esito = {}
+
+    def lavoro():
+        try:
+            esito["r"] = _richiesta_diretta(metodo, url, token, corpo)
+        except BaseException as e:
+            esito["e"] = e
+    th = threading.Thread(target=lavoro, daemon=True, name="sx-rete")
+    th.start()
+    th.join(SCADENZA_TOTALE)
+    if th.is_alive():
+        stato_invii["abbandonate"] += 1
+        raise RuntimeError("tempo scaduto: GitHub non risponde (oltre %d secondi). Riprova tra poco." % SCADENZA_TOTALE)
+    if "e" in esito:
+        raise esito["e"]
+    return esito["r"]
+
+
+def _richiesta_diretta(metodo, url, token=None, corpo=None):
     h = {"Accept": "application/vnd.github+json", "User-Agent": "Simapex"}
     if token:
         h["Authorization"] = "Bearer " + token
@@ -73,6 +99,15 @@ def _richiesta(metodo, url, token=None, corpo=None):
 def carica_file(repo, token, percorso, testo, messaggio, ramo=None, veloce=False):
     """Scrive un file nel deposito. Se GitHub risponde 409/422 (il file è cambiato nel frattempo) rilegge e riprova.
     veloce=True (i01, invio durante il gioco): un solo tentativo e non aspetta piu' di TEMPO_MAX secondi un altro invio in corso."""
+    try:
+        _carica_file(repo, token, percorso, testo, messaggio, ramo, veloce)
+        stato_invii["ultimo_ok"] = time.strftime("%H:%M:%S ") + percorso
+    except Exception as e:
+        stato_invii["ultimo_errore"], stato_invii["ultimo_errore_ora"] = str(e)[:120], time.strftime("%H:%M:%S")
+        raise
+
+
+def _carica_file(repo, token, percorso, testo, messaggio, ramo, veloce):
     if veloce:
         if not _LOCK.acquire(timeout=TEMPO_MAX):
             raise RuntimeError("un altro invio e' ancora in corso")
@@ -81,11 +116,15 @@ def carica_file(repo, token, percorso, testo, messaggio, ramo=None, veloce=False
         finally:
             _LOCK.release()
         return
-    with _LOCK:
+    if not _LOCK.acquire(timeout=ATTESA_LOCK):
+        raise RuntimeError("un altro invio e' ancora in corso")
+    try:
         for tentativo in range(TENTATIVI):
             if _carica_una_volta(repo, token, percorso, testo, messaggio, ultimo=tentativo == TENTATIVI - 1, ramo=ramo):
                 return
             time.sleep(1.0 + tentativo)
+    finally:
+        _LOCK.release()
 
 
 def _carica_una_volta(repo, token, percorso, testo, messaggio, ultimo=True, ramo=None):
@@ -123,7 +162,9 @@ def crea_file(repo, token, percorso, testo, messaggio):
     True = creato ora; False = c'era gia (qualcun altro ha risposto prima)."""
     url = "%s/repos/%s/contents/%s" % (base_api(), repo, percorso)
     corpo = {"message": messaggio, "content": base64.b64encode(testo.encode("utf-8")).decode("ascii")}
-    with _LOCK:
+    if not _LOCK.acquire(timeout=ATTESA_LOCK):
+        raise RuntimeError("un altro invio e' ancora in corso")
+    try:
         for tentativo in range(TENTATIVI):
             codice, _ = _richiesta("PUT", url, token, corpo)
             if codice in (200, 201):
@@ -137,6 +178,8 @@ def crea_file(repo, token, percorso, testo, messaggio):
             if codice != 409:
                 raise RuntimeError("GitHub ha risposto con l'errore %s." % codice)
             time.sleep(1.0 + tentativo)
+    finally:
+        _LOCK.release()
     raise RuntimeError("GitHub occupato: riprovo più tardi.")
 
 

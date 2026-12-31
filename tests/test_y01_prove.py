@@ -630,8 +630,8 @@ class TestLetturaDalTelefono(unittest.TestCase):
             with open(os.path.join(RADICE, *p), encoding="utf-8") as f:
                 return f.read()
         s, h = leggi("simapex", "server.py"), leggi("telefono", "index.html")
-        i = s.index("_letture_dal_telefono(imp)      # y01")
-        self.assertIn("in_pista_ora()", s[i - 200:i])      # solo a PC fermo, accanto alle altre letture dal telefono
+        i = s.index("_ciclo_passo(\"letture dal telefono\", _letture_dal_telefono, imp)")
+        self.assertIn("if not in_pista():", s[i - 200:i])      # solo a PC fermo, accanto alle altre letture dal telefono
         j = h.index("async function segnoDopoLetto")
         corpo = h[j:j + 900]
         self.assertIn("{ora:o,fuori_casa:true,cosa:'dopo_letto'}", corpo)
